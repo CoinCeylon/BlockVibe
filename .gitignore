@@ -1,0 +1,70 @@
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg-info/
+
+# Node.js
+node_modules/
+.npm/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Frontend build files
+dist/
+build/
+.next/
+out/
+.vite/
+
+# Blockchain credentials
+*.skey
+*.pem
+*.key
+*.p12
+*.pfx
+wallet-secrets/
+private-keys/
+secrets/
+seed.txt
+mnemonic.txt
+
+# Local databases
+*.db
+*.sqlite
+*.sqlite3
+
+# Private data and uploaded quotations
+uploads/
+private-data/
+
+# Logs
+*.log
+logs/
+
+# IDE configuration
+.vscode/
+.idea/
+
+# Operating system files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Temporary files
+*.tmp
+*.bak
