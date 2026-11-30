@@ -17,7 +17,10 @@ export const ROUTES = {
   BUYER_ANALYSIS_DETAILS: '/buyer/analysis/:quotationId',
   BUYER_TENDER_COMPARISON: '/buyer/tenders/:id/comparison',
   BUYER_VERIFICATION: '/buyer/verification',
+  BUYER_VERIFICATION_DETAILS: '/buyer/verification/:id',
   BUYER_EVALUATION: '/buyer/evaluation',
+  BUYER_TENDER_EVALUATION: '/buyer/evaluation/:tenderId',
+  BUYER_EVALUATION_RESULTS: '/buyer/evaluation/:tenderId/results',
   BUYER_ESCROW: '/buyer/escrow',
   BUYER_DELIVERIES: '/buyer/deliveries',
   BUYER_AUDIT_RECORDS: '/buyer/audit-records',
@@ -33,6 +36,7 @@ export const ROUTES = {
   SUPPLIER_PROFILE: '/supplier/profile',
   SUPPLIER_VERIFICATION: '/supplier/verification',
   SUPPLIER_CONTRACTS: '/supplier/contracts',
+  SUPPLIER_CONTRACT_DETAILS: '/supplier/contracts/:id',
   SUPPLIER_DELIVERIES: '/supplier/deliveries',
   SUPPLIER_PAYMENTS: '/supplier/payments',
   SUPPLIER_SETTINGS: '/supplier/settings',
@@ -77,6 +81,22 @@ export function getBuyerAnalysisDetailsRoute(quotationId: string): string {
 
 export function getBuyerTenderComparisonRoute(tenderId: string): string {
   return `/buyer/tenders/${encodeURIComponent(tenderId)}/comparison`
+}
+
+export function getBuyerVerificationDetailsRoute(id: string): string {
+  return `/buyer/verification/${encodeURIComponent(id)}`
+}
+
+export function getBuyerTenderEvaluationRoute(tenderId: string): string {
+  return `/buyer/evaluation/${encodeURIComponent(tenderId)}`
+}
+
+export function getBuyerEvaluationResultsRoute(tenderId: string): string {
+  return `/buyer/evaluation/${encodeURIComponent(tenderId)}/results`
+}
+
+export function getSupplierContractDetailsRoute(id: string): string {
+  return `/supplier/contracts/${encodeURIComponent(id)}`
 }
 
 export function getSupplierTenderDetailsRoute(id: string): string {

@@ -2,8 +2,6 @@ import {
   ClipboardCheck,
   FileCheck2,
   FileSearch,
-  PackageCheck,
-  Scale,
   Settings,
   ShieldCheck,
   Truck,
@@ -24,33 +22,7 @@ export interface WorkspaceModuleMetadata {
 }
 
 export const WORKSPACE_MODULE_PAGES: WorkspaceModuleMetadata[] = [
-  // Buyer future-phase sub-routes (Tenders & Quotations are implemented in Phase 4)
-  {
-    path: ROUTES.BUYER_VERIFICATION,
-    role: 'buyer',
-    title: 'Supplier Verification',
-    description: 'Verify supplier eligibility via Midnight zero-knowledge proofs.',
-    icon: ShieldCheck,
-    plannedCapabilities: [
-      'Confirm tax, license and certification criteria privately',
-      'View verified/pending ZK proof statuses per bidder',
-      'Protect raw supplier financial statements from exposure',
-      'Export verification attestations to audit records',
-    ],
-  },
-  {
-    path: ROUTES.BUYER_EVALUATION,
-    role: 'buyer',
-    title: 'Tender Evaluation',
-    description: 'Apply deterministic rule-based scoring to select a qualified supplier.',
-    icon: Scale,
-    plannedCapabilities: [
-      'Weighted technical, compliance and pricing rule engine',
-      'Automatic filtering of non-verified bids',
-      'Defensible award rationale generation',
-      'One-click transition to Cardano escrow funding',
-    ],
-  },
+  // Buyer future-phase sub-routes (Escrow, Deliveries, Audit & Settings remain for Phase 8+)
   {
     path: ROUTES.BUYER_ESCROW,
     role: 'buyer',
@@ -104,33 +76,7 @@ export const WORKSPACE_MODULE_PAGES: WorkspaceModuleMetadata[] = [
     ],
   },
 
-  // Supplier future-phase sub-routes (Browse Tenders, My Quotations & Profile are implemented in Phase 5)
-  {
-    path: ROUTES.SUPPLIER_VERIFICATION,
-    role: 'supplier',
-    title: 'Verification',
-    description: 'Generate Midnight zero-knowledge proofs of supplier eligibility.',
-    icon: ShieldCheck,
-    plannedCapabilities: [
-      'Verify business registration and tax standing privately',
-      'Generate reusable ZK eligibility proofs without leaking data',
-      'Track verification status across active tenders',
-      'Inspect proof validity and expiration',
-    ],
-  },
-  {
-    path: ROUTES.SUPPLIER_CONTRACTS,
-    role: 'supplier',
-    title: 'Awarded Contracts',
-    description: 'View awarded tenders, milestone schedules and escrowed contract values.',
-    icon: PackageCheck,
-    plannedCapabilities: [
-      'Inspect awarded contract terms and deliverables',
-      'Verify Cardano escrow funding before starting fulfillment',
-      'Track milestone acceptance progress',
-      'Download contract award summaries',
-    ],
-  },
+  // Supplier future-phase sub-routes (Deliveries, Payments & Settings remain for Phase 8+)
   {
     path: ROUTES.SUPPLIER_DELIVERIES,
     role: 'supplier',

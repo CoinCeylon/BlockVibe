@@ -7,13 +7,25 @@ import {
   INITIAL_MOCK_TENDERS,
   INITIAL_PROCUREMENT_ACTIVITIES,
 } from '../data/mockTenders'
+import {
+  INITIAL_EVALUATION_AUDIT_EVENTS,
+  INITIAL_INTEGRITY_RECORDS,
+  INITIAL_VERIFICATION_HISTORY,
+  INITIAL_VERIFICATION_REQUIREMENTS,
+} from '../data/mockVerifications'
 import type { DocumentAnalysisRecord } from '../types/analysis'
+import type { EvaluationAuditEvent } from '../types/evaluation'
 import type { ProcurementActivityItem } from '../types/procurement'
 import type { QuotationRecord } from '../types/quotation'
 import type { SupplierProfile } from '../types/supplier'
 import type { Tender } from '../types/tender'
+import type {
+  QuotationIntegrityRecord,
+  VerificationRequestHistoryItem,
+  VerificationRequirementRecord,
+} from '../types/verification'
 
-const STORE_STORAGE_KEY = 'fairtender_demo_procurement_store_v3'
+const STORE_STORAGE_KEY = 'fairtender_demo_procurement_store_v4'
 
 export interface MockProcurementStoreState {
   tenders: Tender[]
@@ -21,6 +33,10 @@ export interface MockProcurementStoreState {
   activities: ProcurementActivityItem[]
   supplierProfiles: Record<string, SupplierProfile>
   analysisRecords: DocumentAnalysisRecord[]
+  verificationRequirements: VerificationRequirementRecord[]
+  verificationHistory: VerificationRequestHistoryItem[]
+  integrityRecords: QuotationIntegrityRecord[]
+  evaluationAudits: EvaluationAuditEvent[]
 }
 
 function createInitialState(): MockProcurementStoreState {
@@ -73,6 +89,18 @@ function createInitialState(): MockProcurementStoreState {
       requirementMatches: record.requirementMatches.map((m) => ({ ...m })),
       findings: record.findings.map((f) => ({ ...f })),
     })),
+    verificationRequirements: INITIAL_VERIFICATION_REQUIREMENTS.map((r) => ({
+      ...r,
+    })),
+    verificationHistory: INITIAL_VERIFICATION_HISTORY.map((h) => ({ ...h })),
+    integrityRecords: INITIAL_INTEGRITY_RECORDS.map((i) => ({
+      ...i,
+      originalSnapshot: { ...i.originalSnapshot },
+      demoModifiedSnapshot: i.demoModifiedSnapshot
+        ? { ...i.demoModifiedSnapshot }
+        : null,
+    })),
+    evaluationAudits: INITIAL_EVALUATION_AUDIT_EVENTS.map((e) => ({ ...e })),
   }
 }
 
@@ -88,6 +116,10 @@ function loadStoreState(): MockProcurementStoreState {
       Array.isArray(parsed.quotations) &&
       Array.isArray(parsed.activities) &&
       Array.isArray(parsed.analysisRecords) &&
+      Array.isArray(parsed.verificationRequirements) &&
+      Array.isArray(parsed.verificationHistory) &&
+      Array.isArray(parsed.integrityRecords) &&
+      Array.isArray(parsed.evaluationAudits) &&
       parsed.supplierProfiles &&
       typeof parsed.supplierProfiles === 'object'
     ) {

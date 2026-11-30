@@ -19,6 +19,7 @@ import { Badge, Button, Card, EmptyState, Spinner } from '../../components/ui'
 import {
   getBuyerEditTenderRoute,
   getBuyerTenderComparisonRoute,
+  getBuyerTenderEvaluationRoute,
   ROUTES,
 } from '../../constants/routes'
 import { getQuotationsByTenderId } from '../../services/quotationService'
@@ -278,8 +279,13 @@ export function TenderDetailsPage() {
               description="Simulated AI document intelligence and post-deadline quotation comparison are available now in Phase 6. Midnight ZK eligibility verification and final deterministic award execution arrive in subsequent phases."
               action={
                 <div className="flex flex-wrap items-center justify-center gap-2.5">
-                  <Link to={getBuyerTenderComparisonRoute(tender.id)}>
+                  <Link to={getBuyerTenderEvaluationRoute(tender.id)}>
                     <Button variant="primary" size="sm">
+                      Open Tender Evaluation
+                    </Button>
+                  </Link>
+                  <Link to={getBuyerTenderComparisonRoute(tender.id)}>
+                    <Button variant="secondary" size="sm">
                       Open Quotation Comparison
                     </Button>
                   </Link>

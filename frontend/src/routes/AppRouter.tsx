@@ -11,14 +11,20 @@ import { AnalysisDetailsPage } from '../pages/buyer/AnalysisDetailsPage'
 import { BuyerDashboardPage } from '../pages/buyer/BuyerDashboardPage'
 import { CreateTenderPage } from '../pages/buyer/CreateTenderPage'
 import { EditTenderPage } from '../pages/buyer/EditTenderPage'
+import { EvaluationResultsPage } from '../pages/buyer/EvaluationResultsPage'
 import { MyTendersPage } from '../pages/buyer/MyTendersPage'
 import { QuotationComparisonPage } from '../pages/buyer/QuotationComparisonPage'
 import { QuotationDetailsPage } from '../pages/buyer/QuotationDetailsPage'
 import { QuotationsPage } from '../pages/buyer/QuotationsPage'
+import { SupplierVerificationPage } from '../pages/buyer/SupplierVerificationPage'
 import { TenderDetailsPage } from '../pages/buyer/TenderDetailsPage'
+import { TenderEvaluationPage } from '../pages/buyer/TenderEvaluationPage'
+import { VerificationDetailsPage } from '../pages/buyer/VerificationDetailsPage'
 import { WorkspaceSectionPage } from '../pages/common/WorkspaceSectionPage'
 import { LandingPage } from '../pages/public/LandingPage'
+import { AwardedContractsPage } from '../pages/supplier/AwardedContractsPage'
 import { BrowseTendersPage } from '../pages/supplier/BrowseTendersPage'
+import { ContractDetailsPage } from '../pages/supplier/ContractDetailsPage'
 import { EditQuotationPage } from '../pages/supplier/EditQuotationPage'
 import { MyQuotationsPage } from '../pages/supplier/MyQuotationsPage'
 import { SubmitQuotationPage } from '../pages/supplier/SubmitQuotationPage'
@@ -26,6 +32,7 @@ import { SupplierDashboardPage } from '../pages/supplier/SupplierDashboardPage'
 import { SupplierProfilePage } from '../pages/supplier/SupplierProfilePage'
 import { SupplierQuotationDetailsPage } from '../pages/supplier/SupplierQuotationDetailsPage'
 import { SupplierTenderDetailsPage } from '../pages/supplier/SupplierTenderDetailsPage'
+import { VerificationPage } from '../pages/supplier/VerificationPage'
 import { RoleProtectedRoute } from './RoleProtectedRoute'
 
 function ScrollToTopOnRouteChange() {
@@ -49,7 +56,7 @@ export function AppRouter() {
         <Route path={ROUTES.REGISTER} element={<RegisterPage />} />
         <Route path={ROUTES.FORGOT_PASSWORD} element={<ForgotPasswordPage />} />
 
-        {/* Buyer Phase 4 Routes */}
+        {/* Buyer Phase 4, 6 & 7 Routes */}
         <Route
           path={ROUTES.BUYER_DASHBOARD}
           element={
@@ -130,8 +137,48 @@ export function AppRouter() {
             </RoleProtectedRoute>
           }
         />
+        <Route
+          path={ROUTES.BUYER_VERIFICATION}
+          element={
+            <RoleProtectedRoute allowedRoles={['buyer']}>
+              <SupplierVerificationPage />
+            </RoleProtectedRoute>
+          }
+        />
+        <Route
+          path={ROUTES.BUYER_VERIFICATION_DETAILS}
+          element={
+            <RoleProtectedRoute allowedRoles={['buyer']}>
+              <VerificationDetailsPage />
+            </RoleProtectedRoute>
+          }
+        />
+        <Route
+          path={ROUTES.BUYER_EVALUATION}
+          element={
+            <RoleProtectedRoute allowedRoles={['buyer']}>
+              <TenderEvaluationPage />
+            </RoleProtectedRoute>
+          }
+        />
+        <Route
+          path={ROUTES.BUYER_TENDER_EVALUATION}
+          element={
+            <RoleProtectedRoute allowedRoles={['buyer']}>
+              <TenderEvaluationPage />
+            </RoleProtectedRoute>
+          }
+        />
+        <Route
+          path={ROUTES.BUYER_EVALUATION_RESULTS}
+          element={
+            <RoleProtectedRoute allowedRoles={['buyer']}>
+              <EvaluationResultsPage />
+            </RoleProtectedRoute>
+          }
+        />
 
-        {/* Supplier Phase 5 Routes */}
+        {/* Supplier Phase 5 & 7 Routes */}
         <Route
           path={ROUTES.SUPPLIER_DASHBOARD}
           element={
@@ -193,6 +240,30 @@ export function AppRouter() {
           element={
             <RoleProtectedRoute allowedRoles={['supplier']}>
               <SupplierProfilePage />
+            </RoleProtectedRoute>
+          }
+        />
+        <Route
+          path={ROUTES.SUPPLIER_VERIFICATION}
+          element={
+            <RoleProtectedRoute allowedRoles={['supplier']}>
+              <VerificationPage />
+            </RoleProtectedRoute>
+          }
+        />
+        <Route
+          path={ROUTES.SUPPLIER_CONTRACTS}
+          element={
+            <RoleProtectedRoute allowedRoles={['supplier']}>
+              <AwardedContractsPage />
+            </RoleProtectedRoute>
+          }
+        />
+        <Route
+          path={ROUTES.SUPPLIER_CONTRACT_DETAILS}
+          element={
+            <RoleProtectedRoute allowedRoles={['supplier']}>
+              <ContractDetailsPage />
             </RoleProtectedRoute>
           }
         />

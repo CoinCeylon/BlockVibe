@@ -35,17 +35,17 @@ const SUPPLIER_ACTIONS = [
   },
   {
     title: 'Verification',
-    description: 'Midnight zero-knowledge proof module',
+    description: 'Eligibility status & proof request flow',
     href: ROUTES.SUPPLIER_VERIFICATION,
     icon: ShieldCheck,
-    isPlaceholder: true,
+    isPlaceholder: false,
   },
   {
     title: 'Awarded Contracts',
-    description: 'Contract milestones & fulfillment',
+    description: 'View awarded tenders & contract terms',
     href: ROUTES.SUPPLIER_CONTRACTS,
     icon: PackageCheck,
-    isPlaceholder: true,
+    isPlaceholder: false,
   },
   {
     title: 'Payments',

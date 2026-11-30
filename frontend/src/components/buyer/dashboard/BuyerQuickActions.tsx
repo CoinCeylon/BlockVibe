@@ -42,10 +42,10 @@ const QUICK_ACTIONS = [
   },
   {
     title: 'Supplier Verification',
-    description: 'Midnight ZK eligibility module',
+    description: 'Midnight verification prep & integrity',
     href: ROUTES.BUYER_VERIFICATION,
     icon: ShieldCheck,
-    isPlaceholder: true,
+    isPlaceholder: false,
   },
   {
     title: 'Payment Escrow',
