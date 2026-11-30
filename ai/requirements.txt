@@ -1,0 +1,8 @@
+pymupdf
+pytesseract
+opencv-python
+pillow
+pydantic
+datasets
+reportlab
+pytest
