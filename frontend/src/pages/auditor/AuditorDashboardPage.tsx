@@ -1,64 +1,73 @@
-import {
-  FileCheck2,
-  FileSearch,
-  Settings,
-  ShieldCheck,
-  Vault,
-} from 'lucide-react'
-import { DashboardWorkspaceShell } from '../../components/dashboard/DashboardWorkspaceShell'
+import { RefreshCw } from 'lucide-react'
+import { AuditTimeline } from '../../components/audit/AuditTimeline'
+import { AuditActivityChart } from '../../components/auditor/dashboard/AuditActivityChart'
+import { AuditorQuickActions } from '../../components/auditor/dashboard/AuditorQuickActions'
+import { AuditorStats } from '../../components/auditor/dashboard/AuditorStats'
+import { AuditorWelcome } from '../../components/auditor/dashboard/AuditorWelcome'
+import { ProcurementStatusChart } from '../../components/auditor/dashboard/ProcurementStatusChart'
 import { DashboardLayout } from '../../components/layout'
+import { Button } from '../../components/ui/Button'
+import { Spinner } from '../../components/ui/Spinner'
 import { ROUTES } from '../../constants/routes'
+import { useAuditorOverview } from '../../hooks/useAuditRecords'
 
 export function AuditorDashboardPage() {
+  const { summaries, events, isLoading, error, reload } = useAuditorOverview()
+
   return (
     <DashboardLayout
       title="Auditor Dashboard"
-      subtitle="Overview shell for inspecting procurement compliance, zero-knowledge proof attestations and Cardano escrow transactions."
+      subtitle="Read-only institutional oversight across tenders, eligibility verifications, product acceptance, and escrow settlement."
       breadcrumbs={[
         { label: 'Auditor Portal', href: ROUTES.AUDITOR_DASHBOARD },
         { label: 'Dashboard' },
       ]}
+      actions={
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => void reload()}
+          leftIcon={<RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />}
+        >
+          Refresh
+        </Button>
+      }
     >
-      <DashboardWorkspaceShell
-        roleLabel="Auditor"
-        welcomeHeading="Independent Audit & Oversight Workspace"
-        overviewSummary="Preview the read-only audit modules for procurement records, Midnight proof attestations, Cardano escrow logs and exportable audit reports."
-        emptyStateIcon={FileCheck2}
-        emptyStateTitle="No audit trails loaded in Phase 3"
-        emptyStateDescription="Read-only procurement logs, zero-knowledge attestation verification and Cardano settlement inspection will be enabled in upcoming phases."
-        modules={[
-          {
-            label: 'Procurement Records',
-            statusText: 'Review tender rules, bid timestamps and award criteria.',
-            href: ROUTES.AUDITOR_PROCUREMENT_RECORDS,
-            icon: FileSearch,
-          },
-          {
-            label: 'Verification Records',
-            statusText: 'Inspect Midnight ZK eligibility attestations without raw data.',
-            href: ROUTES.AUDITOR_VERIFICATION_RECORDS,
-            icon: ShieldCheck,
-          },
-          {
-            label: 'Escrow Transactions',
-            statusText: 'Verify Cardano escrow funding and milestone release events.',
-            href: ROUTES.AUDITOR_ESCROW_TRANSACTIONS,
-            icon: Vault,
-          },
-          {
-            label: 'Audit Reports',
-            statusText: 'Compile verifiable compliance summaries for institutions.',
-            href: ROUTES.AUDITOR_REPORTS,
-            icon: FileCheck2,
-          },
-          {
-            label: 'Settings',
-            statusText: 'Manage demo auditor profile and notification preferences.',
-            href: ROUTES.AUDITOR_SETTINGS,
-            icon: Settings,
-          },
-        ]}
-      />
+      <div className="space-y-6">
+        <AuditorWelcome />
+
+        {error ? (
+          <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-xs text-red-700">
+            {error}
+          </div>
+        ) : null}
+
+        {isLoading ? (
+          <div className="flex items-center justify-center py-12">
+            <Spinner />
+          </div>
+        ) : (
+          <>
+            <AuditorStats summaries={summaries} />
+
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+              <ProcurementStatusChart summaries={summaries} />
+              <AuditActivityChart summaries={summaries} />
+            </div>
+
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+              <div className="lg:col-span-2">
+                <AuditTimeline
+                  events={events}
+                  title="Recent Authorized Audit Activity"
+                  maxItems={8}
+                />
+              </div>
+              <AuditorQuickActions />
+            </div>
+          </>
+        )}
+      </div>
     </DashboardLayout>
   )
 }

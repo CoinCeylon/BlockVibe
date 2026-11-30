@@ -1,4 +1,6 @@
-import { CheckCircle2, FlaskConical, Lock, ShieldAlert, Unlock } from 'lucide-react'
+import { CheckCircle2, Lock, ShieldAlert, Truck, Unlock } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { ROUTES } from '../../constants/routes'
 import type { EscrowRecord } from '../../types/escrow'
 import {
   canReleaseEscrow,
@@ -11,8 +13,6 @@ import { Card } from '../ui/Card'
 
 interface EscrowConditionsCardProps {
   escrow: EscrowRecord
-  isApplyingDeliveryFixture?: boolean
-  onApplySyntheticDeliveryFixture?: () => void
   onOpenDispute?: () => void
   onRequestRefund?: () => void
   viewerRole: 'buyer' | 'supplier'
@@ -20,15 +20,13 @@ interface EscrowConditionsCardProps {
 
 export function EscrowConditionsCard({
   escrow,
-  isApplyingDeliveryFixture = false,
-  onApplySyntheticDeliveryFixture,
   onOpenDispute,
   onRequestRefund,
   viewerRole,
 }: EscrowConditionsCardProps) {
   const releaseCheck = canReleaseEscrow(escrow)
   const refundCheck = canRequestRefund(escrow)
-  const canApplyFixture =
+  const needsDeliveryInspection =
     viewerRole === 'buyer' &&
     Boolean(escrow.fundedAt) &&
     escrow.deliveryStatus !== 'Confirmed' &&
@@ -100,31 +98,27 @@ export function EscrowConditionsCard({
         </div>
       </div>
 
-      {canApplyFixture && onApplySyntheticDeliveryFixture ? (
-        <div className="mt-4 rounded-xl border border-dashed border-blue-300 bg-blue-50/70 p-3 text-xs">
+      {needsDeliveryInspection ? (
+        <div className="mt-4 rounded-xl border border-blue-200 bg-blue-50/70 p-3 text-xs">
           <div className="flex items-start gap-2">
-            <FlaskConical
+            <Truck
               className="mt-0.5 h-4 w-4 shrink-0 text-[#2563EB]"
               aria-hidden="true"
             />
             <div className="flex-1">
               <p className="font-semibold text-[#0F172A]">
-                Phase 8 Synthetic Delivery Confirmation Fixture (Testing Only)
+                Awaiting Delivery Inspection &amp; Acceptance
               </p>
               <p className="mt-0.5 text-[#64748B]">
-                Full delivery tracking is scheduled for Phase 9. Use this explicit
-                test fixture only to simulate delivery confirmation and test
-                Phase 8 payment release.
+                Payment release unlocks only after the winning supplier submits
+                delivery evidence and an authorized buyer completes inspection
+                acceptance.
               </p>
-              <Button
-                variant="outline"
-                size="sm"
-                className="mt-2.5"
-                isLoading={isApplyingDeliveryFixture}
-                onClick={onApplySyntheticDeliveryFixture}
-              >
-                Apply Phase 8 Synthetic Delivery Fixture
-              </Button>
+              <Link to={ROUTES.BUYER_DELIVERIES} className="mt-2.5 inline-block">
+                <Button variant="outline" size="sm">
+                  Go to Buyer Deliveries
+                </Button>
+              </Link>
             </div>
           </div>
         </div>

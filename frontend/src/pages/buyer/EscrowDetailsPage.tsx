@@ -19,14 +19,11 @@ import { Spinner } from '../../components/ui/Spinner'
 import { WalletAccountSummary } from '../../components/wallet/WalletAccountSummary'
 import { WalletSelectionModal } from '../../components/wallet/WalletSelectionModal'
 import { ROUTES } from '../../constants/routes'
-import { useAuth } from '../../hooks/useAuth'
 import { useEscrowDetails } from '../../hooks/useEscrows'
-import { escrowService } from '../../services/escrowService'
 import { canFundEscrow, canReleaseEscrow } from '../../utils/escrowStateMachine'
 
 export function EscrowDetailsPage() {
   const { id } = useParams<{ id: string }>()
-  const { user } = useAuth()
   const { escrow, transactions, isLoading, error, reload } = useEscrowDetails(id)
 
   const [walletModalOpen, setWalletModalOpen] = useState(false)
@@ -34,30 +31,6 @@ export function EscrowDetailsPage() {
   const [releaseModalOpen, setReleaseModalOpen] = useState(false)
   const [refundModalOpen, setRefundModalOpen] = useState(false)
   const [disputeModalOpen, setDisputeModalOpen] = useState(false)
-  const [isApplyingFixture, setIsApplyingFixture] = useState(false)
-  const [actionError, setActionError] = useState<string | null>(null)
-
-  const handleApplySyntheticDeliveryFixture = async () => {
-    if (!escrow) return
-    setIsApplyingFixture(true)
-    setActionError(null)
-    try {
-      await escrowService.setSyntheticDeliveryFixtureForPhase8Test(
-        escrow.id,
-        'Phase 8 synthetic delivery fixture applied for escrow release validation.',
-        user?.fullName || 'Procurement Officer',
-      )
-      await reload()
-    } catch (err) {
-      setActionError(
-        err instanceof Error
-          ? err.message
-          : 'Unable to apply synthetic delivery fixture.',
-      )
-    } finally {
-      setIsApplyingFixture(false)
-    }
-  }
 
   const fundEligibility = escrow ? canFundEscrow(escrow) : null
   const releaseEligibility = escrow ? canReleaseEscrow(escrow) : null
@@ -118,9 +91,9 @@ export function EscrowDetailsPage() {
           onOpenConnectModal={() => setWalletModalOpen(true)}
         />
 
-        {error || actionError ? (
+        {error ? (
           <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-xs text-red-700">
-            {error || actionError}
+            {error}
           </div>
         ) : null}
 
@@ -145,10 +118,6 @@ export function EscrowDetailsPage() {
               <EscrowConditionsCard
                 escrow={escrow}
                 viewerRole="buyer"
-                isApplyingDeliveryFixture={isApplyingFixture}
-                onApplySyntheticDeliveryFixture={() =>
-                  void handleApplySyntheticDeliveryFixture()
-                }
                 onRequestRefund={() => setRefundModalOpen(true)}
                 onOpenDispute={() => setDisputeModalOpen(true)}
               />

@@ -1,6 +1,9 @@
-import { Award, Vault } from 'lucide-react'
+import { Award, Truck, Vault } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { ROUTES } from '../../../constants/routes'
+import {
+  getSupplierCreateDeliveryRoute,
+  ROUTES,
+} from '../../../constants/routes'
 import type { AwardedContractRecord } from '../../../types/contract'
 import { formatDateShort, formatLkr } from '../../../utils/tenderFormatters'
 import { Badge, Button, Card, CardHeader, CardTitle } from '../../ui'
@@ -105,15 +108,28 @@ export function ContractDetails({ contract }: ContractDetailsProps) {
             Payment escrow status ({contract.paymentStatus}) tracks buyer funding
             and delivery-verified settlement protection.
           </span>
-          <Link to={ROUTES.SUPPLIER_PAYMENTS}>
-            <Button
-              variant="outline"
-              size="sm"
-              leftIcon={<Vault className="h-3.5 w-3.5" aria-hidden="true" />}
-            >
-              View Payment Escrow
-            </Button>
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            {contract.contractStatus !== 'Completed' ? (
+              <Link to={getSupplierCreateDeliveryRoute(contract.id)}>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  leftIcon={<Truck className="h-3.5 w-3.5" aria-hidden="true" />}
+                >
+                  Prepare Delivery
+                </Button>
+              </Link>
+            ) : null}
+            <Link to={ROUTES.SUPPLIER_PAYMENTS}>
+              <Button
+                variant="outline"
+                size="sm"
+                leftIcon={<Vault className="h-3.5 w-3.5" aria-hidden="true" />}
+              >
+                View Payment Escrow
+              </Button>
+            </Link>
+          </div>
         </div>
       </Card>
     </div>

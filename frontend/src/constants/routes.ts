@@ -24,6 +24,8 @@ export const ROUTES = {
   BUYER_ESCROW: '/buyer/escrow',
   BUYER_ESCROW_DETAILS: '/buyer/escrow/:id',
   BUYER_DELIVERIES: '/buyer/deliveries',
+  BUYER_DELIVERY_DETAILS: '/buyer/deliveries/:id',
+  BUYER_DELIVERY_INSPECTION: '/buyer/deliveries/:id/inspection',
   BUYER_AUDIT_RECORDS: '/buyer/audit-records',
   BUYER_SETTINGS: '/buyer/settings',
 
@@ -39,15 +41,19 @@ export const ROUTES = {
   SUPPLIER_CONTRACTS: '/supplier/contracts',
   SUPPLIER_CONTRACT_DETAILS: '/supplier/contracts/:id',
   SUPPLIER_DELIVERIES: '/supplier/deliveries',
+  SUPPLIER_CREATE_DELIVERY: '/supplier/deliveries/create/:contractId',
+  SUPPLIER_DELIVERY_DETAILS: '/supplier/deliveries/:id',
   SUPPLIER_PAYMENTS: '/supplier/payments',
   SUPPLIER_PAYMENT_DETAILS: '/supplier/payments/:id',
   SUPPLIER_SETTINGS: '/supplier/settings',
 
   AUDITOR_DASHBOARD: '/auditor/dashboard',
   AUDITOR_PROCUREMENT_RECORDS: '/auditor/procurement-records',
+  AUDITOR_PROCUREMENT_DETAILS: '/auditor/procurement-records/:id',
   AUDITOR_VERIFICATION_RECORDS: '/auditor/verification-records',
   AUDITOR_ESCROW_TRANSACTIONS: '/auditor/escrow-transactions',
   AUDITOR_REPORTS: '/auditor/reports',
+  AUDITOR_REPORT_DETAILS: '/auditor/reports/:id',
   AUDITOR_SETTINGS: '/auditor/settings',
 } as const
 
@@ -123,4 +129,28 @@ export function getBuyerEscrowDetailsRoute(id: string): string {
 
 export function getSupplierPaymentDetailsRoute(id: string): string {
   return `/supplier/payments/${encodeURIComponent(id)}`
+}
+
+export function getBuyerDeliveryDetailsRoute(id: string): string {
+  return `/buyer/deliveries/${encodeURIComponent(id)}`
+}
+
+export function getBuyerDeliveryInspectionRoute(id: string): string {
+  return `/buyer/deliveries/${encodeURIComponent(id)}/inspection`
+}
+
+export function getSupplierCreateDeliveryRoute(contractId: string): string {
+  return `/supplier/deliveries/create/${encodeURIComponent(contractId)}`
+}
+
+export function getSupplierDeliveryDetailsRoute(id: string): string {
+  return `/supplier/deliveries/${encodeURIComponent(id)}`
+}
+
+export function getAuditorProcurementDetailsRoute(id: string): string {
+  return `/auditor/procurement-records/${encodeURIComponent(id)}`
+}
+
+export function getAuditorReportDetailsRoute(id: string): string {
+  return `/auditor/reports/${encodeURIComponent(id)}`
 }

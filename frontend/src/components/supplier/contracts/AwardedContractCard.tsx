@@ -1,6 +1,10 @@
 import { ArrowRight, Award, Building2 } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { getSupplierContractDetailsRoute } from '../../../constants/routes'
+import {
+  getSupplierContractDetailsRoute,
+  getSupplierCreateDeliveryRoute,
+  ROUTES,
+} from '../../../constants/routes'
 import type { AwardedContractRecord } from '../../../types/contract'
 import { formatDateShort, formatLkr } from '../../../utils/tenderFormatters'
 import { Badge, Button, Card } from '../../ui'
@@ -71,7 +75,14 @@ export function AwardedContractCard({ contract }: AwardedContractCardProps) {
       </dl>
 
       <div className="mt-4 flex flex-wrap justify-end gap-2 border-t border-[#E2E8F0] pt-3">
-        <Link to="/supplier/payments">
+        {contract.contractStatus !== 'Completed' ? (
+          <Link to={getSupplierCreateDeliveryRoute(contract.id)}>
+            <Button variant="outline" size="sm">
+              Prepare Delivery
+            </Button>
+          </Link>
+        ) : null}
+        <Link to={ROUTES.SUPPLIER_PAYMENTS}>
           <Button variant="outline" size="sm">
             View Payments
           </Button>

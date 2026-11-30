@@ -5,11 +5,21 @@ import { WORKSPACE_MODULE_PAGES } from '../data/workspacePlaceholders'
 import { ForgotPasswordPage } from '../pages/auth/ForgotPasswordPage'
 import { LoginPage } from '../pages/auth/LoginPage'
 import { RegisterPage } from '../pages/auth/RegisterPage'
+import { AuditReportDetailsPage } from '../pages/auditor/AuditReportDetailsPage'
+import { AuditReportsPage } from '../pages/auditor/AuditReportsPage'
 import { AuditorDashboardPage } from '../pages/auditor/AuditorDashboardPage'
+import { EscrowTransactionsPage } from '../pages/auditor/EscrowTransactionsPage'
+import { ProcurementAuditDetailsPage } from '../pages/auditor/ProcurementAuditDetailsPage'
+import { ProcurementRecordsPage } from '../pages/auditor/ProcurementRecordsPage'
+import { VerificationRecordsPage } from '../pages/auditor/VerificationRecordsPage'
 import { AIAnalysisPage } from '../pages/buyer/AIAnalysisPage'
 import { AnalysisDetailsPage } from '../pages/buyer/AnalysisDetailsPage'
+import { AuditRecordsPage } from '../pages/buyer/AuditRecordsPage'
 import { BuyerDashboardPage } from '../pages/buyer/BuyerDashboardPage'
 import { CreateTenderPage } from '../pages/buyer/CreateTenderPage'
+import { DeliveriesPage as BuyerDeliveriesPage } from '../pages/buyer/DeliveriesPage'
+import { DeliveryDetailsPage as BuyerDeliveryDetailsPage } from '../pages/buyer/DeliveryDetailsPage'
+import { DeliveryInspectionPage } from '../pages/buyer/DeliveryInspectionPage'
 import { EditTenderPage } from '../pages/buyer/EditTenderPage'
 import { EscrowDetailsPage } from '../pages/buyer/EscrowDetailsPage'
 import { EvaluationResultsPage } from '../pages/buyer/EvaluationResultsPage'
@@ -27,6 +37,9 @@ import { LandingPage } from '../pages/public/LandingPage'
 import { AwardedContractsPage } from '../pages/supplier/AwardedContractsPage'
 import { BrowseTendersPage } from '../pages/supplier/BrowseTendersPage'
 import { ContractDetailsPage } from '../pages/supplier/ContractDetailsPage'
+import { CreateDeliveryPage } from '../pages/supplier/CreateDeliveryPage'
+import { DeliveriesPage as SupplierDeliveriesPage } from '../pages/supplier/DeliveriesPage'
+import { DeliveryDetailsPage as SupplierDeliveryDetailsPage } from '../pages/supplier/DeliveryDetailsPage'
 import { EditQuotationPage } from '../pages/supplier/EditQuotationPage'
 import { MyQuotationsPage } from '../pages/supplier/MyQuotationsPage'
 import { PaymentDetailsPage } from '../pages/supplier/PaymentDetailsPage'
@@ -197,6 +210,38 @@ export function AppRouter() {
             </RoleProtectedRoute>
           }
         />
+        <Route
+          path={ROUTES.BUYER_DELIVERIES}
+          element={
+            <RoleProtectedRoute allowedRoles={['buyer']}>
+              <BuyerDeliveriesPage />
+            </RoleProtectedRoute>
+          }
+        />
+        <Route
+          path={ROUTES.BUYER_DELIVERY_DETAILS}
+          element={
+            <RoleProtectedRoute allowedRoles={['buyer']}>
+              <BuyerDeliveryDetailsPage />
+            </RoleProtectedRoute>
+          }
+        />
+        <Route
+          path={ROUTES.BUYER_DELIVERY_INSPECTION}
+          element={
+            <RoleProtectedRoute allowedRoles={['buyer']}>
+              <DeliveryInspectionPage />
+            </RoleProtectedRoute>
+          }
+        />
+        <Route
+          path={ROUTES.BUYER_AUDIT_RECORDS}
+          element={
+            <RoleProtectedRoute allowedRoles={['buyer']}>
+              <AuditRecordsPage />
+            </RoleProtectedRoute>
+          }
+        />
 
         {/* Supplier Phase 5 & 7 Routes */}
         <Route
@@ -288,6 +333,30 @@ export function AppRouter() {
           }
         />
         <Route
+          path={ROUTES.SUPPLIER_DELIVERIES}
+          element={
+            <RoleProtectedRoute allowedRoles={['supplier']}>
+              <SupplierDeliveriesPage />
+            </RoleProtectedRoute>
+          }
+        />
+        <Route
+          path={ROUTES.SUPPLIER_CREATE_DELIVERY}
+          element={
+            <RoleProtectedRoute allowedRoles={['supplier']}>
+              <CreateDeliveryPage />
+            </RoleProtectedRoute>
+          }
+        />
+        <Route
+          path={ROUTES.SUPPLIER_DELIVERY_DETAILS}
+          element={
+            <RoleProtectedRoute allowedRoles={['supplier']}>
+              <SupplierDeliveryDetailsPage />
+            </RoleProtectedRoute>
+          }
+        />
+        <Route
           path={ROUTES.SUPPLIER_PAYMENTS}
           element={
             <RoleProtectedRoute allowedRoles={['supplier']}>
@@ -304,7 +373,7 @@ export function AppRouter() {
           }
         />
 
-        {/* Auditor Dashboard */}
+        {/* Auditor Dashboard & Oversight Routes */}
         <Route
           path={ROUTES.AUDITOR_DASHBOARD}
           element={
@@ -312,6 +381,66 @@ export function AppRouter() {
               <AuditorDashboardPage />
             </RoleProtectedRoute>
           }
+        />
+        <Route
+          path={ROUTES.AUDITOR_PROCUREMENT_RECORDS}
+          element={
+            <RoleProtectedRoute allowedRoles={['auditor']}>
+              <ProcurementRecordsPage />
+            </RoleProtectedRoute>
+          }
+        />
+        <Route
+          path={ROUTES.AUDITOR_PROCUREMENT_DETAILS}
+          element={
+            <RoleProtectedRoute allowedRoles={['auditor']}>
+              <ProcurementAuditDetailsPage />
+            </RoleProtectedRoute>
+          }
+        />
+        <Route
+          path={ROUTES.AUDITOR_VERIFICATION_RECORDS}
+          element={
+            <RoleProtectedRoute allowedRoles={['auditor']}>
+              <VerificationRecordsPage />
+            </RoleProtectedRoute>
+          }
+        />
+        <Route
+          path={ROUTES.AUDITOR_ESCROW_TRANSACTIONS}
+          element={
+            <RoleProtectedRoute allowedRoles={['auditor']}>
+              <EscrowTransactionsPage />
+            </RoleProtectedRoute>
+          }
+        />
+        <Route
+          path={ROUTES.AUDITOR_REPORTS}
+          element={
+            <RoleProtectedRoute allowedRoles={['auditor']}>
+              <AuditReportsPage />
+            </RoleProtectedRoute>
+          }
+        />
+        <Route
+          path={ROUTES.AUDITOR_REPORT_DETAILS}
+          element={
+            <RoleProtectedRoute allowedRoles={['auditor']}>
+              <AuditReportDetailsPage />
+            </RoleProtectedRoute>
+          }
+        />
+        <Route
+          path="/auditor/procurement"
+          element={<Navigate to={ROUTES.AUDITOR_PROCUREMENT_RECORDS} replace />}
+        />
+        <Route
+          path="/auditor/verification"
+          element={<Navigate to={ROUTES.AUDITOR_VERIFICATION_RECORDS} replace />}
+        />
+        <Route
+          path="/auditor/transactions"
+          element={<Navigate to={ROUTES.AUDITOR_ESCROW_TRANSACTIONS} replace />}
         />
 
         {/* Future-Phase Role-Protected Sidebar Sub-Routes */}

@@ -1,12 +1,4 @@
-import {
-  ClipboardCheck,
-  FileCheck2,
-  FileSearch,
-  Settings,
-  ShieldCheck,
-  Truck,
-  Vault,
-} from 'lucide-react'
+import { Settings } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { ROUTES } from '../constants/routes'
 import type { UserRole } from '../types/common'
@@ -21,133 +13,40 @@ export interface WorkspaceModuleMetadata {
 }
 
 export const WORKSPACE_MODULE_PAGES: WorkspaceModuleMetadata[] = [
-  // Buyer future-phase sub-routes (Deliveries, Audit & Settings remain for Phase 9+)
-  {
-    path: ROUTES.BUYER_DELIVERIES,
-    role: 'buyer',
-    title: 'Deliveries',
-    description: 'Confirm supplier milestone deliveries prior to escrow release.',
-    icon: Truck,
-    plannedCapabilities: [
-      'Inspect supplier delivery proofs and packing records',
-      'Record buyer acceptance or discrepancy notes',
-      'Trigger Cardano escrow settlement upon confirmation',
-      'Archive delivery confirmations for audit inspection',
-    ],
-  },
-  {
-    path: ROUTES.BUYER_AUDIT_RECORDS,
-    role: 'buyer',
-    title: 'Audit Records',
-    description: 'Access tamper-evident tender, verification and payment settlement logs.',
-    icon: ClipboardCheck,
-    plannedCapabilities: [
-      'Complete chronological timeline for every tender',
-      'Cryptographic verification references for ZK checks',
-      'Award decision rule snapshots and approval logs',
-      'Read-only auditor sharing controls',
-    ],
-  },
   {
     path: ROUTES.BUYER_SETTINGS,
     role: 'buyer',
     title: 'Settings',
-    description: 'Configure buyer organization profile, preferences and demo workspace settings.',
+    description:
+      'Configure buyer organization profile, preferences and demo workspace settings.',
     icon: Settings,
     plannedCapabilities: [
       'Organization profile and representative details',
       'Default tender evaluation templates',
-      'Cardano wallet connection settings (future phase)',
+      'Cardano Preprod & Demo Wallet preferences',
       'Notification and security preferences',
-    ],
-  },
-
-  // Supplier future-phase sub-routes (Deliveries, Payments & Settings remain for Phase 8+)
-  {
-    path: ROUTES.SUPPLIER_DELIVERIES,
-    role: 'supplier',
-    title: 'Deliveries',
-    description: 'Upload milestone delivery documentation for buyer confirmation.',
-    icon: Truck,
-    plannedCapabilities: [
-      'Submit shipment tracking and handover certificates',
-      'Notify buyer for milestone inspection',
-      'Track buyer acceptance status in real time',
-      'Resolve delivery review questions',
     ],
   },
   {
     path: ROUTES.SUPPLIER_SETTINGS,
     role: 'supplier',
     title: 'Settings',
-    description: 'Manage supplier business profile, credentials and wallet settings.',
+    description:
+      'Manage supplier business profile, credentials and payout preferences.',
     icon: Settings,
     plannedCapabilities: [
       'Update business registration and contact info',
       'Manage compliance credentials for ZK proofs',
-      'Configure Cardano payout wallet address (future phase)',
+      'Configure Cardano Preprod payout wallet address',
       'Notification preferences',
-    ],
-  },
-
-  // Auditor sub-routes
-  {
-    path: ROUTES.AUDITOR_PROCUREMENT_RECORDS,
-    role: 'auditor',
-    title: 'Procurement Records',
-    description: 'Inspect published tender rules, sealed bid counts and evaluation records.',
-    icon: FileSearch,
-    plannedCapabilities: [
-      'Read-only inspection of tender timelines and rules',
-      'Verify bid submissions occurred prior to close',
-      'Review rule-based scoring and award consistency',
-      'Flag procedural anomalies for institutional review',
-    ],
-  },
-  {
-    path: ROUTES.AUDITOR_VERIFICATION_RECORDS,
-    role: 'auditor',
-    title: 'Verification Records',
-    description: 'Audit Midnight zero-knowledge supplier eligibility attestations.',
-    icon: ShieldCheck,
-    plannedCapabilities: [
-      'Inspect proof verification timestamps and rule coverage',
-      'Confirm eligibility without accessing raw vendor secrets',
-      'Cross-check awarded suppliers against verified proofs',
-      'Export verification attestation logs',
-    ],
-  },
-  {
-    path: ROUTES.AUDITOR_ESCROW_TRANSACTIONS,
-    role: 'auditor',
-    title: 'Escrow Transactions',
-    description: 'Verify Cardano escrow funding, milestone locks and payout releases.',
-    icon: Vault,
-    plannedCapabilities: [
-      'Trace escrow creation and funding transactions',
-      'Match delivery confirmations to payment releases',
-      'Verify settlement amounts against awarded contracts',
-      'Inspect transaction hashes and timestamps',
-    ],
-  },
-  {
-    path: ROUTES.AUDITOR_REPORTS,
-    role: 'auditor',
-    title: 'Audit Reports',
-    description: 'Generate verifiable procurement assurance summaries for stakeholders.',
-    icon: FileCheck2,
-    plannedCapabilities: [
-      'Compile end-to-end tender compliance reports',
-      'Include ZK proof and escrow settlement references',
-      'Export structured audit packages (CSV / PDF)',
-      'Maintain institutional review history',
     ],
   },
   {
     path: ROUTES.AUDITOR_SETTINGS,
     role: 'auditor',
     title: 'Settings',
-    description: 'Manage demo auditor profile and institutional oversight preferences.',
+    description:
+      'Manage demo auditor profile and institutional oversight preferences.',
     icon: Settings,
     plannedCapabilities: [
       'Audit practice profile and license details',

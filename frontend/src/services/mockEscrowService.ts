@@ -260,8 +260,41 @@ class MockEscrowAdapter implements EscrowAdapter {
       return {
         ...prev,
         escrows: prev.escrows.map((e) => (e.id === escrowId ? nextEscrow : e)),
+        deliveries: prev.deliveries.map((d) =>
+          d.tenderId === current.tenderId
+            ? { ...d, escrowId: current.id, paymentStatus: nextEscrowStatus }
+            : d,
+        ),
+        tenders: isConfirmed
+          ? prev.tenders.map((t) =>
+              t.id === current.tenderId
+                ? { ...t, progress: { ...t.progress, paymentSecured: true } }
+                : t,
+            )
+          : prev.tenders,
         transactions: [nextTx, ...prev.transactions],
         activities: [activity, ...prev.activities],
+        auditRecords: isConfirmed
+          ? [
+              {
+                id: `aud-${Date.now()}-fund`,
+                tenderId: current.tenderId,
+                tenderReference: current.tenderReference,
+                contractReference: current.contractReference,
+                deliveryReference: null,
+                escrowReference: current.escrowReference,
+                eventType: 'Escrow Funded',
+                category: 'Escrow',
+                actor: actorName,
+                timestamp: now,
+                outcome: `Funded (${summary.settlementAmountTada} tADA)`,
+                description: `${current.escrowReference} funded under ${summary.network} (${demoRef}).`,
+                verificationReference: demoRef,
+                sourceType: 'Cardano Preprod / Demo Ledger',
+              },
+              ...prev.auditRecords,
+            ]
+          : prev.auditRecords,
       }
     })
 
@@ -442,8 +475,60 @@ class MockEscrowAdapter implements EscrowAdapter {
       return {
         ...prev,
         escrows: prev.escrows.map((e) => (e.id === escrowId ? nextEscrow : e)),
+        deliveries: prev.deliveries.map((d) =>
+          d.tenderId === current.tenderId
+            ? {
+                ...d,
+                paymentStatus: nextStatus,
+                status:
+                  isConfirmed && d.status === 'Accepted'
+                    ? ('Completed' as const)
+                    : d.status,
+                updatedAt: now,
+              }
+            : d,
+        ),
+        tenders: isConfirmed
+          ? prev.tenders.map((t) =>
+              t.id === current.tenderId
+                ? {
+                    ...t,
+                    status: 'Completed' as const,
+                    updatedAt: now,
+                    progress: {
+                      ...t.progress,
+                      paymentSecured: true,
+                      deliveryCompleted: true,
+                    },
+                  }
+                : t,
+            )
+          : prev.tenders,
         transactions: [nextTx, ...prev.transactions],
         activities: [activity, ...prev.activities],
+        auditRecords: isConfirmed
+          ? [
+              {
+                id: `aud-${Date.now()}-rel`,
+                tenderId: current.tenderId,
+                tenderReference: current.tenderReference,
+                contractReference: current.contractReference,
+                deliveryReference:
+                  prev.deliveries.find((d) => d.tenderId === current.tenderId)
+                    ?.deliveryReference ?? null,
+                escrowReference: current.escrowReference,
+                eventType: 'Payment Released',
+                category: 'Escrow',
+                actor: actorName,
+                timestamp: now,
+                outcome: `Released (${summary.settlementAmountTada} tADA)`,
+                description: `Simulated settlement released for ${current.contractReference} (${demoRef}).`,
+                verificationReference: demoRef,
+                sourceType: 'Cardano Preprod / Demo Ledger',
+              },
+              ...prev.auditRecords,
+            ]
+          : prev.auditRecords,
       }
     })
 

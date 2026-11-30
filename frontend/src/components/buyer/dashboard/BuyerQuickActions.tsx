@@ -1,10 +1,12 @@
 import {
   ArrowRight,
+  ClipboardCheck,
   FilePlus2,
   FileSpreadsheet,
   FolderKanban,
   ShieldCheck,
   Sparkles,
+  Truck,
   Vault,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
@@ -52,6 +54,20 @@ const QUICK_ACTIONS = [
     description: 'Wallet connection, funding & settlement',
     href: ROUTES.BUYER_ESCROW,
     icon: Vault,
+    isPlaceholder: false,
+  },
+  {
+    title: 'Deliveries & Inspection',
+    description: 'Inspect handover evidence & accept products',
+    href: ROUTES.BUYER_DELIVERIES,
+    icon: Truck,
+    isPlaceholder: false,
+  },
+  {
+    title: 'Audit Records',
+    description: 'Review shared tender & settlement trails',
+    href: ROUTES.BUYER_AUDIT_RECORDS,
+    icon: ClipboardCheck,
     isPlaceholder: false,
   },
 ]

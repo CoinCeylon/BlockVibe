@@ -1,5 +1,10 @@
 import { INITIAL_MOCK_ANALYSIS_RESULTS } from '../data/mockAnalysisResults'
 import {
+  createAwaitingPreparationDelivery,
+  INITIAL_MOCK_DELIVERIES,
+  INITIAL_MOCK_INSPECTIONS,
+} from '../data/mockDeliveries'
+import {
   createAwaitingFundingEscrowFromTender,
   INITIAL_MOCK_ESCROWS,
   INITIAL_MOCK_TRANSACTIONS,
@@ -19,8 +24,11 @@ import {
   INITIAL_VERIFICATION_REQUIREMENTS,
 } from '../data/mockVerifications'
 import type { DocumentAnalysisRecord } from '../types/analysis'
+import type { SharedAuditEventRecord } from '../types/audit'
+import type { DeliveryRecord } from '../types/delivery'
 import type { EscrowRecord } from '../types/escrow'
 import type { EvaluationAuditEvent } from '../types/evaluation'
+import type { DeliveryInspectionRecord } from '../types/inspection'
 import type { ProcurementActivityItem } from '../types/procurement'
 import type { QuotationRecord } from '../types/quotation'
 import type { SupplierProfile } from '../types/supplier'
@@ -32,7 +40,8 @@ import type {
   VerificationRequirementRecord,
 } from '../types/verification'
 
-const STORE_STORAGE_KEY = 'fairtender_demo_procurement_store_v5'
+const STORE_STORAGE_KEY = 'fairtender_demo_procurement_store_v6'
+const LEGACY_V5_STORAGE_KEY = 'fairtender_demo_procurement_store_v5'
 const LEGACY_V4_STORAGE_KEY = 'fairtender_demo_procurement_store_v4'
 
 export interface MockProcurementStoreState {
@@ -47,6 +56,9 @@ export interface MockProcurementStoreState {
   evaluationAudits: EvaluationAuditEvent[]
   escrows: EscrowRecord[]
   transactions: EscrowTransactionRecord[]
+  deliveries: DeliveryRecord[]
+  inspections: DeliveryInspectionRecord[]
+  auditRecords: SharedAuditEventRecord[]
 }
 
 function createInitialState(): MockProcurementStoreState {
@@ -117,54 +129,117 @@ function createInitialState(): MockProcurementStoreState {
       dispute: { ...e.dispute },
     })),
     transactions: INITIAL_MOCK_TRANSACTIONS.map((tx) => ({ ...tx })),
+    deliveries: INITIAL_MOCK_DELIVERIES.map((d) => ({
+      ...d,
+      items: d.items.map((item) => ({ ...item })),
+      evidence: d.evidence.map((ev) => ({ ...ev })),
+    })),
+    inspections: INITIAL_MOCK_INSPECTIONS.map((insp) => ({
+      ...insp,
+      checks: insp.checks.map((c) => ({ ...c })),
+      flags: [...insp.flags],
+    })),
+    auditRecords: [],
   }
 }
 
-function synchronizeAwardedEscrows(
+function synchronizeAwardedEscrowsAndDeliveries(
   state: MockProcurementStoreState,
 ): MockProcurementStoreState {
-  const existingTenderIds = new Set(state.escrows.map((e) => e.tenderId))
+  const existingEscrowTenderIds = new Set(state.escrows.map((e) => e.tenderId))
+  const existingDeliveryTenderIds = new Set(
+    state.deliveries.map((d) => d.tenderId),
+  )
+
   const missingEscrows: EscrowRecord[] = []
+  const missingDeliveries: DeliveryRecord[] = []
 
   for (const tender of state.tenders) {
-    if (
-      (tender.status === 'Awarded' || tender.status === 'Completed') &&
-      !existingTenderIds.has(tender.id)
-    ) {
-      const winningQuote = state.quotations.find(
-        (q) => q.tenderId === tender.id && q.status === 'Awarded',
-      )
-      if (!winningQuote) continue
-      missingEscrows.push(
-        createAwaitingFundingEscrowFromTender({
+    if (tender.status !== 'Awarded' && tender.status !== 'Completed') continue
+    const winningQuote = state.quotations.find(
+      (q) => q.tenderId === tender.id && q.status === 'Awarded',
+    )
+    if (!winningQuote) continue
+
+    let linkedEscrow =
+      state.escrows.find((e) => e.tenderId === tender.id) ?? null
+
+    if (!existingEscrowTenderIds.has(tender.id)) {
+      linkedEscrow = createAwaitingFundingEscrowFromTender({
+        tender,
+        quotationId: winningQuote.id,
+        quotationReference: winningQuote.quotationReference,
+        supplierId: winningQuote.supplierId,
+        supplierName: winningQuote.supplierInfo.organizationName,
+        contractAmountLkr: winningQuote.pricing.totalAmount,
+        awardedAt: winningQuote.updatedAt || tender.updatedAt,
+      })
+      missingEscrows.push(linkedEscrow)
+    }
+
+    if (!existingDeliveryTenderIds.has(tender.id)) {
+      missingDeliveries.push(
+        createAwaitingPreparationDelivery({
           tender,
-          quotationId: winningQuote.id,
-          quotationReference: winningQuote.quotationReference,
-          supplierId: winningQuote.supplierId,
-          supplierName: winningQuote.supplierInfo.organizationName,
-          contractAmountLkr: winningQuote.pricing.totalAmount,
+          winningQuote,
+          escrow: linkedEscrow,
           awardedAt: winningQuote.updatedAt || tender.updatedAt,
         }),
       )
     }
   }
 
-  if (missingEscrows.length === 0) {
+  const nextEscrows =
+    missingEscrows.length > 0
+      ? [...missingEscrows, ...state.escrows]
+      : state.escrows
+
+  const syncedDeliveries = (
+    missingDeliveries.length > 0
+      ? [...missingDeliveries, ...state.deliveries]
+      : state.deliveries
+  ).map((del) => {
+    const escrow = nextEscrows.find((e) => e.tenderId === del.tenderId)
+    if (!escrow) return del
+    const nextPaymentStatus = escrow.status
+    const nextEscrowId = escrow.id
+    if (
+      del.paymentStatus === nextPaymentStatus &&
+      del.escrowId === nextEscrowId
+    ) {
+      return del
+    }
+    return {
+      ...del,
+      escrowId: nextEscrowId,
+      paymentStatus: nextPaymentStatus,
+    }
+  })
+
+  if (
+    missingEscrows.length === 0 &&
+    missingDeliveries.length === 0 &&
+    syncedDeliveries.every((d, idx) => d === state.deliveries[idx])
+  ) {
     return state
   }
 
   return {
     ...state,
-    escrows: [...missingEscrows, ...state.escrows],
+    escrows: nextEscrows,
+    deliveries: syncedDeliveries,
   }
 }
 
 function loadStoreState(): MockProcurementStoreState {
   try {
-    const rawV5 = window.localStorage.getItem(STORE_STORAGE_KEY)
-    const raw = rawV5 ?? window.localStorage.getItem(LEGACY_V4_STORAGE_KEY)
+    const rawV6 = window.localStorage.getItem(STORE_STORAGE_KEY)
+    const raw =
+      rawV6 ??
+      window.localStorage.getItem(LEGACY_V5_STORAGE_KEY) ??
+      window.localStorage.getItem(LEGACY_V4_STORAGE_KEY)
     if (!raw) {
-      return synchronizeAwardedEscrows(createInitialState())
+      return synchronizeAwardedEscrowsAndDeliveries(createInitialState())
     }
     const parsed = JSON.parse(raw) as Partial<MockProcurementStoreState>
     if (
@@ -194,16 +269,25 @@ function loadStoreState(): MockProcurementStoreState {
         transactions: Array.isArray(parsed.transactions)
           ? parsed.transactions
           : defaults.transactions,
+        deliveries: Array.isArray(parsed.deliveries)
+          ? parsed.deliveries
+          : defaults.deliveries,
+        inspections: Array.isArray(parsed.inspections)
+          ? parsed.inspections
+          : defaults.inspections,
+        auditRecords: Array.isArray(parsed.auditRecords)
+          ? parsed.auditRecords
+          : defaults.auditRecords,
       }
-      const synced = synchronizeAwardedEscrows(hydrated)
-      if (!rawV5) {
+      const synced = synchronizeAwardedEscrowsAndDeliveries(hydrated)
+      if (!rawV6) {
         persistStoreState(synced)
       }
       return synced
     }
-    return synchronizeAwardedEscrows(createInitialState())
+    return synchronizeAwardedEscrowsAndDeliveries(createInitialState())
   } catch {
-    return synchronizeAwardedEscrows(createInitialState())
+    return synchronizeAwardedEscrowsAndDeliveries(createInitialState())
   }
 }
 

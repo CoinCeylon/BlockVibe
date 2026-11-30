@@ -1,3 +1,4 @@
+import { createAwaitingPreparationDelivery } from '../data/mockDeliveries'
 import { createAwaitingFundingEscrowFromTender } from '../data/mockEscrows'
 import type { AwardedContractRecord } from '../types/contract'
 import type { EvaluationAuditEvent } from '../types/evaluation'
@@ -135,19 +136,33 @@ export async function awardTenderToRecommendedSupplier({
     }
 
     const existingEscrow = prev.escrows.find((e) => e.tenderId === tenderId)
+    const createdEscrow =
+      existingEscrow ??
+      createAwaitingFundingEscrowFromTender({
+        tender,
+        quotationId: winningQuotation.id,
+        quotationReference: winningQuotation.quotationReference,
+        supplierId: winningQuotation.supplierId,
+        supplierName: winningQuotation.supplierInfo.organizationName,
+        contractAmountLkr: winningQuotation.pricing.totalAmount,
+        awardedAt: now,
+      })
+
     const nextEscrows = existingEscrow
       ? prev.escrows
+      : [createdEscrow, ...prev.escrows]
+
+    const existingDelivery = prev.deliveries.find((d) => d.tenderId === tenderId)
+    const nextDeliveries = existingDelivery
+      ? prev.deliveries
       : [
-          createAwaitingFundingEscrowFromTender({
+          createAwaitingPreparationDelivery({
             tender,
-            quotationId: winningQuotation.id,
-            quotationReference: winningQuotation.quotationReference,
-            supplierId: winningQuotation.supplierId,
-            supplierName: winningQuotation.supplierInfo.organizationName,
-            contractAmountLkr: winningQuotation.pricing.totalAmount,
+            winningQuote: winningQuotation,
+            escrow: createdEscrow,
             awardedAt: now,
           }),
-          ...prev.escrows,
+          ...prev.deliveries,
         ]
 
     return {
@@ -157,6 +172,7 @@ export async function awardTenderToRecommendedSupplier({
       activities: [activity, ...prev.activities],
       evaluationAudits: [auditEvent, ...prev.evaluationAudits],
       escrows: nextEscrows,
+      deliveries: nextDeliveries,
     }
   })
 

@@ -5,6 +5,7 @@ import {
   PackageCheck,
   Search,
   ShieldCheck,
+  Truck,
   Wallet,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
@@ -45,6 +46,13 @@ const SUPPLIER_ACTIONS = [
     description: 'View awarded tenders & contract terms',
     href: ROUTES.SUPPLIER_CONTRACTS,
     icon: PackageCheck,
+    isPlaceholder: false,
+  },
+  {
+    title: 'Deliveries',
+    description: 'Submit handover evidence & track inspection',
+    href: ROUTES.SUPPLIER_DELIVERIES,
+    icon: Truck,
     isPlaceholder: false,
   },
   {
