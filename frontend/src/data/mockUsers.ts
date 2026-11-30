@@ -80,10 +80,18 @@ export const DEMO_ACCOUNT_PRESETS: DemoAccountPreset[] = [
   {
     role: 'supplier',
     title: 'Supplier Demo',
-    description: 'Browse tenders, submit bids & track payouts',
+    description: 'Apex Scientific · Browse & submit bids',
     email: DEMO_USERS.supplier.email,
     demoPasswordHint: DEMO_ACCOUNT_PASSWORD,
     organizationName: DEMO_USERS.supplier.organizationName,
+  },
+  {
+    role: 'supplier',
+    title: 'Supplier B Demo',
+    description: 'LankaTech Solutions · Isolation vendor',
+    email: SECONDARY_DEMO_SUPPLIER.email,
+    demoPasswordHint: DEMO_ACCOUNT_PASSWORD,
+    organizationName: SECONDARY_DEMO_SUPPLIER.organizationName,
   },
   {
     role: 'auditor',

@@ -54,7 +54,7 @@ export interface AuthContextValue {
   isLoading: boolean
   rememberedDemoEmail: string
   login: (credentials: LoginCredentials) => Promise<AuthUser>
-  loginAsDemoRole: (role: UserRole) => Promise<AuthUser>
+  loginAsDemoRole: (role: UserRole, email?: string) => Promise<AuthUser>
   register: (draft: RegistrationDraft) => Promise<AuthUser>
   logout: () => void
 }

@@ -11,7 +11,7 @@ export function LoginPage() {
   }
 
   return (
-    <AuthLayout maxWidthClass="max-w-md">
+    <AuthLayout maxWidthClass="max-w-lg">
       <LoginForm />
     </AuthLayout>
   )

@@ -67,7 +67,7 @@ export function HeroDashboardPreview() {
               Evaluation Rule
             </p>
             <p className="mt-1 text-sm font-semibold text-[#10B981]">
-              ZK + Spec Threshold
+              Lowest Qualified Price
             </p>
           </div>
         </div>

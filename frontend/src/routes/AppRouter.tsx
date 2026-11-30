@@ -2,7 +2,6 @@ import { lazy, Suspense, useEffect } from 'react'
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { Spinner } from '../components/ui/Spinner'
 import { ROUTES } from '../constants/routes'
-import { WORKSPACE_MODULE_PAGES } from '../data/workspacePlaceholders'
 import { NotFoundPage } from '../pages/common/NotFoundPage'
 import { LandingPage } from '../pages/public/LandingPage'
 import { RoleProtectedRoute } from './RoleProtectedRoute'
@@ -238,9 +237,19 @@ const AuditReportDetailsPage = lazy(() =>
     default: m.AuditReportDetailsPage,
   })),
 )
-const WorkspaceSectionPage = lazy(() =>
-  import('../pages/common/WorkspaceSectionPage').then((m) => ({
-    default: m.WorkspaceSectionPage,
+const BuyerSettingsPage = lazy(() =>
+  import('../pages/buyer/SettingsPage').then((m) => ({
+    default: m.SettingsPage,
+  })),
+)
+const SupplierSettingsPage = lazy(() =>
+  import('../pages/supplier/SettingsPage').then((m) => ({
+    default: m.SettingsPage,
+  })),
+)
+const AuditorSettingsPage = lazy(() =>
+  import('../pages/auditor/SettingsPage').then((m) => ({
+    default: m.SettingsPage,
   })),
 )
 
@@ -666,17 +675,30 @@ export function AppRouter() {
           />
 
           {/* Settings Routes */}
-          {WORKSPACE_MODULE_PAGES.map((module) => (
-            <Route
-              key={module.path}
-              path={module.path}
-              element={
-                <RoleProtectedRoute allowedRoles={[module.role]}>
-                  <WorkspaceSectionPage module={module} />
-                </RoleProtectedRoute>
-              }
-            />
-          ))}
+          <Route
+            path={ROUTES.BUYER_SETTINGS}
+            element={
+              <RoleProtectedRoute allowedRoles={['buyer']}>
+                <BuyerSettingsPage />
+              </RoleProtectedRoute>
+            }
+          />
+          <Route
+            path={ROUTES.SUPPLIER_SETTINGS}
+            element={
+              <RoleProtectedRoute allowedRoles={['supplier']}>
+                <SupplierSettingsPage />
+              </RoleProtectedRoute>
+            }
+          />
+          <Route
+            path={ROUTES.AUDITOR_SETTINGS}
+            element={
+              <RoleProtectedRoute allowedRoles={['auditor']}>
+                <AuditorSettingsPage />
+              </RoleProtectedRoute>
+            }
+          />
 
           {/* 404 Page */}
           <Route path="*" element={<NotFoundPage />} />

@@ -5,6 +5,7 @@ import {
 } from '../data/mockUsers'
 import type { AuthUser, LoginCredentials, RegistrationDraft } from '../types/auth'
 import type { UserRole } from '../types/common'
+import { isValidEmail } from '../utils/validators'
 
 const SESSION_USER_KEY = 'fairtender_demo_session_user'
 const REMEMBERED_EMAIL_KEY = 'fairtender_demo_remembered_email'
@@ -59,7 +60,14 @@ export function getStoredDemoSession(): AuthUser | null {
 
 export function getRememberedDemoEmail(): string {
   try {
-    return window.localStorage.getItem(REMEMBERED_EMAIL_KEY) ?? ''
+    const stored = window.localStorage.getItem(REMEMBERED_EMAIL_KEY) ?? ''
+    if (!stored || !isValidEmail(stored)) {
+      if (stored) {
+        window.localStorage.removeItem(REMEMBERED_EMAIL_KEY)
+      }
+      return ''
+    }
+    return stored.trim()
   } catch {
     return ''
   }
@@ -67,8 +75,9 @@ export function getRememberedDemoEmail(): string {
 
 export function updateRememberedDemoEmail(email: string, remember: boolean): void {
   try {
-    if (remember && email.trim()) {
-      window.localStorage.setItem(REMEMBERED_EMAIL_KEY, email.trim())
+    const trimmed = email.trim()
+    if (remember && trimmed && isValidEmail(trimmed)) {
+      window.localStorage.setItem(REMEMBERED_EMAIL_KEY, trimmed)
     } else {
       window.localStorage.removeItem(REMEMBERED_EMAIL_KEY)
     }
@@ -111,9 +120,20 @@ export async function signInWithDemoCredentials(
   )
 }
 
-export async function signInAsDemoRole(role: UserRole): Promise<AuthUser> {
+export async function signInAsDemoRole(
+  role: UserRole,
+  email?: string,
+): Promise<AuthUser> {
   await simulateNetworkDelay(240)
-  const demoUser = DEMO_USERS[role]
+  const normalizedEmail = email?.trim().toLowerCase()
+  const matchedAccount = normalizedEmail
+    ? ALL_DEMO_ACCOUNTS.find(
+        (account) =>
+          account.role === role &&
+          account.email.toLowerCase() === normalizedEmail,
+      )
+    : undefined
+  const demoUser = matchedAccount ?? DEMO_USERS[role]
   persistDemoSessionUser(demoUser)
   return demoUser
 }

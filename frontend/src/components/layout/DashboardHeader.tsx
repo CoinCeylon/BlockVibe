@@ -1,10 +1,11 @@
-import { Bell, BookOpen, Menu, Search } from 'lucide-react'
+import { Bell, BookOpen, Menu } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useEscapeKey } from '../../hooks/useEscapeKey'
 import { useIntegrationMode } from '../../hooks/useIntegrationMode'
 import { DemoWalkthroughModal } from '../common/DemoWalkthroughModal'
 import { IntegrationModeBadge } from '../integration/IntegrationModeBadge'
-import { Badge } from '../ui'
+import { NotificationPanel } from '../notifications/NotificationPanel'
+import { GlobalSearch } from '../search/GlobalSearch'
 import { Breadcrumbs } from './Breadcrumbs'
 import type { BreadcrumbItem } from './Breadcrumbs'
 import { ProfileDropdown } from './ProfileDropdown'
@@ -65,22 +66,9 @@ export function DashboardHeader({
           </div>
         </div>
 
-        {/* Right: search placeholder, demo badge, notifications, profile */}
+        {/* Right: global search, mode badge, demo guide, notifications, profile */}
         <div className="flex items-center gap-2.5 sm:gap-3">
-          {/* Search clearly marked as unavailable until implemented */}
-          <div
-            title="Global workspace search requires backend indexing"
-            className="hidden items-center gap-2 rounded-xl border border-dashed border-[#E2E8F0] bg-[#F8FAFC] px-3 py-1.5 text-xs text-[#64748B] xl:flex"
-          >
-            <Search className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
-            <input
-              type="search"
-              disabled
-              aria-label="Global workspace search"
-              placeholder="Use module table filters..."
-              className="w-48 cursor-not-allowed bg-transparent text-xs text-slate-400 placeholder:text-slate-400 focus:outline-none"
-            />
-          </div>
+          <GlobalSearch />
 
           <IntegrationModeBadge className="hidden sm:inline-flex" />
 
@@ -109,20 +97,7 @@ export function DashboardHeader({
             </button>
 
             {notificationsOpen && (
-              <div className="absolute right-0 z-50 mt-2 w-72 rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-xl">
-                <div className="flex items-center justify-between">
-                  <p className="text-sm font-semibold text-[#0F172A]">
-                    Notifications
-                  </p>
-                  <Badge variant="neutral" size="sm">
-                    Demo Mode
-                  </Badge>
-                </div>
-                <p className="mt-2 text-xs leading-relaxed text-[#64748B]">
-                  Live tender alerts, Midnight proof events and Cardano escrow
-                  settlement notifications are not connected yet.
-                </p>
-              </div>
+              <NotificationPanel onClose={() => setNotificationsOpen(false)} />
             )}
           </div>
 

@@ -51,10 +51,10 @@ export function AuthProvider({ children }: AuthProviderProps) {
     }
   }, [])
 
-  const loginAsDemoRole = useCallback(async (role: UserRole) => {
+  const loginAsDemoRole = useCallback(async (role: UserRole, email?: string) => {
     setIsLoading(true)
     try {
-      const authenticatedUser = await authAdapter.loginAsDemoRole(role)
+      const authenticatedUser = await authAdapter.loginAsDemoRole(role, email)
       setUser(authenticatedUser)
       return authenticatedUser
     } finally {

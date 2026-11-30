@@ -6,16 +6,29 @@ import { Button } from '../../components/ui'
 import { ROUTES } from '../../constants/routes'
 import { useAuth } from '../../hooks/useAuth'
 import { createDefaultTenderFormValues } from '../../hooks/useTenderForm'
+import { loadWorkspaceSettings } from '../../services/settingsService'
 
 export function CreateTenderPage() {
   const { user } = useAuth()
   const navigate = useNavigate()
+  const savedSettings = loadWorkspaceSettings('buyer', user)
 
-  const initialValues = createDefaultTenderFormValues(
-    user?.organizationName ?? 'Demo University',
-    user?.fullName ?? 'Nadia Perera',
+  const baseDefaults = createDefaultTenderFormValues(
+    savedSettings.organization.organizationName ||
+      user?.organizationName ||
+      'Demo University',
+    savedSettings.account.fullName || user?.fullName || 'Nadia Perera',
     user?.email ?? 'buyer@fairtender.demo',
   )
+
+  const initialValues = {
+    ...baseDefaults,
+    eligibilityRequirements: {
+      ...baseDefaults.eligibilityRequirements,
+      minimumWarrantyYears: savedSettings.procurement.defaultMinWarrantyYears,
+      maxDeliveryDays: savedSettings.procurement.defaultMaxDeliveryDays,
+    },
+  }
 
   return (
     <DashboardLayout

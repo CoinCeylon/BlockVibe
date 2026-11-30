@@ -59,14 +59,14 @@ export const authAdapter = {
     )
   },
 
-  async loginAsDemoRole(role: UserRole): Promise<AuthUser> {
+  async loginAsDemoRole(role: UserRole, email?: string): Promise<AuthUser> {
     if (isIntegrationMode()) {
       throw createModuleNotConfiguredError(
         'backend',
         'One-click Demo Role sign-in is disabled in Integration Mode.',
       )
     }
-    return signInAsDemoRole(role)
+    return signInAsDemoRole(role, email)
   },
 
   async register(
