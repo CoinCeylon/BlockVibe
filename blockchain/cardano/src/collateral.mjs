@@ -46,46 +46,79 @@ export function selectSettlementInputs(utxos) {
   };
 }
 
+const sleep = ms =>
+  new Promise(resolve => setTimeout(resolve, ms));
+
 export async function ensureCollateral({
   readUtxos,
-  prepare
+  prepare,
+  maxAttempts = 15,
+  pollIntervalMs = 2000,
+  wait = sleep
 }) {
-  // Use a single wallet snapshot.
-  let utxos = await readUtxos();
+  if (
+    !Number.isInteger(maxAttempts) ||
+    maxAttempts < 1 ||
+    !Number.isSafeInteger(pollIntervalMs) ||
+    pollIntervalMs < 0
+  ) {
+    throw new Error('Invalid collateral polling configuration');
+  }
 
-  let selected = selectSettlementInputs(utxos);
+  const existing = selectSettlementInputs(
+    await readUtxos()
+  );
 
-  if (selected) {
+  if (existing) {
     return {
-      ...selected,
+      ...existing,
       prepared: false
     };
   }
 
-  // Prepare collateral once.
   console.log(
     'Preparing suitable collateral and fee UTxOs...'
   );
 
-  await prepare();
+  // Submit the preparation transaction only once.
+  // Preparation must finish successfully before polling.
+  const preparationTx = await prepare();
 
-  // Preparation must be confirmed before refreshing.
-  utxos = await readUtxos();
+  for (
+    let attempt = 1;
+    attempt <= maxAttempts;
+    attempt++
+  ) {
+    const utxos = await readUtxos();
 
-  selected = selectSettlementInputs(utxos);
+    // When the preparation hash is available,
+    // require the newly created outputs to be visible.
+    const candidates = preparationTx
+      ? utxos.filter(
+          u => u.input.txHash === preparationTx
+        )
+      : utxos;
 
-  if (!selected) {
-    const error = new Error(
-      'Suitable collateral or separate fee UTxOs unavailable'
-    );
+    const selected = selectSettlementInputs(candidates);
 
-    error.code = 'COLLATERAL_UNAVAILABLE';
+    if (selected) {
+      return {
+        ...selected,
+        prepared: true
+      };
+    }
 
-    throw error;
+    if (attempt < maxAttempts) {
+      await wait(pollIntervalMs);
+    }
   }
 
-  return {
-    ...selected,
-    prepared: true
-  };
+  const error = new Error(
+    'Collateral preparation completed, but suitable UTxOs are not yet available'
+  );
+
+  error.code = 'COLLATERAL_UNAVAILABLE';
+  error.preparationTx = preparationTx;
+
+  throw error;
 }
