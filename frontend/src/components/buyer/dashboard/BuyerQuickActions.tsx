@@ -49,10 +49,10 @@ const QUICK_ACTIONS = [
   },
   {
     title: 'Payment Escrow',
-    description: 'Cardano escrow funding module',
+    description: 'Wallet connection, funding & settlement',
     href: ROUTES.BUYER_ESCROW,
     icon: Vault,
-    isPlaceholder: true,
+    isPlaceholder: false,
   },
 ]
 

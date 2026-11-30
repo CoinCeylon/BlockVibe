@@ -6,7 +6,6 @@ import {
   ShieldCheck,
   Truck,
   Vault,
-  Wallet,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { ROUTES } from '../constants/routes'
@@ -22,20 +21,7 @@ export interface WorkspaceModuleMetadata {
 }
 
 export const WORKSPACE_MODULE_PAGES: WorkspaceModuleMetadata[] = [
-  // Buyer future-phase sub-routes (Escrow, Deliveries, Audit & Settings remain for Phase 8+)
-  {
-    path: ROUTES.BUYER_ESCROW,
-    role: 'buyer',
-    title: 'Payment Escrow',
-    description: 'Fund and manage Cardano smart contract payment escrow for awarded tenders.',
-    icon: Vault,
-    plannedCapabilities: [
-      'Lock approved procurement funds in Cardano escrow',
-      'Track milestone-based payment release conditions',
-      'Approve verified deliveries to release vendor payouts',
-      'View immutable escrow transaction references',
-    ],
-  },
+  // Buyer future-phase sub-routes (Deliveries, Audit & Settings remain for Phase 9+)
   {
     path: ROUTES.BUYER_DELIVERIES,
     role: 'buyer',
@@ -88,19 +74,6 @@ export const WORKSPACE_MODULE_PAGES: WorkspaceModuleMetadata[] = [
       'Notify buyer for milestone inspection',
       'Track buyer acceptance status in real time',
       'Resolve delivery review questions',
-    ],
-  },
-  {
-    path: ROUTES.SUPPLIER_PAYMENTS,
-    role: 'supplier',
-    title: 'Payments',
-    description: 'Track Cardano smart contract escrow locks and released supplier payouts.',
-    icon: Wallet,
-    plannedCapabilities: [
-      'View escrowed contract balances awaiting delivery',
-      'Verify payout release transactions on Cardano',
-      'Download settlement receipts for accounting',
-      'Monitor historical payment timelines',
     ],
   },
   {

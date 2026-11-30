@@ -22,6 +22,7 @@ export const ROUTES = {
   BUYER_TENDER_EVALUATION: '/buyer/evaluation/:tenderId',
   BUYER_EVALUATION_RESULTS: '/buyer/evaluation/:tenderId/results',
   BUYER_ESCROW: '/buyer/escrow',
+  BUYER_ESCROW_DETAILS: '/buyer/escrow/:id',
   BUYER_DELIVERIES: '/buyer/deliveries',
   BUYER_AUDIT_RECORDS: '/buyer/audit-records',
   BUYER_SETTINGS: '/buyer/settings',
@@ -39,6 +40,7 @@ export const ROUTES = {
   SUPPLIER_CONTRACT_DETAILS: '/supplier/contracts/:id',
   SUPPLIER_DELIVERIES: '/supplier/deliveries',
   SUPPLIER_PAYMENTS: '/supplier/payments',
+  SUPPLIER_PAYMENT_DETAILS: '/supplier/payments/:id',
   SUPPLIER_SETTINGS: '/supplier/settings',
 
   AUDITOR_DASHBOARD: '/auditor/dashboard',
@@ -113,4 +115,12 @@ export function getSupplierQuotationDetailsRoute(id: string): string {
 
 export function getSupplierEditQuotationRoute(id: string): string {
   return `/supplier/quotations/${encodeURIComponent(id)}/edit`
+}
+
+export function getBuyerEscrowDetailsRoute(id: string): string {
+  return `/buyer/escrow/${encodeURIComponent(id)}`
+}
+
+export function getSupplierPaymentDetailsRoute(id: string): string {
+  return `/supplier/payments/${encodeURIComponent(id)}`
 }

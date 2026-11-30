@@ -1,3 +1,4 @@
+import { createAwaitingFundingEscrowFromTender } from '../data/mockEscrows'
 import type { AwardedContractRecord } from '../types/contract'
 import type { EvaluationAuditEvent } from '../types/evaluation'
 import type { ProcurementActivityItem } from '../types/procurement'
@@ -133,12 +134,29 @@ export async function awardTenderToRecommendedSupplier({
       description: `Application-level demo contract award confirmed for ${winningQuotation.supplierInfo.organizationName}. Proceed to Phase 8 escrow when ready.`,
     }
 
+    const existingEscrow = prev.escrows.find((e) => e.tenderId === tenderId)
+    const nextEscrows = existingEscrow
+      ? prev.escrows
+      : [
+          createAwaitingFundingEscrowFromTender({
+            tender,
+            quotationId: winningQuotation.id,
+            quotationReference: winningQuotation.quotationReference,
+            supplierId: winningQuotation.supplierId,
+            supplierName: winningQuotation.supplierInfo.organizationName,
+            contractAmountLkr: winningQuotation.pricing.totalAmount,
+            awardedAt: now,
+          }),
+          ...prev.escrows,
+        ]
+
     return {
       ...prev,
       tenders: nextTenders,
       quotations: nextQuotations,
       activities: [activity, ...prev.activities],
       evaluationAudits: [auditEvent, ...prev.evaluationAudits],
+      escrows: nextEscrows,
     }
   })
 
@@ -162,7 +180,7 @@ export async function awardTenderToRecommendedSupplier({
     warrantyDetails: winningQuotation.deliveryTerms.warrantyDetails,
     paymentTerms: winningQuotation.deliveryTerms.paymentTerms,
     contractStatus: 'Awarded',
-    paymentStatus: 'Awaiting Escrow Funding (Phase 8)',
+    paymentStatus: 'Awaiting Funding',
   }
 }
 
@@ -170,7 +188,7 @@ export async function getSupplierContracts(
   supplierId: string,
 ): Promise<AwardedContractRecord[]> {
   await simulateDelay(160)
-  const { tenders, quotations } = getProcurementStoreState()
+  const { tenders, quotations, escrows } = getProcurementStoreState()
 
   const awardedTenders = tenders.filter(
     (t) => t.status === 'Awarded' || t.status === 'Completed',
@@ -185,6 +203,7 @@ export async function getSupplierContracts(
         q.supplierId === supplierId,
     )
     if (!winningQuote) continue
+    const linkedEscrow = escrows.find((e) => e.tenderId === tender.id)
 
     contracts.push({
       id: tender.id,
@@ -206,7 +225,7 @@ export async function getSupplierContracts(
       warrantyDetails: winningQuote.deliveryTerms.warrantyDetails,
       paymentTerms: winningQuote.deliveryTerms.paymentTerms,
       contractStatus: tender.status === 'Completed' ? 'Completed' : 'Awarded',
-      paymentStatus: 'Awaiting Escrow Funding (Phase 8)',
+      paymentStatus: linkedEscrow?.status ?? 'Awaiting Funding',
     })
   }
 
@@ -220,7 +239,7 @@ export async function getSupplierContractById(
   supplierId: string,
 ): Promise<{ contract: AwardedContractRecord | null; accessDenied: boolean }> {
   await simulateDelay(140)
-  const { tenders, quotations } = getProcurementStoreState()
+  const { tenders, quotations, escrows } = getProcurementStoreState()
 
   const tender = tenders.find(
     (t) =>
@@ -241,6 +260,8 @@ export async function getSupplierContractById(
   if (winningQuote.supplierId !== supplierId) {
     return { contract: null, accessDenied: true }
   }
+
+  const linkedEscrow = escrows.find((e) => e.tenderId === tender.id)
 
   return {
     accessDenied: false,
@@ -264,7 +285,7 @@ export async function getSupplierContractById(
       warrantyDetails: winningQuote.deliveryTerms.warrantyDetails,
       paymentTerms: winningQuote.deliveryTerms.paymentTerms,
       contractStatus: tender.status === 'Completed' ? 'Completed' : 'Awarded',
-      paymentStatus: 'Awaiting Escrow Funding (Phase 8)',
+      paymentStatus: linkedEscrow?.status ?? 'Awaiting Funding',
     },
   }
 }

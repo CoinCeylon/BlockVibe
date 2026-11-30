@@ -102,8 +102,8 @@ export function ContractDetails({ contract }: ContractDetailsProps) {
 
         <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-blue-200 bg-blue-50/70 px-4 py-3 text-xs text-[#2563EB]">
           <span>
-            Cardano smart contract escrow funding and delivery payout settlement
-            will be implemented in Phase 8.
+            Payment escrow status ({contract.paymentStatus}) tracks buyer funding
+            and delivery-verified settlement protection.
           </span>
           <Link to={ROUTES.SUPPLIER_PAYMENTS}>
             <Button
@@ -111,7 +111,7 @@ export function ContractDetails({ contract }: ContractDetailsProps) {
               size="sm"
               leftIcon={<Vault className="h-3.5 w-3.5" aria-hidden="true" />}
             >
-              Payments Placeholder
+              View Payment Escrow
             </Button>
           </Link>
         </div>

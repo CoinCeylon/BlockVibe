@@ -4,6 +4,7 @@ import {
   FileCheck2,
   FilePlus2,
   FileSpreadsheet,
+  Vault,
   XCircle,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
@@ -28,6 +29,7 @@ const ACTIVITY_ICONS: Record<ProcurementActivityType, typeof FilePlus2> = {
   tender_awarded: FileCheck2,
   tender_cancelled: XCircle,
   delivery_completed: FileCheck2,
+  escrow_updated: Vault,
 }
 
 export function RecentActivity({ activities }: RecentActivityProps) {

@@ -34,6 +34,7 @@ export type ProcurementActivityType =
   | 'tender_awarded'
   | 'tender_cancelled'
   | 'delivery_completed'
+  | 'escrow_updated'
 
 export interface ProcurementActivityItem {
   id: string

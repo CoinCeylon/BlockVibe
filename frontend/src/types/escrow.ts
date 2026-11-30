@@ -1,0 +1,106 @@
+import type { CardanoNetwork, WalletProviderId } from './wallet'
+
+export type EscrowStatus =
+  | 'Awaiting Funding'
+  | 'Funding Pending'
+  | 'Funded'
+  | 'Awaiting Delivery'
+  | 'Delivery Confirmed'
+  | 'Release Pending'
+  | 'Released'
+  | 'Refund Pending'
+  | 'Refunded'
+  | 'Disputed'
+  | 'Failed'
+
+export type DeliveryConfirmationStatus =
+  | 'Not Confirmed'
+  | 'Pending Confirmation'
+  | 'Confirmed'
+
+export interface EscrowLifecycleStage {
+  key:
+    | 'contract_awarded'
+    | 'escrow_created'
+    | 'funding_submitted'
+    | 'funding_confirmed'
+    | 'awaiting_delivery'
+    | 'delivery_confirmed'
+    | 'release_submitted'
+    | 'payment_released'
+  label: string
+  description: string
+  completed: boolean
+  timestamp: string | null
+}
+
+export interface RefundEligibilityInfo {
+  eligible: boolean
+  reason: string
+  deadlineAt: string | null
+}
+
+export interface DisputeInfo {
+  isDisputed: boolean
+  reason: string | null
+  openedByRole: 'buyer' | 'supplier' | null
+  openedAt: string | null
+  resolutionNote: string | null
+}
+
+export interface EscrowRecord {
+  id: string
+  escrowReference: string
+  contractId: string
+  contractReference: string
+  tenderId: string
+  tenderReference: string
+  tenderTitle: string
+  quotationId: string
+  quotationReference: string
+  buyerId: string
+  buyerName: string
+  purchasingOrganization: string
+  supplierId: string
+  supplierName: string
+  /** Contract value in LKR preserved directly from the awarded contract (never converted to tADA). */
+  contractAmountLkr: number
+  /** Synthetic test settlement figure in tADA kept strictly separate from LKR contract value. */
+  settlementAmountTada: number
+  estimatedNetworkFeeTada: number
+  status: EscrowStatus
+  network: CardanoNetwork
+  isDemoRecord: boolean
+  createdAt: string
+  updatedAt: string
+  fundedAt: string | null
+  releasedAt: string | null
+  refundedAt: string | null
+  fundingWalletProvider: WalletProviderId | null
+  fundingWalletAddress: string | null
+  /** Recipient identifier (internal demo ref in Demo Mode, real address only when bound by real wallet). */
+  supplierSettlementRef: string | null
+  /** Set only when a real on-chain script address is returned by a verified backend/blockchain adapter. */
+  scriptAddress: string | null
+  /** Set only when a real Cardano transaction hash exists; null in Demo Mode. */
+  fundingTxHash: string | null
+  releaseTxHash: string | null
+  refundTxHash: string | null
+  /** Internal demo ledger reference (e.g. TX-DEMO-001) distinct from real Cardano hashes. */
+  latestDemoRef: string | null
+  deliveryStatus: DeliveryConfirmationStatus
+  deliveryConfirmedAt: string | null
+  deliveryConfirmationSource: 'Phase 8 Synthetic Fixture' | 'Delivery Module' | null
+  deliveryConfirmationNote: string | null
+  refundEligibility: RefundEligibilityInfo
+  dispute: DisputeInfo
+  lastError: string | null
+  notes: string | null
+}
+
+export interface EscrowFilterState {
+  search: string
+  status: EscrowStatus | 'All'
+  supplierId: string
+  sortBy: 'updated_desc' | 'updated_asc' | 'amount_desc' | 'amount_asc'
+}

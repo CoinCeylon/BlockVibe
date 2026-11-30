@@ -49,10 +49,10 @@ const SUPPLIER_ACTIONS = [
   },
   {
     title: 'Payments',
-    description: 'Cardano escrow payout settlement',
+    description: 'Escrow status & payout settlement',
     href: ROUTES.SUPPLIER_PAYMENTS,
     icon: Wallet,
-    isPlaceholder: true,
+    isPlaceholder: false,
   },
 ]
 

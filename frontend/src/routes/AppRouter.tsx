@@ -11,8 +11,10 @@ import { AnalysisDetailsPage } from '../pages/buyer/AnalysisDetailsPage'
 import { BuyerDashboardPage } from '../pages/buyer/BuyerDashboardPage'
 import { CreateTenderPage } from '../pages/buyer/CreateTenderPage'
 import { EditTenderPage } from '../pages/buyer/EditTenderPage'
+import { EscrowDetailsPage } from '../pages/buyer/EscrowDetailsPage'
 import { EvaluationResultsPage } from '../pages/buyer/EvaluationResultsPage'
 import { MyTendersPage } from '../pages/buyer/MyTendersPage'
+import { PaymentEscrowPage } from '../pages/buyer/PaymentEscrowPage'
 import { QuotationComparisonPage } from '../pages/buyer/QuotationComparisonPage'
 import { QuotationDetailsPage } from '../pages/buyer/QuotationDetailsPage'
 import { QuotationsPage } from '../pages/buyer/QuotationsPage'
@@ -27,6 +29,8 @@ import { BrowseTendersPage } from '../pages/supplier/BrowseTendersPage'
 import { ContractDetailsPage } from '../pages/supplier/ContractDetailsPage'
 import { EditQuotationPage } from '../pages/supplier/EditQuotationPage'
 import { MyQuotationsPage } from '../pages/supplier/MyQuotationsPage'
+import { PaymentDetailsPage } from '../pages/supplier/PaymentDetailsPage'
+import { PaymentsPage } from '../pages/supplier/PaymentsPage'
 import { SubmitQuotationPage } from '../pages/supplier/SubmitQuotationPage'
 import { SupplierDashboardPage } from '../pages/supplier/SupplierDashboardPage'
 import { SupplierProfilePage } from '../pages/supplier/SupplierProfilePage'
@@ -177,6 +181,22 @@ export function AppRouter() {
             </RoleProtectedRoute>
           }
         />
+        <Route
+          path={ROUTES.BUYER_ESCROW}
+          element={
+            <RoleProtectedRoute allowedRoles={['buyer']}>
+              <PaymentEscrowPage />
+            </RoleProtectedRoute>
+          }
+        />
+        <Route
+          path={ROUTES.BUYER_ESCROW_DETAILS}
+          element={
+            <RoleProtectedRoute allowedRoles={['buyer']}>
+              <EscrowDetailsPage />
+            </RoleProtectedRoute>
+          }
+        />
 
         {/* Supplier Phase 5 & 7 Routes */}
         <Route
@@ -264,6 +284,22 @@ export function AppRouter() {
           element={
             <RoleProtectedRoute allowedRoles={['supplier']}>
               <ContractDetailsPage />
+            </RoleProtectedRoute>
+          }
+        />
+        <Route
+          path={ROUTES.SUPPLIER_PAYMENTS}
+          element={
+            <RoleProtectedRoute allowedRoles={['supplier']}>
+              <PaymentsPage />
+            </RoleProtectedRoute>
+          }
+        />
+        <Route
+          path={ROUTES.SUPPLIER_PAYMENT_DETAILS}
+          element={
+            <RoleProtectedRoute allowedRoles={['supplier']}>
+              <PaymentDetailsPage />
             </RoleProtectedRoute>
           }
         />

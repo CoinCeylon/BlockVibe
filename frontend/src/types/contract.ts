@@ -1,3 +1,5 @@
+import type { EscrowStatus } from './escrow'
+
 export interface AwardedContractRecord {
   id: string
   contractReference: string
@@ -18,5 +20,5 @@ export interface AwardedContractRecord {
   warrantyDetails: string
   paymentTerms: string
   contractStatus: 'Awarded' | 'In Fulfillment' | 'Completed'
-  paymentStatus: 'Awaiting Escrow Funding (Phase 8)'
+  paymentStatus: EscrowStatus
 }

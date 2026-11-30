@@ -70,7 +70,12 @@ export function AwardedContractCard({ contract }: AwardedContractCardProps) {
         </div>
       </dl>
 
-      <div className="mt-4 flex justify-end border-t border-[#E2E8F0] pt-3">
+      <div className="mt-4 flex flex-wrap justify-end gap-2 border-t border-[#E2E8F0] pt-3">
+        <Link to="/supplier/payments">
+          <Button variant="outline" size="sm">
+            View Payments
+          </Button>
+        </Link>
         <Link to={getSupplierContractDetailsRoute(contract.id)}>
           <Button
             variant="primary"
