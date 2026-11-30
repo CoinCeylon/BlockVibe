@@ -439,3 +439,76 @@ export async function cancelTender(id: string): Promise<Tender> {
 
   return cancelledTender
 }
+
+/**
+ * Frontend demo helper: simulates submission deadline closing on an Open tender
+ * so authorized buyers can preview post-deadline AI Document Review & Comparison.
+ */
+export async function closeTenderForDemoEvaluation(
+  id: string,
+): Promise<Tender> {
+  await simulateDelay(240)
+
+  const existing = getProcurementStoreState().tenders.find((t) => t.id === id)
+  if (!existing) {
+    throw new Error('Tender not found.')
+  }
+
+  let updatedTender: Tender | null = null
+  const now = new Date().toISOString()
+
+  updateProcurementStoreState((prev) => {
+    const nextTenders = prev.tenders.map((tender) => {
+      if (tender.id !== id) return tender
+      updatedTender = {
+        ...tender,
+        status: 'Under Evaluation',
+        updatedAt: now,
+        progress: {
+          ...tender.progress,
+          submissionClosed: true,
+        },
+      }
+      return updatedTender
+    })
+
+    const nextQuotations = prev.quotations.map((q) => {
+      if (q.tenderId !== id || q.status === 'Draft') {
+        return q
+      }
+      return {
+        ...q,
+        isSealedPreDeadline: false,
+        documentStatus: 'Package Uploaded' as const,
+        status: q.status === 'Sealed' ? ('Awaiting Review' as const) : q.status,
+        progress: {
+          ...q.progress,
+          deadlineReached: true,
+        },
+      }
+    })
+
+    const activity = updatedTender
+      ? createActivity(
+          updatedTender,
+          'deadline_reached',
+          'Demo deadline closed for evaluation',
+          `Submission window closed in demo mode for ${existing.reference} to unlock post-deadline AI review and comparison.`,
+          `${existing.contactPerson} (Demo Control)`,
+        )
+      : null
+
+    return {
+      ...prev,
+      tenders: nextTenders,
+      quotations: nextQuotations,
+      activities: activity ? [activity, ...prev.activities] : prev.activities,
+    }
+  })
+
+  if (!updatedTender) {
+    throw new Error('Unable to close tender for evaluation.')
+  }
+
+  return updatedTender
+}

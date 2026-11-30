@@ -1,3 +1,4 @@
+import { INITIAL_MOCK_ANALYSIS_RESULTS } from '../data/mockAnalysisResults'
 import {
   INITIAL_MOCK_QUOTATIONS,
   INITIAL_SUPPLIER_PROFILES,
@@ -6,18 +7,20 @@ import {
   INITIAL_MOCK_TENDERS,
   INITIAL_PROCUREMENT_ACTIVITIES,
 } from '../data/mockTenders'
+import type { DocumentAnalysisRecord } from '../types/analysis'
 import type { ProcurementActivityItem } from '../types/procurement'
 import type { QuotationRecord } from '../types/quotation'
 import type { SupplierProfile } from '../types/supplier'
 import type { Tender } from '../types/tender'
 
-const STORE_STORAGE_KEY = 'fairtender_demo_procurement_store_v2'
+const STORE_STORAGE_KEY = 'fairtender_demo_procurement_store_v3'
 
 export interface MockProcurementStoreState {
   tenders: Tender[]
   quotations: QuotationRecord[]
   activities: ProcurementActivityItem[]
   supplierProfiles: Record<string, SupplierProfile>
+  analysisRecords: DocumentAnalysisRecord[]
 }
 
 function createInitialState(): MockProcurementStoreState {
@@ -63,6 +66,13 @@ function createInitialState(): MockProcurementStoreState {
         },
       ]),
     ),
+    analysisRecords: INITIAL_MOCK_ANALYSIS_RESULTS.map((record) => ({
+      ...record,
+      processingStages: { ...record.processingStages },
+      extractedFields: record.extractedFields.map((f) => ({ ...f })),
+      requirementMatches: record.requirementMatches.map((m) => ({ ...m })),
+      findings: record.findings.map((f) => ({ ...f })),
+    })),
   }
 }
 
@@ -77,6 +87,7 @@ function loadStoreState(): MockProcurementStoreState {
       Array.isArray(parsed.tenders) &&
       Array.isArray(parsed.quotations) &&
       Array.isArray(parsed.activities) &&
+      Array.isArray(parsed.analysisRecords) &&
       parsed.supplierProfiles &&
       typeof parsed.supplierProfiles === 'object'
     ) {

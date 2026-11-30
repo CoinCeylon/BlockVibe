@@ -6,10 +6,13 @@ import { ForgotPasswordPage } from '../pages/auth/ForgotPasswordPage'
 import { LoginPage } from '../pages/auth/LoginPage'
 import { RegisterPage } from '../pages/auth/RegisterPage'
 import { AuditorDashboardPage } from '../pages/auditor/AuditorDashboardPage'
+import { AIAnalysisPage } from '../pages/buyer/AIAnalysisPage'
+import { AnalysisDetailsPage } from '../pages/buyer/AnalysisDetailsPage'
 import { BuyerDashboardPage } from '../pages/buyer/BuyerDashboardPage'
 import { CreateTenderPage } from '../pages/buyer/CreateTenderPage'
 import { EditTenderPage } from '../pages/buyer/EditTenderPage'
 import { MyTendersPage } from '../pages/buyer/MyTendersPage'
+import { QuotationComparisonPage } from '../pages/buyer/QuotationComparisonPage'
 import { QuotationDetailsPage } from '../pages/buyer/QuotationDetailsPage'
 import { QuotationsPage } from '../pages/buyer/QuotationsPage'
 import { TenderDetailsPage } from '../pages/buyer/TenderDetailsPage'
@@ -100,6 +103,30 @@ export function AppRouter() {
           element={
             <RoleProtectedRoute allowedRoles={['buyer']}>
               <QuotationDetailsPage />
+            </RoleProtectedRoute>
+          }
+        />
+        <Route
+          path={ROUTES.BUYER_ANALYSIS}
+          element={
+            <RoleProtectedRoute allowedRoles={['buyer']}>
+              <AIAnalysisPage />
+            </RoleProtectedRoute>
+          }
+        />
+        <Route
+          path={ROUTES.BUYER_ANALYSIS_DETAILS}
+          element={
+            <RoleProtectedRoute allowedRoles={['buyer']}>
+              <AnalysisDetailsPage />
+            </RoleProtectedRoute>
+          }
+        />
+        <Route
+          path={ROUTES.BUYER_TENDER_COMPARISON}
+          element={
+            <RoleProtectedRoute allowedRoles={['buyer']}>
+              <QuotationComparisonPage />
             </RoleProtectedRoute>
           }
         />

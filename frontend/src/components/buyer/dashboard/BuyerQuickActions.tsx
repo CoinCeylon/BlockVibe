@@ -4,6 +4,7 @@ import {
   FileSpreadsheet,
   FolderKanban,
   ShieldCheck,
+  Sparkles,
   Vault,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
@@ -30,6 +31,13 @@ const QUICK_ACTIONS = [
     description: 'Monitor sealed & post-deadline bids',
     href: ROUTES.BUYER_QUOTATIONS,
     icon: FileSpreadsheet,
+    isPlaceholder: false,
+  },
+  {
+    title: 'AI Document Analysis',
+    description: 'Simulated extraction, matching & comparison',
+    href: ROUTES.BUYER_ANALYSIS,
+    icon: Sparkles,
     isPlaceholder: false,
   },
   {

@@ -16,7 +16,11 @@ import { TenderRequirements } from '../../components/buyer/tenders/TenderRequire
 import { TenderStatusBadge } from '../../components/buyer/tenders/TenderStatusBadge'
 import { DashboardLayout } from '../../components/layout'
 import { Badge, Button, Card, EmptyState, Spinner } from '../../components/ui'
-import { getBuyerEditTenderRoute, ROUTES } from '../../constants/routes'
+import {
+  getBuyerEditTenderRoute,
+  getBuyerTenderComparisonRoute,
+  ROUTES,
+} from '../../constants/routes'
 import { getQuotationsByTenderId } from '../../services/quotationService'
 import {
   getProcurementActivities,
@@ -129,6 +133,17 @@ export function TenderDetailsPage() {
               Back
             </Button>
           </Link>
+          {tender && tender.status !== 'Draft' && (
+            <Link to={getBuyerTenderComparisonRoute(tender.id)}>
+              <Button
+                variant="secondary"
+                size="sm"
+                leftIcon={<Scale className="h-4 w-4" aria-hidden="true" />}
+              >
+                Compare Quotations
+              </Button>
+            </Link>
+          )}
           {tender?.status === 'Draft' && (
             <>
               <Link to={getBuyerEditTenderRoute(tender.id)}>
@@ -260,11 +275,20 @@ export function TenderDetailsPage() {
             <EmptyState
               icon={Scale}
               title={`Evaluation Rule: ${tender.evaluationCriteria.primaryMethod}`}
-              description="Automated AI quotation analysis, Midnight ZK eligibility proof verification and rule-based supplier ranking are reserved for upcoming integration phases."
+              description="Simulated AI document intelligence and post-deadline quotation comparison are available now in Phase 6. Midnight ZK eligibility verification and final deterministic award execution arrive in subsequent phases."
               action={
-                <Badge variant="amber" size="md">
-                  Future Phase Module
-                </Badge>
+                <div className="flex flex-wrap items-center justify-center gap-2.5">
+                  <Link to={getBuyerTenderComparisonRoute(tender.id)}>
+                    <Button variant="primary" size="sm">
+                      Open Quotation Comparison
+                    </Button>
+                  </Link>
+                  <Link to={ROUTES.BUYER_ANALYSIS}>
+                    <Button variant="outline" size="sm">
+                      Open AI Document Analysis
+                    </Button>
+                  </Link>
+                </div>
               }
             />
           )}

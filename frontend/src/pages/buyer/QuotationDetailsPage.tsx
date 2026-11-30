@@ -1,10 +1,14 @@
-import { ArrowLeft, FileSpreadsheet } from 'lucide-react'
+import { ArrowLeft, FileSpreadsheet, Sparkles } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { SealedQuotationCard } from '../../components/buyer/quotations/SealedQuotationCard'
 import { DashboardLayout } from '../../components/layout'
 import { Button, Card, EmptyState, Spinner } from '../../components/ui'
-import { getBuyerTenderDetailsRoute, ROUTES } from '../../constants/routes'
+import {
+  getBuyerAnalysisDetailsRoute,
+  getBuyerTenderDetailsRoute,
+  ROUTES,
+} from '../../constants/routes'
 import { getQuotationById } from '../../services/quotationService'
 import type { QuotationRecord } from '../../types/quotation'
 
@@ -62,11 +66,22 @@ export function QuotationDetailsPage() {
             </Button>
           </Link>
           {quotation && (
-            <Link to={getBuyerTenderDetailsRoute(quotation.tenderId)}>
-              <Button variant="secondary" size="sm">
-                View Linked Tender ({quotation.tenderReference})
-              </Button>
-            </Link>
+            <>
+              <Link to={getBuyerAnalysisDetailsRoute(quotation.id)}>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  leftIcon={<Sparkles className="h-4 w-4" aria-hidden="true" />}
+                >
+                  AI Document Review
+                </Button>
+              </Link>
+              <Link to={getBuyerTenderDetailsRoute(quotation.tenderId)}>
+                <Button variant="secondary" size="sm">
+                  View Linked Tender ({quotation.tenderReference})
+                </Button>
+              </Link>
+            </>
           )}
         </div>
       }

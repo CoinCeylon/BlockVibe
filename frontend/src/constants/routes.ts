@@ -13,6 +13,9 @@ export const ROUTES = {
   BUYER_EDIT_TENDER: '/buyer/tenders/:id/edit',
   BUYER_QUOTATIONS: '/buyer/quotations',
   BUYER_QUOTATION_DETAILS: '/buyer/quotations/:id',
+  BUYER_ANALYSIS: '/buyer/analysis',
+  BUYER_ANALYSIS_DETAILS: '/buyer/analysis/:quotationId',
+  BUYER_TENDER_COMPARISON: '/buyer/tenders/:id/comparison',
   BUYER_VERIFICATION: '/buyer/verification',
   BUYER_EVALUATION: '/buyer/evaluation',
   BUYER_ESCROW: '/buyer/escrow',
@@ -66,6 +69,14 @@ export function getBuyerEditTenderRoute(id: string): string {
 
 export function getBuyerQuotationDetailsRoute(id: string): string {
   return `/buyer/quotations/${encodeURIComponent(id)}`
+}
+
+export function getBuyerAnalysisDetailsRoute(quotationId: string): string {
+  return `/buyer/analysis/${encodeURIComponent(quotationId)}`
+}
+
+export function getBuyerTenderComparisonRoute(tenderId: string): string {
+  return `/buyer/tenders/${encodeURIComponent(tenderId)}/comparison`
 }
 
 export function getSupplierTenderDetailsRoute(id: string): string {
