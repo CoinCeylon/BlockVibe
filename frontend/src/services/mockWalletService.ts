@@ -1,3 +1,4 @@
+import { isIntegrationMode } from '../config/featureFlags'
 import type {
   CardanoNetwork,
   ConnectedWalletState,
@@ -61,7 +62,7 @@ export class MockCardanoWalletAdapter implements CardanoWalletAdapter {
     const hasEternl = Boolean(registry?.eternl?.enable)
     const hasNami = Boolean(registry?.nami?.enable)
 
-    return [
+    const allWallets: DetectedWalletInfo[] = [
       {
         id: 'demo',
         name: 'Demo Wallet (Simulated)',
@@ -109,6 +110,10 @@ export class MockCardanoWalletAdapter implements CardanoWalletAdapter {
         cip30Key: 'nami',
       },
     ]
+
+    return isIntegrationMode()
+      ? allWallets.filter((w) => w.mode === 'cip30')
+      : allWallets
   }
 
   async connectWallet(
@@ -158,6 +163,17 @@ export class MockCardanoWalletAdapter implements CardanoWalletAdapter {
     }
 
     if (providerId === 'demo') {
+      if (isIntegrationMode()) {
+        return {
+          ...createDisconnectedWalletState(),
+          status: 'Wallet Unavailable',
+          providerId: 'demo',
+          providerName: 'Demo Wallet (Disabled)',
+          network: 'Cardano Preprod Testnet',
+          errorMessage:
+            'Simulated Demo Wallet is disabled in Integration Mode. Connect a Cardano Preprod Testnet CIP-30 wallet instead.',
+        }
+      }
       return {
         status: 'Connected',
         providerId: 'demo',

@@ -1,4 +1,6 @@
 import { INITIAL_MOCK_ANALYSIS_RESULTS } from '../data/mockAnalysisResults'
+import { isIntegrationMode } from '../config/featureFlags'
+import { createModuleNotConfiguredError } from './api/apiErrors'
 import {
   createAwaitingPreparationDelivery,
   INITIAL_MOCK_DELIVERIES,
@@ -291,7 +293,9 @@ function loadStoreState(): MockProcurementStoreState {
   }
 }
 
-let storeState: MockProcurementStoreState = loadStoreState()
+let storeState: MockProcurementStoreState | null = isIntegrationMode()
+  ? null
+  : loadStoreState()
 
 function persistStoreState(state: MockProcurementStoreState): void {
   try {
@@ -302,18 +306,31 @@ function persistStoreState(state: MockProcurementStoreState): void {
 }
 
 export function getProcurementStoreState(): MockProcurementStoreState {
+  if (isIntegrationMode()) {
+    throw createModuleNotConfiguredError(
+      'backend',
+      'Synthetic demo store access is blocked while VITE_APP_MODE=integration. Connect confirmed backend API endpoints.',
+    )
+  }
+  if (!storeState) {
+    storeState = loadStoreState()
+  }
   return storeState
 }
 
 export function updateProcurementStoreState(
   updater: (prev: MockProcurementStoreState) => MockProcurementStoreState,
 ): MockProcurementStoreState {
-  storeState = updater(storeState)
+  const current = getProcurementStoreState()
+  storeState = updater(current)
   persistStoreState(storeState)
   return storeState
 }
 
 export function resetProcurementStoreState(): MockProcurementStoreState {
+  if (isIntegrationMode()) {
+    throw createModuleNotConfiguredError('backend')
+  }
   storeState = createInitialState()
   persistStoreState(storeState)
   return storeState

@@ -1,13 +1,9 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
-import {
-  clearDemoSession,
-  getRememberedDemoEmail,
-  getStoredDemoSession,
-  registerDemoAccount,
-  signInAsDemoRole,
-  signInWithDemoCredentials,
-} from '../services/authService'
+import { isDemoMode } from '../config/featureFlags'
+import { authAdapter } from '../services/adapters/authAdapter'
+import { registerUnauthorizedHandler } from '../services/api/apiClient'
+import { getRememberedDemoEmail } from '../services/authService'
 import type {
   AuthUser,
   LoginCredentials,
@@ -21,20 +17,34 @@ export interface AuthProviderProps {
 }
 
 export function AuthProvider({ children }: AuthProviderProps) {
-  const [user, setUser] = useState<AuthUser | null>(() => getStoredDemoSession())
+  const [user, setUser] = useState<AuthUser | null>(() =>
+    authAdapter.getActiveSession(),
+  )
   const [rememberedDemoEmail, setRememberedDemoEmail] = useState<string>(() =>
-    getRememberedDemoEmail(),
+    isDemoMode() ? getRememberedDemoEmail() : '',
   )
   const [isLoading, setIsLoading] = useState(false)
+
+  const logout = useCallback(() => {
+    authAdapter.logout()
+    setUser(null)
+  }, [])
+
+  useEffect(() => {
+    registerUnauthorizedHandler(logout)
+    return () => registerUnauthorizedHandler(null)
+  }, [logout])
 
   const login = useCallback(async (credentials: LoginCredentials) => {
     setIsLoading(true)
     try {
-      const authenticatedUser = await signInWithDemoCredentials(credentials)
+      const authenticatedUser = await authAdapter.login(credentials)
       setUser(authenticatedUser)
-      setRememberedDemoEmail(
-        credentials.rememberDemoEmail ? credentials.email.trim() : '',
-      )
+      if (isDemoMode()) {
+        setRememberedDemoEmail(
+          credentials.rememberDemoEmail ? credentials.email.trim() : '',
+        )
+      }
       return authenticatedUser
     } finally {
       setIsLoading(false)
@@ -44,7 +54,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
   const loginAsDemoRole = useCallback(async (role: UserRole) => {
     setIsLoading(true)
     try {
-      const authenticatedUser = await signInAsDemoRole(role)
+      const authenticatedUser = await authAdapter.loginAsDemoRole(role)
       setUser(authenticatedUser)
       return authenticatedUser
     } finally {
@@ -55,17 +65,12 @@ export function AuthProvider({ children }: AuthProviderProps) {
   const register = useCallback(async (draft: RegistrationDraft) => {
     setIsLoading(true)
     try {
-      const createdUser = await registerDemoAccount(draft)
+      const createdUser = await authAdapter.register(draft)
       setUser(createdUser)
       return createdUser
     } finally {
       setIsLoading(false)
     }
-  }, [])
-
-  const logout = useCallback(() => {
-    clearDemoSession()
-    setUser(null)
   }, [])
 
   const value = useMemo(

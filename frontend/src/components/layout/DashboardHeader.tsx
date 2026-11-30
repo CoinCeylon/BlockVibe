@@ -1,6 +1,7 @@
 import { Bell, Menu, Search } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useEscapeKey } from '../../hooks/useEscapeKey'
+import { IntegrationModeBadge } from '../integration/IntegrationModeBadge'
 import { Badge } from '../ui'
 import { Breadcrumbs } from './Breadcrumbs'
 import type { BreadcrumbItem } from './Breadcrumbs'
@@ -64,22 +65,20 @@ export function DashboardHeader({
         <div className="flex items-center gap-2.5 sm:gap-3">
           {/* Search clearly marked as unavailable until implemented */}
           <div
-            title="Search will be enabled in a future phase"
+            title="Global workspace search requires backend indexing"
             className="hidden items-center gap-2 rounded-xl border border-dashed border-[#E2E8F0] bg-[#F8FAFC] px-3 py-1.5 text-xs text-[#64748B] xl:flex"
           >
             <Search className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
             <input
               type="search"
               disabled
-              aria-label="Workspace search (unavailable in demo phase)"
-              placeholder="Search unavailable until Phase 4+"
+              aria-label="Global workspace search"
+              placeholder="Use module table filters..."
               className="w-48 cursor-not-allowed bg-transparent text-xs text-slate-400 placeholder:text-slate-400 focus:outline-none"
             />
           </div>
 
-          <Badge variant="amber" size="sm" dot className="hidden sm:inline-flex">
-            Demo Mode
-          </Badge>
+          <IntegrationModeBadge className="hidden sm:inline-flex" />
 
           {/* Notification interface */}
           <div ref={notificationRef} className="relative">

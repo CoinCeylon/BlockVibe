@@ -1,4 +1,5 @@
 import { WorkspaceModulePlaceholder } from '../../components/dashboard/WorkspaceModulePlaceholder'
+import { ServiceStatusIndicator } from '../../components/integration/ServiceStatusIndicator'
 import { DashboardLayout } from '../../components/layout'
 import { ROLE_HOME_ROUTES } from '../../constants/routes'
 import type { WorkspaceModuleMetadata } from '../../data/workspacePlaceholders'
@@ -25,14 +26,17 @@ export function WorkspaceSectionPage({ module }: WorkspaceSectionPageProps) {
         { label: module.title },
       ]}
     >
-      <WorkspaceModulePlaceholder
-        moduleName={module.title}
-        routePath={module.path}
-        description={module.description}
-        icon={module.icon}
-        plannedCapabilities={module.plannedCapabilities}
-        dashboardHomeRoute={homeRoute}
-      />
+      <div className="space-y-6">
+        <WorkspaceModulePlaceholder
+          moduleName={module.title}
+          routePath={module.path}
+          description={module.description}
+          icon={module.icon}
+          plannedCapabilities={module.plannedCapabilities}
+          dashboardHomeRoute={homeRoute}
+        />
+        <ServiceStatusIndicator />
+      </div>
     </DashboardLayout>
   )
 }
