@@ -55,7 +55,24 @@ export async function wallet(role, p) {
     getChangeAddressBech32: () => w.getChangeAddress(),
     getUtxosMesh: () => w.getUtxos(),
     getBalanceMesh: () => w.getBalance(),
-    getCollateralMesh: () => w.getCollateral(),
+    getCollateralMesh: async () => {
+      const utxos = await w.getUtxos();
+
+      const candidates = utxos.filter(u =>
+        u.output.amount.length === 1 &&
+        u.output.amount[0].unit === 'lovelace' &&
+        BigInt(u.output.amount[0].quantity) >= 5000000n
+      );
+
+      candidates.sort((a, b) => {
+        const av = BigInt(a.output.amount[0].quantity);
+        const bv = BigInt(b.output.amount[0].quantity);
+
+        return av < bv ? -1 : av > bv ? 1 : 0;
+      });
+
+      return candidates.slice(0, 1);
+    },
 
     signTxReturnFullTx: (tx, partialSign = false) =>
       w.signTx(tx, partialSign)
