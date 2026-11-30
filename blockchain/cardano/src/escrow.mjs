@@ -577,3 +577,10 @@ export function evaluateInvalidSettlement(
       )
   );
 }
+
+// Expose the deployed escrow script address
+// for internal API integration.
+
+export function getEscrowScriptAddress() {
+  return script().address;
+}
