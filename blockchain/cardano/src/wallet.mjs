@@ -1,12 +1,20 @@
 
 import 'dotenv/config';
 import { readFileSync } from 'node:fs';
+import { waitForConfirmation } from './confirmation.mjs';
+import { transactionQueue } from './transactionQueue.mjs';
 
 import {
   BlockfrostProvider,
   MeshTxBuilder,
   MeshWallet
 } from '@meshsdk/core';
+
+import {
+  selectCollateral,
+  ensureCollateral
+} from './collateral.mjs';
+
 
 // Connect to Cardano Preprod
 export function provider() {
@@ -56,22 +64,11 @@ export async function wallet(role, p) {
     getUtxosMesh: () => w.getUtxos(),
     getBalanceMesh: () => w.getBalance(),
     getCollateralMesh: async () => {
-      const utxos = await w.getUtxos();
-
-      const candidates = utxos.filter(u =>
-        u.output.amount.length === 1 &&
-        u.output.amount[0].unit === 'lovelace' &&
-        BigInt(u.output.amount[0].quantity) >= 5000000n
+      const selected = selectCollateral(
+        await w.getUtxos()
       );
 
-      candidates.sort((a, b) => {
-        const av = BigInt(a.output.amount[0].quantity);
-        const bv = BigInt(b.output.amount[0].quantity);
-
-        return av < bv ? -1 : av > bv ? 1 : 0;
-      });
-
-      return candidates.slice(0, 1);
+      return selected ? [selected] : [];
     },
 
     signTxReturnFullTx: (tx, partialSign = false) =>
@@ -88,19 +85,82 @@ export const builder = p =>
   }).setNetwork('preprod');
 
 // Sign and submit transaction
-export async function submit(w, p, tx) {
+
+export async function submit(
+  w,
+  p,
+  tx,
+  { confirm = waitForConfirmation } = {}
+) {
+  // Sign the transaction
   const signed = await w.signTxReturnFullTx(tx, false);
-  const txId = await p.submitTx(signed);
+
+  // Submit to Cardano Preprod
+  let txId;
+
+  try {
+    txId = await p.submitTx(signed);
+
+  } catch (error) {
+    const failure = new Error(
+      `Submission outcome uncertain: ${error.message || String(error)}`,
+      { cause: error }
+    );
+
+    failure.code = 'SUBMISSION_UNKNOWN';
+    failure.submissionUnknown = true;
+
+    throw failure;
+  }
+
+  const explorer =
+    `https://preprod.cardanoscan.io/transaction/${txId}`;
 
   console.log(JSON.stringify({
     cardano_tx_id: txId,
     status: 'submitted',
-    explorer:
-      `https://preprod.cardanoscan.io/transaction/${txId}`
+    explorer
   }, null, 2));
 
-  return txId;
+  console.log('Checking blockchain confirmation...');
+
+  try {
+    // Verify transaction inclusion
+    const confirmation = await confirm(txId);
+
+    console.log(JSON.stringify(
+      confirmation,
+      null,
+      2
+    ));
+
+    // Preserve compatibility with existing callers
+    return txId;
+
+  } catch (error) {
+    console.error(JSON.stringify({
+      cardano_tx_id: txId,
+      status: error.code === 'SCRIPT_VALIDATION_FAILED'
+        ? 'script_validation_failed'
+        : 'confirmation_unverified',
+      code: error.code || 'CONFIRMATION_ERROR',
+      message: error.message,
+      explorer
+    }, null, 2));
+
+    // Preserve the submitted hash for reconciliation
+    const failure = new Error(error.message, {
+      cause: error
+    });
+
+    failure.code = error.code || 'CONFIRMATION_ERROR';
+    failure.txHash = txId;
+    failure.submitted = true;
+
+    throw failure;
+  }
 }
+
 
 // Convert lovelace to asset format
 export const ada = n => [
@@ -111,7 +171,7 @@ export const ada = n => [
 ];
 
 // Create separate UTxOs for fees and collateral
-export async function split(w, p) {
+async function splitInternal(w, p) {
   const address = await w.getChangeAddressBech32();
 
   const tx = await builder(p)
@@ -122,4 +182,18 @@ export async function split(w, p) {
     .complete();
 
   return submit(w, p, tx);
+}
+
+export function split(w, p) {
+  return transactionQueue.enqueue(
+    () => splitInternal(w, p)
+  );
+}
+
+export async function ensureSettlementFunds(w, p) {
+  return ensureCollateral({
+    readUtxos: () => w.getUtxosMesh(),
+
+    prepare: () => splitInternal(w, p)
+  });
 }
