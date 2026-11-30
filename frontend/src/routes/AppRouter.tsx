@@ -1,0 +1,201 @@
+import { useEffect } from 'react'
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { ROUTES } from '../constants/routes'
+import { WORKSPACE_MODULE_PAGES } from '../data/workspacePlaceholders'
+import { ForgotPasswordPage } from '../pages/auth/ForgotPasswordPage'
+import { LoginPage } from '../pages/auth/LoginPage'
+import { RegisterPage } from '../pages/auth/RegisterPage'
+import { AuditorDashboardPage } from '../pages/auditor/AuditorDashboardPage'
+import { BuyerDashboardPage } from '../pages/buyer/BuyerDashboardPage'
+import { CreateTenderPage } from '../pages/buyer/CreateTenderPage'
+import { EditTenderPage } from '../pages/buyer/EditTenderPage'
+import { MyTendersPage } from '../pages/buyer/MyTendersPage'
+import { QuotationDetailsPage } from '../pages/buyer/QuotationDetailsPage'
+import { QuotationsPage } from '../pages/buyer/QuotationsPage'
+import { TenderDetailsPage } from '../pages/buyer/TenderDetailsPage'
+import { WorkspaceSectionPage } from '../pages/common/WorkspaceSectionPage'
+import { LandingPage } from '../pages/public/LandingPage'
+import { BrowseTendersPage } from '../pages/supplier/BrowseTendersPage'
+import { EditQuotationPage } from '../pages/supplier/EditQuotationPage'
+import { MyQuotationsPage } from '../pages/supplier/MyQuotationsPage'
+import { SubmitQuotationPage } from '../pages/supplier/SubmitQuotationPage'
+import { SupplierDashboardPage } from '../pages/supplier/SupplierDashboardPage'
+import { SupplierProfilePage } from '../pages/supplier/SupplierProfilePage'
+import { SupplierQuotationDetailsPage } from '../pages/supplier/SupplierQuotationDetailsPage'
+import { SupplierTenderDetailsPage } from '../pages/supplier/SupplierTenderDetailsPage'
+import { RoleProtectedRoute } from './RoleProtectedRoute'
+
+function ScrollToTopOnRouteChange() {
+  const { pathname } = useLocation()
+
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [pathname])
+
+  return null
+}
+
+export function AppRouter() {
+  return (
+    <BrowserRouter>
+      <ScrollToTopOnRouteChange />
+      <Routes>
+        {/* Public Routes */}
+        <Route path={ROUTES.HOME} element={<LandingPage />} />
+        <Route path={ROUTES.LOGIN} element={<LoginPage />} />
+        <Route path={ROUTES.REGISTER} element={<RegisterPage />} />
+        <Route path={ROUTES.FORGOT_PASSWORD} element={<ForgotPasswordPage />} />
+
+        {/* Buyer Phase 4 Routes */}
+        <Route
+          path={ROUTES.BUYER_DASHBOARD}
+          element={
+            <RoleProtectedRoute allowedRoles={['buyer']}>
+              <BuyerDashboardPage />
+            </RoleProtectedRoute>
+          }
+        />
+        <Route
+          path={ROUTES.BUYER_TENDERS}
+          element={
+            <RoleProtectedRoute allowedRoles={['buyer']}>
+              <MyTendersPage />
+            </RoleProtectedRoute>
+          }
+        />
+        <Route
+          path={ROUTES.BUYER_CREATE_TENDER}
+          element={
+            <RoleProtectedRoute allowedRoles={['buyer']}>
+              <CreateTenderPage />
+            </RoleProtectedRoute>
+          }
+        />
+        <Route
+          path={ROUTES.BUYER_TENDER_DETAILS}
+          element={
+            <RoleProtectedRoute allowedRoles={['buyer']}>
+              <TenderDetailsPage />
+            </RoleProtectedRoute>
+          }
+        />
+        <Route
+          path={ROUTES.BUYER_EDIT_TENDER}
+          element={
+            <RoleProtectedRoute allowedRoles={['buyer']}>
+              <EditTenderPage />
+            </RoleProtectedRoute>
+          }
+        />
+        <Route
+          path={ROUTES.BUYER_QUOTATIONS}
+          element={
+            <RoleProtectedRoute allowedRoles={['buyer']}>
+              <QuotationsPage />
+            </RoleProtectedRoute>
+          }
+        />
+        <Route
+          path={ROUTES.BUYER_QUOTATION_DETAILS}
+          element={
+            <RoleProtectedRoute allowedRoles={['buyer']}>
+              <QuotationDetailsPage />
+            </RoleProtectedRoute>
+          }
+        />
+
+        {/* Supplier Phase 5 Routes */}
+        <Route
+          path={ROUTES.SUPPLIER_DASHBOARD}
+          element={
+            <RoleProtectedRoute allowedRoles={['supplier']}>
+              <SupplierDashboardPage />
+            </RoleProtectedRoute>
+          }
+        />
+        <Route
+          path={ROUTES.SUPPLIER_BROWSE_TENDERS}
+          element={
+            <RoleProtectedRoute allowedRoles={['supplier']}>
+              <BrowseTendersPage />
+            </RoleProtectedRoute>
+          }
+        />
+        <Route
+          path={ROUTES.SUPPLIER_TENDER_DETAILS}
+          element={
+            <RoleProtectedRoute allowedRoles={['supplier']}>
+              <SupplierTenderDetailsPage />
+            </RoleProtectedRoute>
+          }
+        />
+        <Route
+          path={ROUTES.SUPPLIER_SUBMIT_QUOTATION}
+          element={
+            <RoleProtectedRoute allowedRoles={['supplier']}>
+              <SubmitQuotationPage />
+            </RoleProtectedRoute>
+          }
+        />
+        <Route
+          path={ROUTES.SUPPLIER_QUOTATIONS}
+          element={
+            <RoleProtectedRoute allowedRoles={['supplier']}>
+              <MyQuotationsPage />
+            </RoleProtectedRoute>
+          }
+        />
+        <Route
+          path={ROUTES.SUPPLIER_QUOTATION_DETAILS}
+          element={
+            <RoleProtectedRoute allowedRoles={['supplier']}>
+              <SupplierQuotationDetailsPage />
+            </RoleProtectedRoute>
+          }
+        />
+        <Route
+          path={ROUTES.SUPPLIER_EDIT_QUOTATION}
+          element={
+            <RoleProtectedRoute allowedRoles={['supplier']}>
+              <EditQuotationPage />
+            </RoleProtectedRoute>
+          }
+        />
+        <Route
+          path={ROUTES.SUPPLIER_PROFILE}
+          element={
+            <RoleProtectedRoute allowedRoles={['supplier']}>
+              <SupplierProfilePage />
+            </RoleProtectedRoute>
+          }
+        />
+
+        {/* Auditor Dashboard */}
+        <Route
+          path={ROUTES.AUDITOR_DASHBOARD}
+          element={
+            <RoleProtectedRoute allowedRoles={['auditor']}>
+              <AuditorDashboardPage />
+            </RoleProtectedRoute>
+          }
+        />
+
+        {/* Future-Phase Role-Protected Sidebar Sub-Routes */}
+        {WORKSPACE_MODULE_PAGES.map((module) => (
+          <Route
+            key={module.path}
+            path={module.path}
+            element={
+              <RoleProtectedRoute allowedRoles={[module.role]}>
+                <WorkspaceSectionPage module={module} />
+              </RoleProtectedRoute>
+            }
+          />
+        ))}
+
+        {/* Fallback */}
+        <Route path="*" element={<Navigate to={ROUTES.HOME} replace />} />
+      </Routes>
+    </BrowserRouter>
+  )
+}
