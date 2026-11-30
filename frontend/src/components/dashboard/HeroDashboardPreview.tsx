@@ -51,7 +51,7 @@ export function HeroDashboardPreview() {
               Budget Ceiling
             </p>
             <p className="mt-1 text-sm font-semibold text-white">
-              {formatCurrency(tender.budgetCeilingUsd)}
+              {formatCurrency(tender.budgetCeilingLkr)}
             </p>
           </div>
           <div className="rounded-lg border border-slate-800/90 bg-[#0F172A]/90 p-3">

@@ -29,15 +29,15 @@ import type {
  * Does not represent live blockchain state or real customer data.
  */
 export const ILLUSTRATIVE_HERO_TENDER: HeroPreviewTender = {
-  referenceId: 'FT-2026-014',
-  title: 'Campus Research Workstation Procurement',
-  organization: 'Purchasing Organization · Illustrative Preview',
+  referenceId: 'FT-2026-001',
+  title: 'Computer Laboratory Equipment Procurement',
+  organization: 'Demo University · Illustrative Preview',
   status: 'evaluating',
-  sealedSubmissions: 4,
-  budgetCeilingUsd: 85000,
+  sealedSubmissions: 5,
+  budgetCeilingLkr: 2500000,
   midnightProofStatus: 'zk-verified',
   cardanoEscrowStatus: 'escrow-locked',
-  aiCheckSummary: '4/4 quotation packages parsed & validated against tender specs',
+  aiCheckSummary: '5/5 quotation packages parsed & validated against tender specs',
   quotations: [
     {
       supplierAlias: 'Sealed Supplier #01',

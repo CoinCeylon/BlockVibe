@@ -48,7 +48,7 @@ export interface HeroPreviewTender {
   organization: string
   status: StatusKind
   sealedSubmissions: number
-  budgetCeilingUsd: number
+  budgetCeilingLkr: number
   midnightProofStatus: StatusKind
   cardanoEscrowStatus: StatusKind
   aiCheckSummary: string

@@ -1,6 +1,8 @@
-import { Bell, Menu, Search } from 'lucide-react'
+import { Bell, BookOpen, Menu, Search } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useEscapeKey } from '../../hooks/useEscapeKey'
+import { useIntegrationMode } from '../../hooks/useIntegrationMode'
+import { DemoWalkthroughModal } from '../common/DemoWalkthroughModal'
 import { IntegrationModeBadge } from '../integration/IntegrationModeBadge'
 import { Badge } from '../ui'
 import { Breadcrumbs } from './Breadcrumbs'
@@ -18,7 +20,9 @@ export function DashboardHeader({
   breadcrumbs,
   onOpenMobileMenu,
 }: DashboardHeaderProps) {
+  const { isDemoMode } = useIntegrationMode()
   const [notificationsOpen, setNotificationsOpen] = useState(false)
+  const [demoGuideOpen, setDemoGuideOpen] = useState(false)
   const notificationRef = useRef<HTMLDivElement>(null)
 
   useEscapeKey(notificationsOpen, () => setNotificationsOpen(false))
@@ -80,6 +84,18 @@ export function DashboardHeader({
 
           <IntegrationModeBadge className="hidden sm:inline-flex" />
 
+          {isDemoMode ? (
+            <button
+              type="button"
+              onClick={() => setDemoGuideOpen(true)}
+              aria-label="Open Demo Walkthrough Guide"
+              className="hidden cursor-pointer items-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1.5 text-xs font-medium text-[#0F172A] transition-colors hover:border-[#10B981] hover:bg-emerald-50/40 md:inline-flex"
+            >
+              <BookOpen className="h-3.5 w-3.5 text-[#059669]" aria-hidden="true" />
+              <span>Demo Guide</span>
+            </button>
+          ) : null}
+
           {/* Notification interface */}
           <div ref={notificationRef} className="relative">
             <button
@@ -113,6 +129,10 @@ export function DashboardHeader({
           <ProfileDropdown />
         </div>
       </div>
+      <DemoWalkthroughModal
+        isOpen={demoGuideOpen}
+        onClose={() => setDemoGuideOpen(false)}
+      />
     </header>
   )
 }
