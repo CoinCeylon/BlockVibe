@@ -1,0 +1,176 @@
+
+# FairTender AI — Backend
+
+## Overview
+
+The FairTender AI backend provides the central
+application and integration layer for a privacy-preserving
+procurement and verifiable supplier selection platform.
+
+## Technology Stack
+
+- Python
+- FastAPI
+- SQLAlchemy
+- PostgreSQL
+- Supabase
+- Alembic
+- Psycopg
+- Pydantic
+
+## Database Foundation
+
+The database currently contains:
+
+- 23 application tables
+- 50 foreign-key relationships
+- 41 explicitly defined indexes
+- 112 check constraints
+- 67 backend RLS policies
+- 3 applied Alembic migrations
+
+The application models cover:
+
+1. User profiles and organizations
+2. Organization memberships
+3. Supplier credentials and wallets
+4. Tenders and eligibility criteria
+5. Supplier quotations and documents
+6. AI extraction results
+7. Cryptographic bid commitments
+8. Supplier evaluation and ranking
+9. Procurement contracts
+10. Delivery and inspection
+11. Midnight verification records
+12. Cardano blockchain anchors
+13. Escrow transactions
+14. Blockchain operation tracking
+15. Audit logs
+
+## Database Security
+
+- Row Level Security enabled on application tables.
+- Direct application-table access revoked from
+  anonymous, authenticated and service roles.
+- Dedicated restricted backend database role.
+- Separate administrator connection for migrations.
+- Runtime role cannot directly delete application records.
+- Audit logs and bid commitments cannot be directly
+  updated or deleted by the runtime role.
+- Database credentials excluded from version control.
+
+Individual user authorization, organization-level access
+control and procurement workflow enforcement are
+implemented separately at the application layer and
+remain under development.
+
+## Environment Configuration
+
+Local environment files:
+
+- `.env`: Restricted runtime database connection.
+- `.env.migrations`: Administrator migration connection.
+
+Required database configuration variables:
+
+- `DATABASE_URL`
+- `MIGRATION_DATABASE_URL`
+
+Never commit actual credentials or environment files.
+
+## Running the Backend
+
+From the backend directory:
+
+    python -m pip install -r requirements.txt
+
+After configuring the runtime environment:
+
+    python -m uvicorn app.main:app --reload
+
+## Available Endpoints
+
+| Method | Endpoint | Purpose |
+|--------|----------|---------|
+| GET | / | Project information |
+| GET | /health | Backend health |
+| GET | /health/db | Database connectivity |
+| GET | /docs | Swagger documentation |
+| GET | /openapi.json | OpenAPI specification |
+
+## Database Migrations
+
+Use the administrator migration configuration.
+
+For a new development database, migrations require a
+compatible Supabase project and administrator permissions.
+
+Apply the migrations once the configuration is ready:
+
+    python -m alembic upgrade head
+
+The restricted database role is initially created without
+login credentials. Its password and runtime connection
+must be provisioned securely outside version control.
+
+Check migration status:
+
+    python -m alembic current
+    python -m alembic heads
+    python -m alembic check
+
+## Database Testing
+
+Run against a development database using the restricted
+backend role:
+
+    python -c "import runpy; runpy.run_path('tests/check_database_constraints.py', run_name='__main__')"
+
+Latest development verification:
+
+- 14 database constraint tests passed.
+- 9 database operation and permission tests passed.
+- 0 temporary test records retained.
+- Backend and database health endpoints verified.
+
+## Integration Architecture
+
+The backend coordinates the following components:
+
+- React frontend
+- AI quotation extraction service
+- Supabase authentication and private storage
+- Midnight verification service
+- Cardano commitment and escrow service
+
+## Development Status
+
+Completed:
+
+- FastAPI project foundation
+- PostgreSQL connectivity
+- Application database models
+- Alembic migrations
+- Initial database security
+- Restricted runtime database connection
+- Initial database verification
+
+Upcoming:
+
+- Authentication and authorization
+- Procurement REST APIs
+- Private quotation document storage
+- AI extraction integration
+- Supplier evaluation workflow
+- Midnight proof verification
+- Cardano escrow integration
+- Frontend integration
+- End-to-end testing
+
+## Development Branch
+
+feature/backend
+
+## License
+
+Apache License 2.0

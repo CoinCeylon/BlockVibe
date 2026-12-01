@@ -3,6 +3,9 @@
 .env
 .env.*
 !.env.example
+!.env.migrations.example
+
+
 
 # Python
 __pycache__/
