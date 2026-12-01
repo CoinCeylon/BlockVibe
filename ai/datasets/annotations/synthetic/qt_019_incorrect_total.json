@@ -1,0 +1,31 @@
+{
+  "schema_version": "1.0",
+  "supplier_name": "Demo Supplier 019",
+  "quotation_reference": "QT-019",
+  "quotation_date": "2026-12-01",
+  "currency": "LKR",
+  "items": [
+    {
+      "description": "Desktop computer",
+      "quantity": 50,
+      "unit_price_minor": 15450000,
+      "line_total_minor": 772500000,
+      "specifications": {
+        "processor": "Intel Core i5-12400",
+        "ram_gb": 16,
+        "storage_gb": 512,
+        "storage_type": "SSD"
+      },
+      "brand": "HP",
+      "model": "Synthetic-019",
+      "warranty_months": 36
+    }
+  ],
+  "subtotal_minor": 772500000,
+  "tax_minor": 0,
+  "discount_minor": 0,
+  "total_price_minor": 772800000,
+  "delivery_days": 11,
+  "valid_until": "2026-12-31",
+  "payment_terms": "Payment upon confirmed delivery"
+}

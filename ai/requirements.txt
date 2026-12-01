@@ -6,3 +6,6 @@ pydantic
 datasets
 reportlab
 pytest
+fastapi
+uvicorn
+python-multipart

@@ -1,0 +1,31 @@
+{
+  "schema_version": "1.0",
+  "supplier_name": "Demo Supplier 030",
+  "quotation_reference": "QT-030",
+  "quotation_date": "2026-12-01",
+  "currency": "LKR",
+  "items": [
+    {
+      "description": "Desktop computer",
+      "quantity": 50,
+      "unit_price_minor": 16000000,
+      "line_total_minor": 800000000,
+      "specifications": {
+        "processor": "Intel Core i5-12400",
+        "ram_gb": 32,
+        "storage_gb": 512,
+        "storage_type": "SSD"
+      },
+      "brand": "Dell",
+      "model": "Synthetic-030",
+      "warranty_months": 12
+    }
+  ],
+  "subtotal_minor": 800000000,
+  "tax_minor": 144000000,
+  "discount_minor": 500000,
+  "total_price_minor": 943500000,
+  "delivery_days": 7,
+  "valid_until": "2026-12-31",
+  "payment_terms": "Payment upon confirmed delivery"
+}
