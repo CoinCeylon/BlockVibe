@@ -249,3 +249,43 @@ backend development suites: 127.
 Tender publication, cryptographic commitments,
 quotation management, evaluation and blockchain
 integration remain under development.
+
+## Cryptographic Commitment Module
+
+Implemented in `app/core/commitments.py`.
+
+Supported functionality:
+
+- JavaScript-compatible canonical JSON serialization.
+- UTF-16 object key ordering.
+- SHA-256 cryptographic commitments.
+- Secure 32-byte random salt generation.
+- Rule and bid commitment generation.
+- Deterministic frozen bid-set commitments.
+- Commitment verification and tamper detection.
+- Safe integer and input validation.
+
+Reference Cardano commit: `785ab15`.
+
+All five supplied Cardano commitment vectors match
+the Python implementation at the canonical JSON,
+UTF-8 byte and SHA-256 digest levels.
+
+### Commitment Tests
+
+    python -c "import runpy; runpy.run_path('tests/check_commitments.py', run_name='__main__')"
+
+Results: 38/38 checks passed.
+
+Original Cardano fixture integrity: Verified.
+
+Cumulative backend checks: 165 passed across
+11 development test suites.
+
+Protocol documentation:
+
+    docs/commitment-protocol.md
+
+Final procurement payload agreement, Midnight proof
+compatibility, commitment persistence and blockchain
+anchoring remain under development.
