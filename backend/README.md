@@ -174,3 +174,44 @@ feature/backend
 ## License
 
 Apache License 2.0
+
+## Authentication and Authorization
+
+Implemented:
+
+- Supabase email/password authentication integration
+- Server-side access-token verification
+- Registration, login, refresh and logout endpoints
+- Authenticated user profile retrieval
+- Buyer and supplier onboarding
+- Administrator-provisioned auditor membership
+- Organization membership verification
+- Reusable role-based permission dependencies
+- Profile updates
+- Restricted frontend CORS configuration
+
+Authentication API documentation:
+
+[Authentication API](../docs/authentication-api.md)
+
+Additional environment variables:
+
+- SUPABASE_URL
+- SUPABASE_PUBLISHABLE_KEY
+- FRONTEND_URL
+
+Development verification completed:
+
+- Database operation tests: 9/9
+- Database constraint tests: 14/14
+- Authentication session tests: 8/8
+- Buyer onboarding tests: 10/10
+- Multi-user RBAC tests: 10/10
+- Three-role permission tests: 14/14
+- Profile and CORS tests: 15/15
+
+Total: 80 passed checks across seven test suites.
+
+Public registration email delivery, browser token
+handling and procurement-specific authorization
+remain under development.
