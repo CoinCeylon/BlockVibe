@@ -13,10 +13,10 @@ import {
   ROUTES,
 } from '../../constants/routes'
 import { useAuth } from '../../hooks/useAuth'
+import { useIntegrationMode } from '../../hooks/useIntegrationMode'
+import { useTenderDetails } from '../../hooks/useTenderDetails'
 import { getSupplierQuotations } from '../../services/quotationService'
-import { getTenderById } from '../../services/tenderService'
 import type { QuotationRecord } from '../../types/quotation'
-import type { Tender } from '../../types/tender'
 import { cn } from '../../utils/cn'
 import { getDeadlineRemainingInfo } from '../../utils/quotationCalculations'
 
@@ -38,40 +38,34 @@ const TABS: Array<{ id: SupplierTenderTab; label: string }> = [
 export function SupplierTenderDetailsPage() {
   const { id } = useParams<{ id: string }>()
   const { user } = useAuth()
-  const [tender, setTender] = useState<Tender | null>(null)
+  const { isIntegrationMode } = useIntegrationMode()
+  const { tender, isLoading, error } = useTenderDetails(id)
   const [existingQuotation, setExistingQuotation] =
     useState<QuotationRecord | null>(null)
   const [activeTab, setActiveTab] = useState<SupplierTenderTab>('overview')
-  const [isLoading, setIsLoading] = useState(Boolean(id))
 
   useEffect(() => {
-    if (!id || !user) return
+    if (!id || !user || isIntegrationMode) return
     let active = true
-    Promise.all([getTenderById(id), getSupplierQuotations(user.id)])
-      .then(([foundTender, myQuotes]) => {
-        if (!active) return
-        setTender(foundTender)
-        const match =
-          myQuotes.find(
-            (q) => q.tenderId === id && q.status !== 'Withdrawn',
-          ) ?? null
-        setExistingQuotation(match)
-      })
-      .finally(() => {
-        if (active) {
-          setIsLoading(false)
-        }
-      })
+    getSupplierQuotations(user.id).then((myQuotes) => {
+      if (!active) return
+      const match =
+        myQuotes.find(
+          (q) => q.tenderId === id && q.status !== 'Withdrawn',
+        ) ?? null
+      setExistingQuotation(match)
+    })
 
     return () => {
       active = false
     }
-  }, [id, user])
+  }, [id, isIntegrationMode, user])
 
   const deadlineInfo = tender
     ? getDeadlineRemainingInfo(tender.submissionDeadline)
     : null
   const isUnavailable =
+    isIntegrationMode ||
     !tender ||
     tender.status !== 'Open' ||
     Boolean(deadlineInfo?.isExpired)
@@ -136,7 +130,10 @@ export function SupplierTenderDetailsPage() {
         <EmptyState
           icon={FolderKanban}
           title="Tender not available"
-          description="This tender is either unavailable or has not been published for supplier submissions."
+          description={
+            error ||
+            'This tender is either unavailable or has not been published for supplier submissions.'
+          }
           action={
             <Link to={ROUTES.SUPPLIER_BROWSE_TENDERS}>
               <Button variant="primary" size="sm">
@@ -208,9 +205,11 @@ export function SupplierTenderDetailsPage() {
               <div className="mt-4 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-800">
                 <Lock className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>
-                  {hasActiveSubmission
-                    ? 'You already have an active submitted quotation for this tender. Duplicate active submissions are disabled in this frontend demo workflow (server-side enforcement will be added in backend phases).'
-                    : `Quotation submission is disabled because this tender is ${tender.status}${deadlineInfo?.isExpired ? ' or the submission deadline has passed' : ''}.`}
+                  {isIntegrationMode
+                    ? 'Quotation submission is unavailable because quotation submission endpoints are not yet implemented in Integration Mode.'
+                    : hasActiveSubmission
+                      ? 'You already have an active submitted quotation for this tender. Duplicate active submissions are disabled in this frontend demo workflow (server-side enforcement will be added in backend phases).'
+                      : `Quotation submission is disabled because this tender is ${tender.status}${deadlineInfo?.isExpired ? ' or the submission deadline has passed' : ''}.`}
                 </span>
               </div>
             )}

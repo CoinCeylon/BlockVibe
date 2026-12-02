@@ -40,7 +40,7 @@ export interface AuditorProcurementRecordSummary {
   category: ProcurementCategory
   selectionMethod: string
   tenderStatus: TenderStatus
-  submittedQuotationCount: number
+  submittedQuotationCount: number | null
   evaluationStatus: 'Pending' | 'Completed'
   awardStatus: 'Not Awarded' | 'Awarded' | 'Completed'
   deliveryStatus: DeliveryStatus | 'Not Started'

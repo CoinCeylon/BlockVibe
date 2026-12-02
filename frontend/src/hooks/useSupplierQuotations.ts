@@ -5,17 +5,19 @@ import {
   withdrawQuotation,
 } from '../services/quotationService'
 import type { QuotationRecord } from '../types/quotation'
+import { isIntegrationMode } from '../config/featureFlags'
 import { useAuth } from './useAuth'
 
-export function useSupplierQuotations() {
+export function useSupplierQuotations(skipWhenIntegration = false) {
   const { user } = useAuth()
+  const shouldSkip = skipWhenIntegration && isIntegrationMode()
   const [quotations, setQuotations] = useState<QuotationRecord[]>([])
-  const [isLoading, setIsLoading] = useState(Boolean(user))
+  const [isLoading, setIsLoading] = useState(Boolean(user) && !shouldSkip)
   const [busyId, setBusyId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   const refresh = useCallback(async () => {
-    if (!user) return
+    if (!user || shouldSkip) return
     setIsLoading(true)
     setError(null)
     try {
@@ -30,10 +32,10 @@ export function useSupplierQuotations() {
     } finally {
       setIsLoading(false)
     }
-  }, [user])
+  }, [shouldSkip, user])
 
   useEffect(() => {
-    if (!user) return
+    if (!user || shouldSkip) return
     let active = true
     getSupplierQuotations(user.id)
       .then((list) => {
@@ -58,7 +60,7 @@ export function useSupplierQuotations() {
     return () => {
       active = false
     }
-  }, [user])
+  }, [shouldSkip, user])
 
   const removeDraft = useCallback(
     async (id: string) => {

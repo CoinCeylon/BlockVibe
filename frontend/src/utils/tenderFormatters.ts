@@ -69,7 +69,7 @@ export function computeBuyerDashboardMetrics(
   const totalQuotationsReceived =
     quotations.length > 0
       ? quotations.filter((q) => q.status !== 'Withdrawn').length
-      : tenders.reduce((sum, t) => sum + t.quotationCount, 0)
+      : tenders.reduce((sum, t) => sum + (t.quotationCount ?? 0), 0)
 
   return {
     totalTenders,

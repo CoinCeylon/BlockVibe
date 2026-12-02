@@ -47,14 +47,14 @@ See [`.env.example`](.env.example).
 
 ### 1. Demo Mode (`VITE_APP_MODE=demo`)
 - Runs client-side using synthetic procurement fixtures (`localStorage` key `fairtender_demo_procurement_store_v6`) and one-click Demo Login presets (`Buyer`, `Supplier`, `Supplier B`, `Auditor`).
-- Uses mock AI extraction/comparison, simulated Midnight verification, and the simulated Demo Wallet (`500 tADA` balance).
+- Supports synthetic draft/published tender creation, simulated AI comparison, Midnight verification, delivery inspection, and the simulated Demo Wallet (`500 tADA` balance).
 
-### 2. Real Authentication Integration Mode (`VITE_APP_MODE=integration`)
+### 2. Real Integration Mode (`VITE_APP_MODE=integration`)
 - Set `VITE_APP_MODE=integration` and `VITE_API_BASE_URL=http://127.0.0.1:8000/api/v1` in `frontend/.env.local`.
-- Connects directly to the FastAPI backend (`origin/feature/backend` `docs/authentication-api.md`) using `withCredentials: false` (backend CORS allows `http://localhost:5173` with Bearer headers, not cross-origin cookies).
-- Disables Quick Demo Login buttons, blocks access to synthetic procurement records (`mockProcurementStore`), and disables Demo Wallet persistence.
+- Connects directly to the FastAPI backend (`origin/feature/backend` `docs/authentication-api.md` & `docs/tender-api.md`) using `withCredentials: false`.
+- Hides Quick Demo Login buttons, blocks fallback to synthetic procurement records (`mockProcurementStore`), disables Demo Wallet persistence, and surfaces pending-integration indicators for unimplemented modules.
 
-## Stage 1 Confirmed Authentication Endpoints
+## Confirmed Stage 1 Authentication Endpoints
 
 Relative to `VITE_API_BASE_URL=http://127.0.0.1:8000/api/v1`:
 
@@ -69,30 +69,39 @@ Relative to `VITE_API_BASE_URL=http://127.0.0.1:8000/api/v1`:
 | `POST` | `/auth/logout` | Revoke current refresh credentials (`204 No Content`) | `Authorization: Bearer` |
 | `PATCH` | `/auth/profile` | Update `full_name` and/or nullable `phone` (`200 OK`) | `Authorization: Bearer` |
 
+## Confirmed Stage 2 Tender Management Endpoints
+
+All tender requests require `Authorization: Bearer ACCESS_TOKEN` and `X-Organization-ID: ORGANIZATION_UUID`:
+
+| Method | Path | Purpose | Role Scope |
+|---|---|---|---|
+| `POST` | `/tenders` | Create uncommitted draft tender (`201 Created`) | Buyer |
+| `GET` | `/tenders?limit=50&offset=0` | List authorized tenders ordered newest-first (`200 OK`, `limit` 1–100) | Buyer (org), Supplier (published future-deadline), Auditor (authorized published) |
+| `GET` | `/tenders/{tender_id}` | Fetch full `TenderDetailResponse` by UUID (`200 OK`, `404` when missing/hidden) | Role/Org scoped |
+| `PATCH` | `/tenders/{tender_id}` | Update uncommitted draft with optimistic `expected_rule_version` (`200 OK`, `409` on conflict) | Owning Buyer |
+| `POST` | `/tenders/{tender_id}/cancel` | Cancel uncommitted draft with `expected_rule_version` & `reason` (`200 OK`) | Owning Buyer |
+
+### Stage 2 Mapping & Precision Guarantees
+- **Monetary amounts**: Frontend Rupee values convert via exact decimal string arithmetic into backend integer LKR minor units (`src/utils/money.ts`: `LKR 2,500,000` -> `250000000`), enforcing safe integers and max 2 decimal places.
+- **Warranty & Delivery**: Per-item minimum warranty is converted to integer months (`0–120`); optional delivery limit uses `1–3650` days and can be cleared with `null` on draft updates.
+- **Draft Update Restrictions**: Items & criteria update by position without client-supplied IDs/positions; existing item removal/reordering is disabled in Integration Mode draft edit mode while new items can be appended.
+- **Revision Conflicts (`409 Conflict`)**: Preserves unsaved buyer edits, reloads the latest server revision, and offers choosing server values or retrying explicitly against the latest `rule_version` (never auto-retried).
+
 ## Session & Token Management (Temporary Stage 1 Strategy)
 
 - Access tokens and refresh tokens are held **strictly in memory** (`src/services/api/authSession.ts`) and are never written to `localStorage`, `sessionStorage`, cookies, or console logs.
-- Concurrent `401` refreshes share a single in-flight refresh request (`runSingleFlightRefresh`) and update expiry from the server's `expires_in`.
-- `403 Forbidden` is never treated as an expired token.
-- Unsafe state-changing requests (`POST`, `PUT`, `PATCH`, `DELETE`) never auto-retry on errors.
-- Logging out bumps a session generation counter so any stale in-flight refresh response cannot restore a cleared session, and resets wallet, search, and notification state.
-- **Known limitation**: Because tokens are kept strictly in memory until a persistent cookie/session architecture is agreed with the backend team, reloading the browser page requires signing in again.
+- Concurrent `401` refreshes share a single in-flight refresh request (`runSingleFlightRefresh`) and update expiry from the server's `expires_in`. `403 Forbidden` never triggers refresh, and unsafe mutations never auto-retry.
+- **Known limitation**: Because tokens are kept strictly in memory until persistent session handling is agreed with backend, reloading the browser requires signing in again.
 
 ## Backend Startup & Development Test Accounts
 
-To run live integration testing locally:
-1. Start the FastAPI + PostgreSQL/Supabase backend from `backend/` on `http://127.0.0.1:8000` (Swagger: `http://127.0.0.1:8000/docs`, OpenAPI: `http://127.0.0.1:8000/openapi.json`).
+1. Start the FastAPI + PostgreSQL/Supabase backend from `backend/` on `http://127.0.0.1:8000` (`http://127.0.0.1:8000/docs`, `http://127.0.0.1:8000/openapi.json`).
 2. Ensure CORS permits `http://localhost:5173`.
-3. Development accounts documented by backend:
-   - `fairtender.buyer@example.com`
-   - `fairtender.supplier@example.com`
-   - `fairtender.auditor@example.com`
-
-Obtain development account passwords strictly through authorized team channels. Never commit or document passwords in the repository.
+3. Backend development accounts (`fairtender.buyer@example.com`, `fairtender.supplier@example.com`, `fairtender.auditor@example.com`) obtain passwords strictly via private authorized team channels.
 
 ## Remaining Unsupported / Pending Modules
 
-- **Password Reset & Email Change**: Endpoints pending in backend documentation; UI shows explicit pending/unavailable state in Integration Mode.
-- **Public Registration Email Confirmation**: Implemented at `POST /auth/register`, but end-to-end email delivery and confirmation verification remain untested in backend.
-- **Browser Session Persistence**: Requires team-wide agreement on cookie vs token persistence design.
-- **Procurement Modules**: Tender, Quotation, AI Analysis, Midnight ZK, Cardano Escrow, Delivery, Inspection, and Audit APIs await dedicated backend endpoints and fail cleanly with `ServiceUnavailable` / `ENDPOINT_NOT_CONFIGURED` in Integration Mode.
+- **Tender Publication & Blockchain Anchoring**: Disabled cleanly in Integration Mode until backend publication endpoints exist.
+- **Published Tender Cancellation & Hard Deletion**: Not supported by backend APIs.
+- **Quotation Submission, AI Analysis, Midnight ZK, Delivery Inspection, Audit Feeds & Cardano Escrow**: Await backend endpoints and surface explicit pending-integration UI states.
+- **Password Reset, Email Change & Organization Detail Editing**: Endpoints pending in backend.

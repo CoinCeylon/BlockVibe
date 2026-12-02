@@ -97,7 +97,7 @@ export function SupplierVerificationPage() {
   )
 
   const openTendersWithQuotes = useMemo(
-    () => tenders.filter((t) => t.status === 'Open' && t.quotationCount > 0),
+    () => tenders.filter((t) => t.status === 'Open' && (t.quotationCount ?? 0) > 0),
     [tenders],
   )
 

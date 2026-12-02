@@ -1,12 +1,14 @@
 import {
+  AlertCircle,
   ArrowLeft,
+  Ban,
   Edit3,
   FileSpreadsheet,
   FolderKanban,
   Scale,
   Send,
 } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { QuotationTable } from '../../components/buyer/quotations/QuotationTable'
 import { TenderActivityLog } from '../../components/buyer/tenders/TenderActivityLog'
@@ -15,22 +17,26 @@ import { TenderProgressTimeline } from '../../components/buyer/tenders/TenderPro
 import { TenderRequirements } from '../../components/buyer/tenders/TenderRequirements'
 import { TenderStatusBadge } from '../../components/buyer/tenders/TenderStatusBadge'
 import { DashboardLayout } from '../../components/layout'
-import { Badge, Button, Card, EmptyState, Spinner } from '../../components/ui'
+import {
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  Input,
+  Modal,
+  Spinner,
+} from '../../components/ui'
 import {
   getBuyerEditTenderRoute,
   getBuyerTenderComparisonRoute,
   getBuyerTenderEvaluationRoute,
   ROUTES,
 } from '../../constants/routes'
-import { getQuotationsByTenderId } from '../../services/quotationService'
-import {
-  getProcurementActivities,
-  getTenderById,
-  publishTender,
-} from '../../services/tenderService'
-import type { ProcurementActivityItem } from '../../types/procurement'
-import type { QuotationRecord } from '../../types/quotation'
-import type { Tender } from '../../types/tender'
+import { useAuth } from '../../hooks/useAuth'
+import { useIntegrationMode } from '../../hooks/useIntegrationMode'
+import { useTenderDetails } from '../../hooks/useTenderDetails'
+import { tenderAdapter } from '../../services/adapters/tenderAdapter'
+import { extractAuthErrorMessage } from '../../utils/authErrors'
 import { cn } from '../../utils/cn'
 
 type TenderDetailsTab =
@@ -50,70 +56,73 @@ const TABS: Array<{ id: TenderDetailsTab; label: string }> = [
 
 export function TenderDetailsPage() {
   const { id } = useParams<{ id: string }>()
-  const [tender, setTender] = useState<Tender | null>(null)
-  const [quotations, setQuotations] = useState<QuotationRecord[]>([])
-  const [activities, setActivities] = useState<ProcurementActivityItem[]>([])
+  const { activeOrganization } = useAuth()
+  const { isIntegrationMode } = useIntegrationMode()
+  const {
+    tender,
+    quotations,
+    activities,
+    isLoading,
+    error,
+    reload,
+  } = useTenderDetails(id)
+
   const [activeTab, setActiveTab] = useState<TenderDetailsTab>('overview')
-  const [isLoading, setIsLoading] = useState(Boolean(id))
   const [isPublishing, setIsPublishing] = useState(false)
-
-  const loadDetails = useCallback(async () => {
-    if (!id) {
-      setIsLoading(false)
-      return
-    }
-    setIsLoading(true)
-    try {
-      const [foundTender, tenderQuotes, allActivities] = await Promise.all([
-        getTenderById(id),
-        getQuotationsByTenderId(id),
-        getProcurementActivities(),
-      ])
-      setTender(foundTender)
-      setQuotations(tenderQuotes)
-      setActivities(allActivities.filter((a) => a.tenderId === id))
-    } finally {
-      setIsLoading(false)
-    }
-  }, [id])
-
-  useEffect(() => {
-    if (!id) {
-      return
-    }
-    let active = true
-    Promise.all([
-      getTenderById(id),
-      getQuotationsByTenderId(id),
-      getProcurementActivities(),
-    ])
-      .then(([foundTender, tenderQuotes, allActivities]) => {
-        if (!active) return
-        setTender(foundTender)
-        setQuotations(tenderQuotes)
-        setActivities(allActivities.filter((a) => a.tenderId === id))
-      })
-      .finally(() => {
-        if (active) {
-          setIsLoading(false)
-        }
-      })
-
-    return () => {
-      active = false
-    }
-  }, [id])
+  const [actionError, setActionError] = useState<string | null>(null)
+  const [cancelModalOpen, setCancelModalOpen] = useState(false)
+  const [cancelReason, setCancelReason] = useState(
+    'Procurement requirements changed.',
+  )
+  const [cancelReasonError, setCancelReasonError] = useState<string | null>(
+    null,
+  )
+  const [isCancelling, setIsCancelling] = useState(false)
 
   const handlePublish = async () => {
-    if (!tender) return
+    if (!tender || isIntegrationMode) return
+    setActionError(null)
     setIsPublishing(true)
     try {
-      await publishTender(tender.id)
-      await loadDetails()
+      await tenderAdapter.publishDraftTender(tender.id)
+      await reload()
+    } catch (err) {
+      setActionError(
+        extractAuthErrorMessage(err, 'Unable to publish draft tender.'),
+      )
     } finally {
       setIsPublishing(false)
     }
   }
+
+  const handleConfirmCancel = async () => {
+    if (!tender) return
+    if (isIntegrationMode && cancelReason.trim().length < 3) {
+      setCancelReasonError('Cancellation reason must be at least 3 characters.')
+      return
+    }
+    setActionError(null)
+    setIsCancelling(true)
+    try {
+      await tenderAdapter.cancelDraftTender(
+        tender.id,
+        tender.ruleVersion,
+        cancelReason.trim(),
+        activeOrganization?.organizationName,
+      )
+      setCancelModalOpen(false)
+      await reload()
+    } catch (err) {
+      setActionError(
+        extractAuthErrorMessage(err, 'Unable to cancel draft tender.'),
+      )
+      setCancelModalOpen(false)
+    } finally {
+      setIsCancelling(false)
+    }
+  }
+
+  const isDraft = Boolean(tender && tender.status === 'Draft' && !tender.ruleCommitment)
 
   return (
     <DashboardLayout
@@ -134,7 +143,7 @@ export function TenderDetailsPage() {
               Back
             </Button>
           </Link>
-          {tender && tender.status !== 'Draft' && (
+          {tender && tender.status !== 'Draft' && !isIntegrationMode && (
             <Link to={getBuyerTenderComparisonRoute(tender.id)}>
               <Button
                 variant="secondary"
@@ -145,7 +154,7 @@ export function TenderDetailsPage() {
               </Button>
             </Link>
           )}
-          {tender?.status === 'Draft' && (
+          {isDraft && tender && (
             <>
               <Link to={getBuyerEditTenderRoute(tender.id)}>
                 <Button
@@ -157,14 +166,32 @@ export function TenderDetailsPage() {
                 </Button>
               </Link>
               <Button
-                variant="primary"
+                variant={isIntegrationMode ? 'outline' : 'primary'}
                 size="sm"
-                isLoading={isPublishing}
+                disabled={isIntegrationMode || isPublishing}
+                isLoading={!isIntegrationMode && isPublishing}
+                title={
+                  isIntegrationMode
+                    ? 'Publication and blockchain anchoring endpoints are pending backend integration.'
+                    : undefined
+                }
                 onClick={() => void handlePublish()}
                 leftIcon={<Send className="h-4 w-4" aria-hidden="true" />}
               >
-                Publish Tender
+                {isIntegrationMode ? 'Publish (Pending API)' : 'Publish Tender'}
               </Button>
+              {isIntegrationMode && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={isCancelling}
+                  className="text-red-600 hover:bg-red-50 hover:text-red-700"
+                  onClick={() => setCancelModalOpen(true)}
+                  leftIcon={<Ban className="h-4 w-4" aria-hidden="true" />}
+                >
+                  Cancel Draft
+                </Button>
+              )}
             </>
           )}
         </div>
@@ -181,7 +208,12 @@ export function TenderDetailsPage() {
         <EmptyState
           icon={FolderKanban}
           title="Tender not found"
-          description="The requested tender reference could not be located in the demonstration store."
+          description={
+            error ||
+            (isIntegrationMode
+              ? 'The requested tender does not exist or is not accessible to your active organization.'
+              : 'The requested tender reference could not be located in the demonstration store.')
+          }
           action={
             <Link to={ROUTES.BUYER_TENDERS}>
               <Button variant="primary" size="sm">
@@ -192,6 +224,16 @@ export function TenderDetailsPage() {
         />
       ) : (
         <div className="space-y-6">
+          {actionError && (
+            <div
+              role="alert"
+              className="flex items-center gap-2.5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+            >
+              <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>{actionError}</span>
+            </div>
+          )}
+
           {/* Header summary bar */}
           <Card variant="default" padding="md">
             <div className="flex flex-wrap items-center justify-between gap-4">
@@ -204,6 +246,11 @@ export function TenderDetailsPage() {
                   <Badge variant="neutral" size="sm">
                     {tender.category}
                   </Badge>
+                  {typeof tender.ruleVersion === 'number' && (
+                    <Badge variant="blue" size="sm">
+                      Revision v{tender.ruleVersion}
+                    </Badge>
+                  )}
                 </div>
                 <h2 className="text-xl font-bold text-[#0F172A]">
                   {tender.title}
@@ -211,6 +258,13 @@ export function TenderDetailsPage() {
                 <p className="text-xs text-[#64748B]">
                   {tender.organizationName} · {tender.department}
                 </p>
+                {isIntegrationMode && (
+                  <p className="font-mono text-[11px] text-[#64748B]">
+                    UUID: {tender.id} · Rule Commitment:{' '}
+                    {tender.ruleCommitment ?? 'Uncommitted (Null)'} · Frozen Bid Set:{' '}
+                    {tender.frozenBidSet ?? 'Null'}
+                  </p>
+                )}
               </div>
 
               <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-2.5 text-right">
@@ -218,7 +272,9 @@ export function TenderDetailsPage() {
                   Quotations Recorded
                 </p>
                 <p className="text-lg font-bold text-[#0F172A]">
-                  {quotations.length || tender.quotationCount}
+                  {isIntegrationMode
+                    ? 'Pending API'
+                    : quotations.length || (tender.quotationCount ?? 0)}
                 </p>
               </div>
             </div>
@@ -249,7 +305,9 @@ export function TenderDetailsPage() {
                   )}
                 >
                   {tab.label}
-                  {tab.id === 'quotations' && ` (${quotations.length})`}
+                  {tab.id === 'quotations' &&
+                    !isIntegrationMode &&
+                    ` (${quotations.length})`}
                 </button>
               )
             })}
@@ -261,7 +319,13 @@ export function TenderDetailsPage() {
           )}
           {activeTab === 'quotations' && (
             <div className="space-y-4">
-              {quotations.length === 0 ? (
+              {isIntegrationMode ? (
+                <EmptyState
+                  icon={FileSpreadsheet}
+                  title="Quotations API Pending Integration"
+                  description="Quotation submission and confidential bid listing endpoints are not yet implemented in Stage 2."
+                />
+              ) : quotations.length === 0 ? (
                 <EmptyState
                   icon={FileSpreadsheet}
                   title="No quotation submissions yet"
@@ -276,33 +340,104 @@ export function TenderDetailsPage() {
             <EmptyState
               icon={Scale}
               title={`Evaluation Rule: ${tender.evaluationCriteria.primaryMethod}`}
-              description="Simulated AI document intelligence and post-deadline quotation comparison are available now in Phase 6. Midnight ZK eligibility verification and final deterministic award execution arrive in subsequent phases."
+              description={
+                isIntegrationMode
+                  ? 'Evaluation method is set to lowest_price_eligible in the Tender API. AI analysis, Midnight ZK verification, and tender evaluation endpoints are pending backend integration.'
+                  : 'Simulated AI document intelligence and post-deadline quotation comparison are available now in Phase 6. Midnight ZK eligibility verification and final deterministic award execution arrive in subsequent phases.'
+              }
               action={
-                <div className="flex flex-wrap items-center justify-center gap-2.5">
-                  <Link to={getBuyerTenderEvaluationRoute(tender.id)}>
-                    <Button variant="primary" size="sm">
-                      Open Tender Evaluation
-                    </Button>
-                  </Link>
-                  <Link to={getBuyerTenderComparisonRoute(tender.id)}>
-                    <Button variant="secondary" size="sm">
-                      Open Quotation Comparison
-                    </Button>
-                  </Link>
-                  <Link to={ROUTES.BUYER_ANALYSIS}>
-                    <Button variant="outline" size="sm">
-                      Open AI Document Analysis
-                    </Button>
-                  </Link>
-                </div>
+                isIntegrationMode ? undefined : (
+                  <div className="flex flex-wrap items-center justify-center gap-2.5">
+                    <Link to={getBuyerTenderEvaluationRoute(tender.id)}>
+                      <Button variant="primary" size="sm">
+                        Open Tender Evaluation
+                      </Button>
+                    </Link>
+                    <Link to={getBuyerTenderComparisonRoute(tender.id)}>
+                      <Button variant="secondary" size="sm">
+                        Open Quotation Comparison
+                      </Button>
+                    </Link>
+                    <Link to={ROUTES.BUYER_ANALYSIS}>
+                      <Button variant="outline" size="sm">
+                        Open AI Document Analysis
+                      </Button>
+                    </Link>
+                  </div>
+                )
               }
             />
           )}
-          {activeTab === 'activity' && (
-            <TenderActivityLog activities={activities} />
-          )}
+          {activeTab === 'activity' &&
+            (isIntegrationMode ? (
+              <EmptyState
+                icon={FolderKanban}
+                title="Tender Audit Activity Feed Pending API"
+                description="Backend transactional audit events are recorded on create/update/cancel, while the audit query endpoint awaits backend integration."
+              />
+            ) : (
+              <TenderActivityLog activities={activities} />
+            ))}
         </div>
       )}
+
+      <Modal
+        isOpen={cancelModalOpen}
+        onClose={() => {
+          setCancelModalOpen(false)
+          setCancelReasonError(null)
+        }}
+        title="Cancel Draft Tender"
+        description="Cancelling marks this uncommitted draft as cancelled while retaining history."
+        size="sm"
+        footer={
+          <>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setCancelModalOpen(false)
+                setCancelReasonError(null)
+              }}
+            >
+              Keep Draft
+            </Button>
+            <Button
+              variant="danger"
+              size="sm"
+              isLoading={isCancelling}
+              onClick={() => void handleConfirmCancel()}
+            >
+              Confirm Cancel Draft
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-3">
+          <p className="text-sm text-[#64748B]">
+            Cancel draft{' '}
+            <span className="font-semibold text-[#0F172A]">
+              {tender?.reference} — {tender?.title}
+            </span>{' '}
+            at revision{' '}
+            <span className="font-mono font-semibold">
+              v{tender?.ruleVersion ?? 1}
+            </span>
+            ?
+          </p>
+          <Input
+            label="Cancellation Reason"
+            value={cancelReason}
+            onChange={(e) => {
+              setCancelReason(e.target.value)
+              setCancelReasonError(null)
+            }}
+            error={cancelReasonError ?? undefined}
+            placeholder="e.g. Procurement requirements changed."
+            required
+          />
+        </div>
+      </Modal>
     </DashboardLayout>
   )
 }

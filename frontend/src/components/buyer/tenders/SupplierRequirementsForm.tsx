@@ -1,4 +1,5 @@
 import { ShieldCheck } from 'lucide-react'
+import { useIntegrationMode } from '../../../hooks/useIntegrationMode'
 import type { FieldErrors } from '../../../types/auth'
 import type { SupplierEligibilityRequirements } from '../../../types/tender'
 import type { EligibilityErrorField } from '../../../utils/tenderValidation'
@@ -15,6 +16,7 @@ export function SupplierRequirementsForm({
   errors,
   onChange,
 }: SupplierRequirementsFormProps) {
+  const { isIntegrationMode } = useIntegrationMode()
   const handleLinesChange = (
     field: 'requiredCertifications' | 'supportingDocuments',
     raw: string,
@@ -85,6 +87,11 @@ export function SupplierRequirementsForm({
           label="Min. Warranty (Years)"
           type="number"
           min={0}
+          helperText={
+            isIntegrationMode
+              ? `Converted to ${Math.round(requirements.minimumWarrantyYears * 12)} months for API items.`
+              : undefined
+          }
           value={String(requirements.minimumWarrantyYears)}
           onChange={(e) =>
             onChange({
@@ -98,12 +105,21 @@ export function SupplierRequirementsForm({
         <Input
           label="Max. Delivery Duration (Days)"
           type="number"
-          min={1}
+          min={isIntegrationMode ? 0 : 1}
+          max={isIntegrationMode ? 3650 : undefined}
+          helperText={
+            isIntegrationMode
+              ? '1-3650 days, or 0 to clear/omit max_delivery_days.'
+              : undefined
+          }
           value={String(requirements.maxDeliveryDays)}
           onChange={(e) =>
             onChange({
               ...requirements,
-              maxDeliveryDays: Math.max(1, Number(e.target.value) || 1),
+              maxDeliveryDays: Math.max(
+                isIntegrationMode ? 0 : 1,
+                Number(e.target.value) || (isIntegrationMode ? 0 : 1),
+              ),
             })
           }
           error={errors.maxDeliveryDays}

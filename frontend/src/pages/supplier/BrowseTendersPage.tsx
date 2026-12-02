@@ -11,6 +11,7 @@ import type {
 import { Button, Card, EmptyState, Spinner } from '../../components/ui'
 import { ROUTES } from '../../constants/routes'
 import { useAvailableTenders } from '../../hooks/useAvailableTenders'
+import { useIntegrationMode } from '../../hooks/useIntegrationMode'
 import { useSupplierQuotations } from '../../hooks/useSupplierQuotations'
 import type { ProcurementCategory } from '../../types/procurement'
 import { getDeadlineRemainingInfo } from '../../utils/quotationCalculations'
@@ -18,8 +19,18 @@ import { getDeadlineRemainingInfo } from '../../utils/quotationCalculations'
 const PAGE_SIZE = 6
 
 export function BrowseTendersPage() {
-  const { tenders, isLoading, error } = useAvailableTenders()
-  const { quotations } = useSupplierQuotations()
+  const { isIntegrationMode } = useIntegrationMode()
+  const {
+    tenders,
+    offset,
+    limit,
+    hasMore,
+    isLoading,
+    error,
+    nextBackendPage,
+    previousBackendPage,
+  } = useAvailableTenders()
+  const { quotations } = useSupplierQuotations(true)
 
   const [searchQuery, setSearchQuery] = useState('')
   const [categoryFilter, setCategoryFilter] = useState<
@@ -178,8 +189,16 @@ export function BrowseTendersPage() {
         ) : paginatedTenders.length === 0 ? (
           <EmptyState
             icon={Search}
-            title="No matching open tenders"
-            description="Adjust your search or filters, or publish a new tender from the Buyer workspace to see it appear here automatically."
+            title={
+              isIntegrationMode && tenders.length === 0
+                ? 'No published tenders available yet'
+                : 'No matching open tenders'
+            }
+            description={
+              isIntegrationMode && tenders.length === 0
+                ? 'GET /tenders returned an empty list. Tender publication endpoint is not yet implemented in Stage 2 Integration Mode.'
+                : 'Adjust your search or filters, or publish a new tender from the Buyer workspace to see it appear here automatically.'
+            }
             action={
               <Button variant="outline" size="sm" onClick={handleClearFilters}>
                 Clear Filters
@@ -205,13 +224,44 @@ export function BrowseTendersPage() {
               ))}
             </div>
 
-            {totalPages > 1 && (
-              <div className="flex items-center justify-between rounded-xl border border-[#E2E8F0] bg-white px-4 py-3 text-xs text-[#64748B]">
+            {(totalPages > 1 || offset > 0 || hasMore) && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E2E8F0] bg-white px-4 py-3 text-xs text-[#64748B]">
                 <span>
                   Page <strong className="text-[#0F172A]">{safePage}</strong> of{' '}
                   <strong className="text-[#0F172A]">{totalPages}</strong>
+                  {isIntegrationMode && (
+                    <span className="ml-2 text-[11px] text-[#64748B]">
+                      (API window offset {offset}, limit {limit})
+                    </span>
+                  )}
                 </span>
                 <div className="flex items-center gap-2">
+                  {isIntegrationMode && (offset > 0 || hasMore) && (
+                    <>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={offset === 0}
+                        onClick={() => {
+                          setCurrentPage(1)
+                          previousBackendPage()
+                        }}
+                      >
+                        Prev API Batch
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={!hasMore}
+                        onClick={() => {
+                          setCurrentPage(1)
+                          nextBackendPage()
+                        }}
+                      >
+                        Next API Batch
+                      </Button>
+                    </>
+                  )}
                   <Button
                     variant="outline"
                     size="sm"

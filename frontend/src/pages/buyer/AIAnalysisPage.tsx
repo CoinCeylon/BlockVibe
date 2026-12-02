@@ -69,7 +69,7 @@ export function AIAnalysisPage() {
   )
 
   const openTendersWithQuotes = useMemo(
-    () => tenders.filter((t) => t.status === 'Open' && t.quotationCount > 0),
+    () => tenders.filter((t) => t.status === 'Open' && (t.quotationCount ?? 0) > 0),
     [tenders],
   )
 
@@ -91,7 +91,7 @@ export function AIAnalysisPage() {
   const comparisonTargetTenderId =
     selectedTenderId !== 'ALL'
       ? selectedTenderId
-      : tenders.find((t) => t.status !== 'Draft' && t.quotationCount > 0)?.id
+      : tenders.find((t) => t.status !== 'Draft' && (t.quotationCount ?? 0) > 0)?.id
 
   return (
     <DashboardLayout

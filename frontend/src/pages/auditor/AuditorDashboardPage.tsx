@@ -12,7 +12,8 @@ import { ROUTES } from '../../constants/routes'
 import { useAuditorOverview } from '../../hooks/useAuditRecords'
 
 export function AuditorDashboardPage() {
-  const { summaries, events, isLoading, error, reload } = useAuditorOverview()
+  const { summaries, events, isLoading, error, pendingModulesNotice, reload } =
+    useAuditorOverview()
 
   return (
     <DashboardLayout
@@ -35,6 +36,13 @@ export function AuditorDashboardPage() {
     >
       <div className="space-y-6">
         <AuditorWelcome />
+
+        {pendingModulesNotice && (
+          <div className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-xs text-blue-900">
+            <span className="font-semibold">Integration Status:</span>{' '}
+            {pendingModulesNotice}
+          </div>
+        )}
 
         {error ? (
           <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-xs text-red-700">

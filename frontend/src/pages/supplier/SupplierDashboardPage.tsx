@@ -18,6 +18,7 @@ export function SupplierDashboardPage() {
     profile,
     isLoading,
     error,
+    pendingModulesNotice,
   } = useSupplierDashboard()
 
   const metrics = computeSupplierDashboardMetrics(availableTenders, quotations)
@@ -32,6 +33,13 @@ export function SupplierDashboardPage() {
     >
       <div className="space-y-6">
         <SupplierWelcome />
+
+        {pendingModulesNotice && (
+          <div className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-xs text-blue-900">
+            <span className="font-semibold">Integration Status:</span>{' '}
+            {pendingModulesNotice}
+          </div>
+        )}
 
         {error && (
           <div
@@ -54,13 +62,16 @@ export function SupplierDashboardPage() {
           </Card>
         ) : (
           <>
-            <SupplierStats metrics={metrics} />
+            <SupplierStats
+              metrics={metrics}
+              downstreamModulesUnavailable={Boolean(pendingModulesNotice)}
+            />
 
             <QuotationActivityChart quotations={quotations} />
 
             <RecommendedTenders
               tenders={availableTenders}
-              preferredCategories={profile?.productCategories ?? ['IT Equipment']}
+              preferredCategories={profile?.productCategories ?? []}
             />
 
             <div className="grid gap-6 lg:grid-cols-12">

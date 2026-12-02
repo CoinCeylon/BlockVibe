@@ -12,57 +12,71 @@ import { Card } from '../../ui'
 
 export interface SupplierStatsProps {
   metrics: SupplierDashboardMetrics
+  downstreamModulesUnavailable?: boolean
 }
 
 interface StatCardConfig {
   label: string
-  value: number
+  value: number | string
   helper: string
   icon: LucideIcon
   toneClass: string
 }
 
-export function SupplierStats({ metrics }: SupplierStatsProps) {
+export function SupplierStats({
+  metrics,
+  downstreamModulesUnavailable = false,
+}: SupplierStatsProps) {
   const cards: StatCardConfig[] = [
     {
       label: 'Available Tenders',
       value: metrics.availableTenders,
-      helper: 'Open for quotations',
+      helper: 'Published & open',
       icon: Search,
       toneClass: 'bg-[#0F172A] text-[#10B981]',
     },
     {
       label: 'Submitted Quotations',
-      value: metrics.submittedQuotations,
-      helper: 'Active submissions',
+      value: downstreamModulesUnavailable ? '—' : metrics.submittedQuotations,
+      helper: downstreamModulesUnavailable
+        ? 'Pending Quotations API'
+        : 'Active submissions',
       icon: FileSpreadsheet,
       toneClass: 'bg-blue-50 text-[#2563EB] border border-blue-200',
     },
     {
       label: 'Draft Quotations',
-      value: metrics.draftQuotations,
-      helper: 'Saved in progress',
+      value: downstreamModulesUnavailable ? '—' : metrics.draftQuotations,
+      helper: downstreamModulesUnavailable
+        ? 'Pending Quotations API'
+        : 'Saved in progress',
       icon: FileEdit,
       toneClass: 'bg-slate-100 text-[#0F172A] border border-slate-200',
     },
     {
       label: 'Awarded Contracts',
-      value: metrics.awardedContracts,
-      helper: 'Selected tenders',
+      value: downstreamModulesUnavailable ? '—' : metrics.awardedContracts,
+      helper: downstreamModulesUnavailable
+        ? 'Pending Evaluation API'
+        : 'Selected tenders',
       icon: Award,
       toneClass: 'bg-emerald-50 text-[#059669] border border-emerald-200',
     },
     {
       label: 'Pending Verification',
-      value: metrics.pendingVerification,
-      helper: 'Awaiting Midnight ZK',
+      value: downstreamModulesUnavailable ? '—' : metrics.pendingVerification,
+      helper: downstreamModulesUnavailable
+        ? 'Pending Midnight API'
+        : 'Awaiting Midnight ZK',
       icon: ShieldCheck,
       toneClass: 'bg-amber-50 text-amber-700 border border-amber-200',
     },
     {
       label: 'Pending Payments',
-      value: metrics.pendingPayments,
-      helper: 'Escrow settlement queue',
+      value: downstreamModulesUnavailable ? '—' : metrics.pendingPayments,
+      helper: downstreamModulesUnavailable
+        ? 'Pending Escrow API'
+        : 'Escrow settlement queue',
       icon: Wallet,
       toneClass: 'bg-emerald-50 text-[#10B981] border border-emerald-200',
     },

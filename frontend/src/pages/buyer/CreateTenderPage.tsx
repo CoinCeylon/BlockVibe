@@ -5,20 +5,23 @@ import { DashboardLayout } from '../../components/layout'
 import { Button } from '../../components/ui'
 import { ROUTES } from '../../constants/routes'
 import { useAuth } from '../../hooks/useAuth'
+import { useIntegrationMode } from '../../hooks/useIntegrationMode'
 import { createDefaultTenderFormValues } from '../../hooks/useTenderForm'
 import { loadWorkspaceSettings } from '../../services/settingsService'
 
 export function CreateTenderPage() {
-  const { user } = useAuth()
+  const { user, activeOrganization } = useAuth()
+  const { isIntegrationMode } = useIntegrationMode()
   const navigate = useNavigate()
   const savedSettings = loadWorkspaceSettings('buyer', user)
 
   const baseDefaults = createDefaultTenderFormValues(
-    savedSettings.organization.organizationName ||
+    activeOrganization?.organizationName ||
+      savedSettings.organization.organizationName ||
       user?.organizationName ||
-      'Demo University',
+      (isIntegrationMode ? 'Buyer Organization' : 'Demo University'),
     savedSettings.account.fullName || user?.fullName || 'Nadia Perera',
-    user?.email ?? 'buyer@fairtender.demo',
+    user?.email ?? (isIntegrationMode ? '' : 'buyer@fairtender.demo'),
   )
 
   const initialValues = {

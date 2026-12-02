@@ -11,6 +11,7 @@ import {
   getBuyerEditTenderRoute,
   getBuyerTenderDetailsRoute,
 } from '../../../constants/routes'
+import { useIntegrationMode } from '../../../hooks/useIntegrationMode'
 import type { Tender } from '../../../types/tender'
 import { Button } from '../../ui'
 
@@ -33,10 +34,11 @@ export function TenderActions({
   onRequestDeleteDraft,
   onRequestCancelTender,
 }: TenderActionsProps) {
-  const isDraft = tender.status === 'Draft'
-  const canCancel = ['Open', 'Closed', 'Under Evaluation'].includes(
-    tender.status,
-  )
+  const { isIntegrationMode } = useIntegrationMode()
+  const isDraft = tender.status === 'Draft' && !tender.ruleCommitment
+  const canCancel = isIntegrationMode
+    ? isDraft
+    : ['Open', 'Closed', 'Under Evaluation'].includes(tender.status)
 
   return (
     <div className="flex flex-wrap items-center gap-1.5">
@@ -61,45 +63,51 @@ export function TenderActions({
               Edit Draft
             </Button>
           </Link>
-          <Button
-            variant="primary"
-            size="sm"
-            disabled={isBusy}
-            onClick={() => onPublishDraft(tender)}
-            leftIcon={<Send className="h-3.5 w-3.5" aria-hidden="true" />}
-          >
-            Publish
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            disabled={isBusy}
-            onClick={() => onRequestDeleteDraft(tender)}
-            className="text-red-600 hover:bg-red-50 hover:text-red-700"
-            leftIcon={<Trash2 className="h-3.5 w-3.5" aria-hidden="true" />}
-          >
-            Delete
-          </Button>
+          {!isIntegrationMode && (
+            <>
+              <Button
+                variant="primary"
+                size="sm"
+                disabled={isBusy}
+                onClick={() => onPublishDraft(tender)}
+                leftIcon={<Send className="h-3.5 w-3.5" aria-hidden="true" />}
+              >
+                Publish
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={isBusy}
+                onClick={() => onRequestDeleteDraft(tender)}
+                className="text-red-600 hover:bg-red-50 hover:text-red-700"
+                leftIcon={<Trash2 className="h-3.5 w-3.5" aria-hidden="true" />}
+              >
+                Delete
+              </Button>
+            </>
+          )}
         </>
       ) : (
         <span
-          title="Demo workflow rule: committed selection rules cannot be edited after publishing"
+          title="Only uncommitted Draft tenders can be edited"
           className="inline-flex cursor-not-allowed items-center rounded-lg border border-dashed border-[#E2E8F0] px-2.5 py-1.5 text-[11px] font-medium text-[#64748B]"
         >
-          Locked (Published)
+          {tender.status === 'Cancelled' ? 'Cancelled' : 'Locked'}
         </span>
       )}
 
-      <Button
-        variant="ghost"
-        size="sm"
-        disabled={isBusy}
-        onClick={() => onDuplicate(tender)}
-        title="Duplicate as New Draft"
-        leftIcon={<Copy className="h-3.5 w-3.5" aria-hidden="true" />}
-      >
-        Duplicate
-      </Button>
+      {!isIntegrationMode && (
+        <Button
+          variant="ghost"
+          size="sm"
+          disabled={isBusy}
+          onClick={() => onDuplicate(tender)}
+          title="Duplicate as New Draft"
+          leftIcon={<Copy className="h-3.5 w-3.5" aria-hidden="true" />}
+        >
+          Duplicate
+        </Button>
+      )}
 
       {canCancel && (
         <Button
@@ -110,7 +118,7 @@ export function TenderActions({
           className="text-red-600 hover:bg-red-50 hover:text-red-700"
           leftIcon={<Ban className="h-3.5 w-3.5" aria-hidden="true" />}
         >
-          Cancel
+          {isIntegrationMode ? 'Cancel Draft' : 'Cancel'}
         </Button>
       )}
     </div>

@@ -6,12 +6,15 @@ import type {
 
 export interface TenderItem {
   id: string
+  position?: number
   name: string
   description: string
   quantity: number
   unit: string
   technicalSpecifications: string
+  requiredSpecificationsMap?: Record<string, string | number | boolean>
   minimumWarranty: string
+  minWarrantyMonths?: number
   additionalRequirements: string
 }
 
@@ -69,10 +72,26 @@ export interface Tender {
   eligibilityRequirements: SupplierEligibilityRequirements
   evaluationCriteria: TenderEvaluationCriteria
   status: TenderStatus
+  rawBackendStatus?: string
+  buyerOrganizationId?: string
+  budgetMinor?: number
+  ruleVersion?: number
+  ruleCommitment?: string | null
+  frozenBidSet?: string | null
+  evaluationMethodCode?: string
+  criteriaRecords?: Array<{
+    id: string
+    position: number
+    criterionType: string
+    name: string
+    description: string | null
+    parameters: Record<string, string | number | boolean>
+  }>
+  isSummaryOnly?: boolean
   createdAt: string
   updatedAt: string
   publishedAt?: string
-  quotationCount: number
+  quotationCount: number | null
   progress: TenderProgressStages
 }
 

@@ -1,11 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
-import {
-  getAuditorEscrowTransactions,
-  getAuditorProcurementSummaries,
-  getAuditorVerificationRecords,
-  getAuditRecords,
-  getProcurementAuditDetails,
-} from '../services/auditService'
+import { isIntegrationMode } from '../config/featureFlags'
+import { auditAdapter } from '../services/adapters/auditAdapter'
 import type {
   AuditorProcurementRecordSummary,
   ProcurementAuditDetailData,
@@ -13,6 +8,8 @@ import type {
 } from '../types/audit'
 import type { EscrowTransactionRecord } from '../types/transaction'
 import type { VerificationRequirementRecord } from '../types/verification'
+import { extractAuthErrorMessage } from '../utils/authErrors'
+import { useAuth } from './useAuth'
 
 export function useAuditEvents(tenderId?: string) {
   const [events, setEvents] = useState<SharedAuditEventRecord[]>([])
@@ -23,11 +20,11 @@ export function useAuditEvents(tenderId?: string) {
     setIsLoading(true)
     setError(null)
     try {
-      const data = await getAuditRecords(tenderId)
+      const data = await auditAdapter.getAuditRecords(tenderId)
       setEvents(data)
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : 'Unable to load audit records.',
+        extractAuthErrorMessage(err, 'Unable to load audit records.'),
       )
     } finally {
       setIsLoading(false)
@@ -36,16 +33,15 @@ export function useAuditEvents(tenderId?: string) {
 
   useEffect(() => {
     let active = true
-    getAuditRecords(tenderId)
+    auditAdapter
+      .getAuditRecords(tenderId)
       .then((data) => {
         if (active) setEvents(data)
       })
       .catch((err) => {
         if (active) {
           setError(
-            err instanceof Error
-              ? err.message
-              : 'Unable to load audit records.',
+            extractAuthErrorMessage(err, 'Unable to load audit records.'),
           )
         }
       })
@@ -61,6 +57,10 @@ export function useAuditEvents(tenderId?: string) {
 }
 
 export function useAuditorOverview() {
+  const { activeOrganization } = useAuth()
+  const orgName = activeOrganization?.organizationName
+  const orgId = activeOrganization?.organizationId ?? null
+
   const [summaries, setSummaries] = useState<AuditorProcurementRecordSummary[]>(
     [],
   )
@@ -79,10 +79,10 @@ export function useAuditorOverview() {
     setError(null)
     try {
       const [sumData, evtData, txData, verData] = await Promise.all([
-        getAuditorProcurementSummaries(),
-        getAuditRecords(),
-        getAuditorEscrowTransactions(),
-        getAuditorVerificationRecords(),
+        auditAdapter.getAuditorProcurementSummaries(orgName),
+        auditAdapter.getAuditRecords(),
+        auditAdapter.getAuditorEscrowTransactions(),
+        auditAdapter.getAuditorVerificationRecords(),
       ])
       setSummaries(sumData)
       setEvents(evtData)
@@ -90,20 +90,20 @@ export function useAuditorOverview() {
       setVerifications(verData)
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : 'Unable to load auditor workspace.',
+        extractAuthErrorMessage(err, 'Unable to load auditor workspace.'),
       )
     } finally {
       setIsLoading(false)
     }
-  }, [])
+  }, [orgName])
 
   useEffect(() => {
     let active = true
     Promise.all([
-      getAuditorProcurementSummaries(),
-      getAuditRecords(),
-      getAuditorEscrowTransactions(),
-      getAuditorVerificationRecords(),
+      auditAdapter.getAuditorProcurementSummaries(orgName),
+      auditAdapter.getAuditRecords(),
+      auditAdapter.getAuditorEscrowTransactions(),
+      auditAdapter.getAuditorVerificationRecords(),
     ])
       .then(([sumData, evtData, txData, verData]) => {
         if (!active) return
@@ -115,9 +115,7 @@ export function useAuditorOverview() {
       .catch((err) => {
         if (active) {
           setError(
-            err instanceof Error
-              ? err.message
-              : 'Unable to load auditor workspace.',
+            extractAuthErrorMessage(err, 'Unable to load auditor workspace.'),
           )
         }
       })
@@ -127,7 +125,7 @@ export function useAuditorOverview() {
     return () => {
       active = false
     }
-  }, [])
+  }, [orgId, orgName])
 
   return {
     summaries,
@@ -136,11 +134,16 @@ export function useAuditorOverview() {
     verifications,
     isLoading,
     error,
+    pendingModulesNotice: isIntegrationMode()
+      ? 'Authorized published tenders load via GET /tenders. Audit event history, Midnight verification, delivery, and Cardano escrow APIs await backend integration.'
+      : null,
     reload,
   }
 }
 
 export function useProcurementAuditDetails(tenderId: string | undefined) {
+  const { activeOrganization } = useAuth()
+  const orgName = activeOrganization?.organizationName
   const [detail, setDetail] = useState<ProcurementAuditDetailData | null>(null)
   const [isLoading, setIsLoading] = useState<boolean>(Boolean(tenderId))
   const [error, setError] = useState<string | null>(null)
@@ -148,16 +151,18 @@ export function useProcurementAuditDetails(tenderId: string | undefined) {
   useEffect(() => {
     if (!tenderId) return
     let active = true
-    getProcurementAuditDetails(tenderId)
+    auditAdapter
+      .getProcurementAuditDetails(tenderId, orgName)
       .then((data) => {
         if (active) setDetail(data)
       })
       .catch((err) => {
         if (active) {
           setError(
-            err instanceof Error
-              ? err.message
-              : 'Unable to load procurement audit details.',
+            extractAuthErrorMessage(
+              err,
+              'Unable to load procurement audit details.',
+            ),
           )
         }
       })
@@ -167,7 +172,7 @@ export function useProcurementAuditDetails(tenderId: string | undefined) {
     return () => {
       active = false
     }
-  }, [tenderId])
+  }, [tenderId, orgName])
 
   return { detail, isLoading, error }
 }

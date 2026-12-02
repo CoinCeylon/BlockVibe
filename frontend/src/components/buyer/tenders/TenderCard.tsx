@@ -59,7 +59,7 @@ export function TenderCard({
         <div>
           <p className="text-[#64748B]">Quotations</p>
           <p className="mt-0.5 font-semibold text-[#0F172A]">
-            {tender.quotationCount}
+            {tender.quotationCount ?? 'Pending API'}
           </p>
         </div>
       </div>

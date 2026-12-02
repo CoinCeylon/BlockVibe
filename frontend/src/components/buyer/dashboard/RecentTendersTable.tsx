@@ -88,7 +88,7 @@ export function RecentTendersTable({ tenders }: RecentTendersTableProps) {
                     {formatDateShort(tender.submissionDeadline)}
                   </td>
                   <td className="py-3.5 pr-4 text-xs font-semibold text-[#0F172A]">
-                    {tender.quotationCount}
+                    {tender.quotationCount ?? 'Pending API'}
                   </td>
                   <td className="py-3.5 pr-4">
                     <TenderStatusBadge status={tender.status} />

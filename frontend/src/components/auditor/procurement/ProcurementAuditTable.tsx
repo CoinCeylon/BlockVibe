@@ -74,7 +74,7 @@ export function ProcurementAuditTable({
                   {item.selectionMethod}
                 </td>
                 <td className="py-3 pr-3 font-semibold text-[#0F172A]">
-                  {item.submittedQuotationCount}
+                  {item.submittedQuotationCount ?? 'Pending API'}
                 </td>
                 <td className="py-3 pr-3">
                   <Badge
