@@ -5,7 +5,9 @@ export type ApiErrorCode =
   | 'UNAUTHORIZED'
   | 'FORBIDDEN'
   | 'NOT_FOUND'
+  | 'CONFLICT'
   | 'VALIDATION_ERROR'
+  | 'RATE_LIMITED'
   | 'SERVICE_UNAVAILABLE'
   | 'ENDPOINT_NOT_CONFIGURED'
   | 'SERVER_ERROR'
@@ -37,5 +39,11 @@ export interface ApiRequestOptions {
   headers?: Record<string, string>
   /** Set true ONLY for explicitly safe, idempotent GET operations when desired. */
   allowIdempotentRetry?: boolean
+  /** Skip Authorization header injection (e.g. login/register/refresh). */
+  skipAuthHeaders?: boolean
+  /** Skip 401 refresh & unauthorized redirect handling (e.g. login/register/refresh/status probe). */
+  skipAuthRefresh?: boolean
+  /** Attach X-Organization-ID when an active organization is selected. */
+  includeOrganizationHeader?: boolean
   onUploadProgress?: (percent: number) => void
 }

@@ -130,3 +130,48 @@ export function validateRegistrationReview(
 
   return errors
 }
+
+export type IntegrationRegistrationField =
+  | 'email'
+  | 'password'
+  | 'confirmPassword'
+  | 'acceptedTerms'
+  | 'acceptedPrivacy'
+
+export function validateIntegrationRegistration(input: {
+  email: string
+  password: string
+  confirmPassword: string
+  acceptedTerms: boolean
+  acceptedPrivacy: boolean
+}): FieldErrors<IntegrationRegistrationField> {
+  const errors: FieldErrors<IntegrationRegistrationField> = {}
+
+  if (!input.email.trim()) {
+    errors.email = 'Work email is required.'
+  } else if (!isValidEmail(input.email)) {
+    errors.email = 'Enter a valid email address.'
+  }
+
+  if (!input.password) {
+    errors.password = 'Password is required.'
+  } else if (input.password.length < 12) {
+    errors.password = 'Password must be at least 12 characters.'
+  }
+
+  if (!input.confirmPassword) {
+    errors.confirmPassword = 'Confirm your password.'
+  } else if (input.password !== input.confirmPassword) {
+    errors.confirmPassword = 'Passwords do not match.'
+  }
+
+  if (!input.acceptedTerms) {
+    errors.acceptedTerms = 'Please accept the platform terms.'
+  }
+
+  if (!input.acceptedPrivacy) {
+    errors.acceptedPrivacy = 'Please accept the privacy notice.'
+  }
+
+  return errors
+}

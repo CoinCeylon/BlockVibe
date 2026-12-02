@@ -8,6 +8,7 @@ import type {
   IntegrationModuleKey,
   IntegrationStatusItem,
 } from '../../types/integration'
+import { isAppApiError } from '../api/apiErrors'
 import { apiClient } from '../api/apiClient'
 
 async function resolveModuleStatus(
@@ -44,7 +45,10 @@ async function resolveModuleStatus(
   try {
     await apiClient.get(
       contract.confirmedHealthPath,
-      { timeoutMs: 4000 },
+      {
+        timeoutMs: 4000,
+        skipAuthRefresh: true,
+      },
       contract.label,
     )
     return {
@@ -53,10 +57,28 @@ async function resolveModuleStatus(
       status: 'Connected',
       maturity: 'Partially integrated',
       endpointConfigured: true,
-      detail: 'Health endpoint responded cleanly.',
+      detail: 'FastAPI authentication endpoint responded cleanly.',
       lastCheckedAt: now,
     }
   } catch (err) {
+    // An unauthenticated GET /auth/me probe returns 401 when the FastAPI backend is reachable.
+    if (
+      key === 'backend' &&
+      isAppApiError(err) &&
+      err.details.statusCode === 401
+    ) {
+      return {
+        key,
+        label: contract.label,
+        status: 'Connected',
+        maturity: 'Partially integrated',
+        endpointConfigured: true,
+        detail:
+          'FastAPI Authentication Stage 1 server is reachable (procurement modules await integration).',
+        lastCheckedAt: now,
+      }
+    }
+
     return {
       key,
       label: contract.label,

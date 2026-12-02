@@ -5,6 +5,7 @@ import { ROLE_SIDEBAR_NAVIGATION } from '../../constants/navigation'
 import { ROLE_HOME_ROUTES, ROUTES } from '../../constants/routes'
 import { useAuth } from '../../hooks/useAuth'
 import { useEscapeKey } from '../../hooks/useEscapeKey'
+import { useIntegrationMode } from '../../hooks/useIntegrationMode'
 import { cn } from '../../utils/cn'
 import { Logo } from '../common'
 import { Avatar, Badge } from '../ui'
@@ -16,6 +17,7 @@ export interface MobileNavigationProps {
 
 export function MobileNavigation({ isOpen, onClose }: MobileNavigationProps) {
   const { user, logout } = useAuth()
+  const { isIntegrationMode } = useIntegrationMode()
   const navigate = useNavigate()
 
   useEscapeKey(isOpen, onClose)
@@ -37,10 +39,15 @@ export function MobileNavigation({ isOpen, onClose }: MobileNavigationProps) {
 
   const navItems = ROLE_SIDEBAR_NAVIGATION[user.role]
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
     onClose()
-    logout()
-    navigate(ROUTES.LOGIN, { replace: true })
+    const result = await logout()
+    navigate(ROUTES.LOGIN, {
+      replace: true,
+      state: result.serverLogoutError
+        ? { logoutWarning: result.serverLogoutError }
+        : undefined,
+    })
   }
 
   return (
@@ -77,7 +84,7 @@ export function MobileNavigation({ isOpen, onClose }: MobileNavigationProps) {
               {user.role} Portal
             </span>
             <Badge variant="darkSurface" size="sm">
-              Demo
+              {isIntegrationMode ? 'Verified' : 'Demo'}
             </Badge>
           </div>
 

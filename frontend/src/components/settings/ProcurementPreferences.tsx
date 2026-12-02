@@ -1,4 +1,6 @@
+import { useIntegrationMode } from '../../hooks/useIntegrationMode'
 import type { ProcurementPreferencesState } from '../../types/settings'
+import { Badge } from '../ui/Badge'
 import { Card } from '../ui/Card'
 import { Input } from '../ui/Input'
 
@@ -11,13 +13,24 @@ export function ProcurementPreferences({
   values,
   onChange,
 }: ProcurementPreferencesProps) {
+  const { isIntegrationMode } = useIntegrationMode()
+
   return (
     <Card padding="md" className="border-[#E2E8F0] bg-white">
-      <h3 className="text-base font-semibold text-[#0F172A]">
-        Tender Creation Defaults
-      </h3>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-base font-semibold text-[#0F172A]">
+          Tender Creation Defaults
+        </h3>
+        {isIntegrationMode ? (
+          <Badge variant="neutral" size="sm">
+            Awaiting Backend API
+          </Badge>
+        ) : null}
+      </div>
       <p className="mt-0.5 text-xs text-[#64748B]">
-        Default evaluation baselines pre-filled when launching new LKR tenders.
+        {isIntegrationMode
+          ? 'Tender default configuration is unavailable until the backend procurement API is integrated.'
+          : 'Default evaluation baselines pre-filled when launching new LKR tenders.'}
       </p>
 
       <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -31,6 +44,7 @@ export function ProcurementPreferences({
           label="Minimum Warranty (Years)"
           type="number"
           min={0}
+          disabled={isIntegrationMode}
           value={String(values.defaultMinWarrantyYears)}
           onChange={(e) =>
             onChange({
@@ -43,6 +57,7 @@ export function ProcurementPreferences({
           label="Max Delivery Duration (Days)"
           type="number"
           min={1}
+          disabled={isIntegrationMode}
           value={String(values.defaultMaxDeliveryDays)}
           onChange={(e) =>
             onChange({
@@ -54,6 +69,7 @@ export function ProcurementPreferences({
         <label className="flex items-center gap-2.5 text-xs text-[#0F172A]">
           <input
             type="checkbox"
+            disabled={isIntegrationMode}
             checked={values.requireMidnightVerification}
             onChange={(e) =>
               onChange({
@@ -68,6 +84,7 @@ export function ProcurementPreferences({
         <label className="flex items-center gap-2.5 text-xs text-[#0F172A]">
           <input
             type="checkbox"
+            disabled={isIntegrationMode}
             checked={values.requireHumanAiReview}
             onChange={(e) =>
               onChange({

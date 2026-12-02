@@ -7,8 +7,9 @@ Privacy-preserving procurement, document intelligence, delivery verification, an
 - React 19 + TypeScript + Vite
 - Tailwind CSS v4 (`@tailwindcss/vite`)
 - React Router DOM
-- Axios (centralized client in `src/services/api/apiClient.ts`)
+- Axios (centralized client in `src/services/api/apiClient.ts` & `src/services/api/httpClientCore.ts`)
 - Lucide React + Recharts
+- Node built-in test runner (`node --test`)
 
 ## Getting Started
 
@@ -19,8 +20,9 @@ cp .env.example .env.local
 npm run dev
 ```
 
-Useful scripts:
-- `npm run dev` — start local Vite development server
+Available scripts:
+- `npm run dev` — start local Vite development server (`http://localhost:5173`)
+- `npm run test` — compile and run unit/integration contract suites (`npm run test`)
 - `npm run lint` — run ESLint (`eslint .`)
 - `npm run build` — run strict TypeScript check and Vite production build (`tsc -b && vite build`)
 
@@ -28,53 +30,69 @@ Useful scripts:
 
 See [`.env.example`](.env.example).
 
-- `VITE_APP_NAME`: Display name (`FairTender`)
-- `VITE_APP_MODE`: `demo` (default) or `integration`
-- `VITE_API_BASE_URL`: Backend FastAPI base URL (left blank until confirmed in `backend/`)
-- `VITE_ENABLE_AI`: `true` or `false`
-- `VITE_ENABLE_MIDNIGHT`: `true` or `false`
-- `VITE_ENABLE_CARDANO`: `true` or `false`
-- `VITE_CARDANO_NETWORK`: `preprod` (Mainnet is blocked in frontend validation)
-- `VITE_REQUEST_TIMEOUT_MS`: HTTP timeout in ms (default `15000`)
-
-**Security rule**: Never put database secrets, API keys, wallet private keys, or seed phrases into any `VITE_*` variable.
-
-## Demo Mode vs Integration Mode
-
-### Demo Mode (`VITE_APP_MODE=demo`)
-- Runs completely offline/client-side with synthetic procurement fixtures (`localStorage` key `fairtender_demo_procurement_store_v6`).
-- Uses mock AI extraction/comparison, simulated Midnight verification, simulated Demo Wallet (`500 tADA` demo balance), and local delivery/audit state machines.
-- Displays an amber `Demo Mode` indicator in the workspace header.
-
-### Integration Mode (`VITE_APP_MODE=integration`)
-- Blocks access to synthetic `localStorage` procurement records and simulated Demo Wallet so mock data is never mixed into real environments.
-- Uses the centralized Axios client (`apiClient`) and explicit module adapters (`src/services/adapters/`).
-- Unconfirmed or offline backend/AI/Midnight/Cardano services fail explicitly with structured errors (`ENDPOINT_NOT_CONFIGURED` / `SERVICE_UNAVAILABLE`) instead of faking success.
-
-## Integration Status Table
-
-| Module | Status | Notes |
+| Variable | Value / Default | Notes |
 |---|---|---|
-| Centralized Axios Client & Error Normalization | Integrated and tested (compile/lint) | Timeout, cancellation, upload progress, 401 handler, safe GET retry only |
-| Environment Config & Feature Flags | Integrated and tested (compile/lint) | `env.ts`, `featureFlags.ts`, `apiConfig.ts`, `.env.example` |
-| Service Availability UI (`ServiceStatusIndicator`) | Adapter ready | Only reports `Connected` after confirmed health check response |
-| Authentication (`authAdapter`) | Adapter ready | Demo auth active in Demo Mode; awaits FastAPI auth contract in `backend/` |
-| Tenders & Contracts (`tenderAdapter`, `evaluationAdapter`) | Mock only / Adapter ready | Demo Mode complete; awaits confirmed FastAPI CRUD + evaluation endpoints |
-| Quotations & Document Uploads (`quotationAdapter`) | Mock only / Adapter ready | Multipart upload progress supported; awaits confirmed FastAPI endpoints |
-| AI Document Analysis (`aiAdapter`) | Mock only / Adapter ready | Awaits Python AI extraction, job polling, and confidence schemas in `ai/` |
-| Midnight ZK Verification (`midnightAdapter`) | Mock only / Adapter ready | Awaits Compact contract deployment & proof endpoints in `blockchain/midnight/` |
-| Cardano Wallet CIP-30 (`cardanoAdapter`) | Partially integrated | Real browser `window.cardano` detection + Preprod `networkId === 0` enforcement implemented; Mainnet blocked |
-| Cardano Payment Escrow (`escrowAdapter`) | Mock only / Adapter ready | Awaits Aiken validator script address, datum/redeemer schema, and Mesh tx builder in `blockchain/cardano/` |
-| Delivery, Inspection & Auditor Oversight (`deliveryAdapter`, `auditAdapter`) | Mock only / Adapter ready | Awaits authorized FastAPI endpoints for persistent delivery, evidence & audit records |
+| `VITE_APP_NAME` | `FairTender` | Display application name |
+| `VITE_APP_MODE` | `demo` (default) or `integration` | Selects offline Demo Mode vs real backend API Integration Mode |
+| `VITE_API_BASE_URL` | `http://127.0.0.1:8000/api/v1` | FastAPI base URL including `/api/v1` (leave blank in Demo Mode) |
+| `VITE_ENABLE_AI` | `false` | AI integration flag (pending `ai/`) |
+| `VITE_ENABLE_MIDNIGHT` | `false` | Midnight integration flag (pending `blockchain/midnight/`) |
+| `VITE_ENABLE_CARDANO` | `false` | Cardano backend integration flag |
+| `VITE_CARDANO_NETWORK` | `preprod` | Enforces Cardano Preprod testnet (Mainnet is blocked) |
+| `VITE_REQUEST_TIMEOUT_MS` | `15000` | Centralized Axios timeout in milliseconds |
 
-## Teammate Contracts Needed to Enable Full Integration Mode
+**Security rule**: Never place database secrets, API keys, JWT signing secrets, account passwords, wallet private keys, or seed phrases into any `VITE_*` variable or documentation file.
 
-1. **Backend (`backend/`)**: Auth login/register/session/logout routes, OpenAPI schema, Tender/Quotation/Delivery/Inspection/Audit REST routes, multipart file upload contract, and CORS config for Vite dev server (`http://localhost:5173`).
-2. **AI (`ai/`)**: Document upload/analysis submission endpoint, async job status polling schema, extracted fields, discrepancy flags, and model confidence format.
-3. **Midnight (`blockchain/midnight/`)**: Deployed Compact circuit identifier, commitment serialization algorithm, and ZK proof request/verification endpoint.
-4. **Cardano (`blockchain/cardano/`)**: Preprod Aiken escrow validator address, datum/redeemer schema, and transaction construction endpoint or browser Mesh SDK signing spec.
+## Execution Modes
 
-## Known Limitations
+### 1. Demo Mode (`VITE_APP_MODE=demo`)
+- Runs client-side using synthetic procurement fixtures (`localStorage` key `fairtender_demo_procurement_store_v6`) and one-click Demo Login presets (`Buyer`, `Supplier`, `Supplier B`, `Auditor`).
+- Uses mock AI extraction/comparison, simulated Midnight verification, and the simulated Demo Wallet (`500 tADA` balance).
 
-- `backend/`, `ai/`, `blockchain/cardano/`, and `blockchain/midnight/` currently contain `.gitkeep` only on `feature/frontend`, so no live endpoints exist yet to test end-to-end HTTP integration against.
-- No unit test runner (`vitest`/`jest`) is installed in `package.json`; automated verification currently consists of `npm run lint` and `npm run build` (`tsc -b && vite build`).
+### 2. Real Authentication Integration Mode (`VITE_APP_MODE=integration`)
+- Set `VITE_APP_MODE=integration` and `VITE_API_BASE_URL=http://127.0.0.1:8000/api/v1` in `frontend/.env.local`.
+- Connects directly to the FastAPI backend (`origin/feature/backend` `docs/authentication-api.md`) using `withCredentials: false` (backend CORS allows `http://localhost:5173` with Bearer headers, not cross-origin cookies).
+- Disables Quick Demo Login buttons, blocks access to synthetic procurement records (`mockProcurementStore`), and disables Demo Wallet persistence.
+
+## Stage 1 Confirmed Authentication Endpoints
+
+Relative to `VITE_API_BASE_URL=http://127.0.0.1:8000/api/v1`:
+
+| Method | Path | Purpose | Headers |
+|---|---|---|---|
+| `POST` | `/auth/register` | Public email + password (12+ chars) registration (`202 Accepted`) | None |
+| `POST` | `/auth/login` | Authenticate user and retrieve access/refresh tokens (`200 OK`) | None |
+| `GET` | `/auth/me` | Fetch user profile, verified memberships, and `onboarding_required` (`200 OK`) | `Authorization: Bearer` |
+| `POST` | `/auth/onboarding` | Complete `buyer` or `supplier` organization onboarding (`201 Created`) | `Authorization: Bearer` |
+| `GET` | `/auth/context` | Verify active organization & role context (`200 OK`) | `Authorization: Bearer`, `X-Organization-ID` |
+| `POST` | `/auth/refresh` | Single-flight refresh replacing access + refresh tokens (`200 OK`) | None |
+| `POST` | `/auth/logout` | Revoke current refresh credentials (`204 No Content`) | `Authorization: Bearer` |
+| `PATCH` | `/auth/profile` | Update `full_name` and/or nullable `phone` (`200 OK`) | `Authorization: Bearer` |
+
+## Session & Token Management (Temporary Stage 1 Strategy)
+
+- Access tokens and refresh tokens are held **strictly in memory** (`src/services/api/authSession.ts`) and are never written to `localStorage`, `sessionStorage`, cookies, or console logs.
+- Concurrent `401` refreshes share a single in-flight refresh request (`runSingleFlightRefresh`) and update expiry from the server's `expires_in`.
+- `403 Forbidden` is never treated as an expired token.
+- Unsafe state-changing requests (`POST`, `PUT`, `PATCH`, `DELETE`) never auto-retry on errors.
+- Logging out bumps a session generation counter so any stale in-flight refresh response cannot restore a cleared session, and resets wallet, search, and notification state.
+- **Known limitation**: Because tokens are kept strictly in memory until a persistent cookie/session architecture is agreed with the backend team, reloading the browser page requires signing in again.
+
+## Backend Startup & Development Test Accounts
+
+To run live integration testing locally:
+1. Start the FastAPI + PostgreSQL/Supabase backend from `backend/` on `http://127.0.0.1:8000` (Swagger: `http://127.0.0.1:8000/docs`, OpenAPI: `http://127.0.0.1:8000/openapi.json`).
+2. Ensure CORS permits `http://localhost:5173`.
+3. Development accounts documented by backend:
+   - `fairtender.buyer@example.com`
+   - `fairtender.supplier@example.com`
+   - `fairtender.auditor@example.com`
+
+Obtain development account passwords strictly through authorized team channels. Never commit or document passwords in the repository.
+
+## Remaining Unsupported / Pending Modules
+
+- **Password Reset & Email Change**: Endpoints pending in backend documentation; UI shows explicit pending/unavailable state in Integration Mode.
+- **Public Registration Email Confirmation**: Implemented at `POST /auth/register`, but end-to-end email delivery and confirmation verification remain untested in backend.
+- **Browser Session Persistence**: Requires team-wide agreement on cookie vs token persistence design.
+- **Procurement Modules**: Tender, Quotation, AI Analysis, Midnight ZK, Cardano Escrow, Delivery, Inspection, and Audit APIs await dedicated backend endpoints and fail cleanly with `ServiceUnavailable` / `ENDPOINT_NOT_CONFIGURED` in Integration Mode.

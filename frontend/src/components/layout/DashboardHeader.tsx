@@ -1,11 +1,13 @@
 import { Bell, BookOpen, Menu } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useEscapeKey } from '../../hooks/useEscapeKey'
+import { useAuth } from '../../hooks/useAuth'
 import { useIntegrationMode } from '../../hooks/useIntegrationMode'
 import { DemoWalkthroughModal } from '../common/DemoWalkthroughModal'
 import { IntegrationModeBadge } from '../integration/IntegrationModeBadge'
 import { NotificationPanel } from '../notifications/NotificationPanel'
 import { GlobalSearch } from '../search/GlobalSearch'
+import { OrganizationSelector } from '../auth/OrganizationSelector'
 import { Breadcrumbs } from './Breadcrumbs'
 import type { BreadcrumbItem } from './Breadcrumbs'
 import { ProfileDropdown } from './ProfileDropdown'
@@ -21,10 +23,12 @@ export function DashboardHeader({
   breadcrumbs,
   onOpenMobileMenu,
 }: DashboardHeaderProps) {
+  const { user, activeOrganization } = useAuth()
   const { isDemoMode } = useIntegrationMode()
   const [notificationsOpen, setNotificationsOpen] = useState(false)
   const [demoGuideOpen, setDemoGuideOpen] = useState(false)
   const notificationRef = useRef<HTMLDivElement>(null)
+  const sessionScopeKey = `${user?.id ?? 'anon'}:${activeOrganization?.organizationId ?? 'no-org'}`
 
   useEscapeKey(notificationsOpen, () => setNotificationsOpen(false))
 
@@ -66,9 +70,11 @@ export function DashboardHeader({
           </div>
         </div>
 
-        {/* Right: global search, mode badge, demo guide, notifications, profile */}
+        {/* Right: global search, organization context, mode badge, demo guide, notifications, profile */}
         <div className="flex items-center gap-2.5 sm:gap-3">
-          <GlobalSearch />
+          <GlobalSearch key={`search-${sessionScopeKey}`} />
+
+          <OrganizationSelector />
 
           <IntegrationModeBadge className="hidden sm:inline-flex" />
 
@@ -97,7 +103,10 @@ export function DashboardHeader({
             </button>
 
             {notificationsOpen && (
-              <NotificationPanel onClose={() => setNotificationsOpen(false)} />
+              <NotificationPanel
+                key={`noti-${sessionScopeKey}`}
+                onClose={() => setNotificationsOpen(false)}
+              />
             )}
           </div>
 

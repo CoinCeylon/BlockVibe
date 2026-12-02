@@ -1,5 +1,7 @@
 import { CheckCircle2, Save } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { ServiceUnavailable } from '../../components/integration/ServiceUnavailable'
 import { DashboardLayout } from '../../components/layout'
 import { CredentialOverview } from '../../components/supplier/profile/CredentialOverview'
 import { OrganizationDetailsForm } from '../../components/supplier/profile/OrganizationDetailsForm'
@@ -18,6 +20,7 @@ export function SupplierProfilePage() {
   const { user } = useAuth()
   const [profile, setProfile] = useState<SupplierProfile | null>(null)
   const [isLoading, setIsLoading] = useState(Boolean(user))
+  const [loadError, setLoadError] = useState<string | null>(null)
   const [isSaving, setIsSaving] = useState(false)
   const [saveSuccess, setSaveSuccess] = useState(false)
 
@@ -27,7 +30,17 @@ export function SupplierProfilePage() {
     getSupplierProfile(user)
       .then((loaded) => {
         if (active) {
+          setLoadError(null)
           setProfile(loaded)
+        }
+      })
+      .catch((err: unknown) => {
+        if (active) {
+          setLoadError(
+            err instanceof Error
+              ? err.message
+              : 'Supplier procurement profile service is unavailable.',
+          )
         }
       })
       .finally(() => {
@@ -76,7 +89,7 @@ export function SupplierProfilePage() {
         )
       }
     >
-      {isLoading || !profile ? (
+      {isLoading ? (
         <Card variant="default" padding="lg">
           <div className="flex flex-col items-center justify-center gap-3 py-12">
             <Spinner size="lg" label="Loading supplier profile" />
@@ -85,6 +98,32 @@ export function SupplierProfilePage() {
             </p>
           </div>
         </Card>
+      ) : loadError || !profile ? (
+        <div className="space-y-4">
+          <ServiceUnavailable
+            serviceName="Supplier Procurement Profile"
+            message={
+              loadError ??
+              'Supplier business categories and credential APIs await backend integration.'
+            }
+          />
+          <Card padding="md" className="border-[#E2E8F0] bg-white">
+            <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+              <p className="text-[#64748B]">
+                You can update your personal name and contact phone via{' '}
+                <span className="font-mono text-xs font-semibold text-[#0F172A]">
+                  PATCH /auth/profile
+                </span>{' '}
+                in Supplier Settings.
+              </p>
+              <Link to={ROUTES.SUPPLIER_SETTINGS}>
+                <Button variant="primary" size="sm">
+                  Open Supplier Settings
+                </Button>
+              </Link>
+            </div>
+          </Card>
+        </div>
       ) : (
         <div className="space-y-6">
           {saveSuccess && (

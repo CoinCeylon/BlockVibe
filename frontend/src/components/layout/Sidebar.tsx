@@ -3,6 +3,7 @@ import { Link, NavLink, useNavigate } from 'react-router-dom'
 import { ROLE_SIDEBAR_NAVIGATION } from '../../constants/navigation'
 import { ROLE_HOME_ROUTES, ROUTES } from '../../constants/routes'
 import { useAuth } from '../../hooks/useAuth'
+import { useIntegrationMode } from '../../hooks/useIntegrationMode'
 import { cn } from '../../utils/cn'
 import { Logo } from '../common'
 import { Avatar, Badge } from '../ui'
@@ -14,6 +15,7 @@ export interface SidebarProps {
 
 export function Sidebar({ collapsed, onToggleCollapse }: SidebarProps) {
   const { user, logout } = useAuth()
+  const { isIntegrationMode } = useIntegrationMode()
   const navigate = useNavigate()
 
   if (!user) {
@@ -22,9 +24,14 @@ export function Sidebar({ collapsed, onToggleCollapse }: SidebarProps) {
 
   const navItems = ROLE_SIDEBAR_NAVIGATION[user.role]
 
-  const handleLogout = () => {
-    logout()
-    navigate(ROUTES.LOGIN, { replace: true })
+  const handleLogout = async () => {
+    const result = await logout()
+    navigate(ROUTES.LOGIN, {
+      replace: true,
+      state: result.serverLogoutError
+        ? { logoutWarning: result.serverLogoutError }
+        : undefined,
+    })
   }
 
   return (
@@ -84,7 +91,7 @@ export function Sidebar({ collapsed, onToggleCollapse }: SidebarProps) {
               {user.role} Portal
             </span>
             <Badge variant="darkSurface" size="sm">
-              Demo
+              {isIntegrationMode ? 'Verified' : 'Demo'}
             </Badge>
           </div>
         )}
@@ -137,7 +144,7 @@ export function Sidebar({ collapsed, onToggleCollapse }: SidebarProps) {
 
         <button
           type="button"
-          onClick={handleLogout}
+          onClick={() => void handleLogout()}
           title={collapsed ? 'Logout' : undefined}
           className={cn(
             'flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-slate-300 transition-colors hover:bg-red-500/15 hover:text-red-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]',

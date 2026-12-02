@@ -46,7 +46,7 @@ export function ForgotPasswordPage() {
           </div>
           <p className="mt-1.5 text-sm text-[#64748B]">
             {isIntegrationMode
-              ? 'Password recovery requires the confirmed FastAPI authentication endpoint in backend/.'
+              ? 'Password reset API is pending backend implementation in docs/authentication-api.md.'
               : 'Password recovery emails are simulated in this frontend prototype.'}
           </p>
         </div>

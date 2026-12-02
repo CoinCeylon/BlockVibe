@@ -1,5 +1,5 @@
 import axios from 'axios'
-import { MODULE_CONTRACTS } from '../../config/apiConfig'
+import { MODULE_CONTRACTS } from '../../config/moduleContracts'
 import type {
   ApiErrorCode,
   ApiErrorDetails,
@@ -91,10 +91,22 @@ function extractServerMessage(data: unknown): string | null {
   if (!data || typeof data !== 'object') return null
   const record = data as Record<string, unknown>
   if (typeof record.message === 'string' && record.message.trim()) {
-    return record.message
+    return record.message.trim()
   }
   if (typeof record.detail === 'string' && record.detail.trim()) {
-    return record.detail
+    return record.detail.trim()
+  }
+  if (Array.isArray(record.detail) && record.detail.length > 0) {
+    const messages = record.detail
+      .map((item) => {
+        if (!item || typeof item !== 'object') return null
+        const msg = (item as { msg?: unknown }).msg
+        return typeof msg === 'string' && msg.trim() ? msg.trim() : null
+      })
+      .filter((msg): msg is string => Boolean(msg))
+    if (messages.length > 0) {
+      return messages.join(' ')
+    }
   }
   return null
 }
@@ -151,6 +163,11 @@ export function normalizeAxiosError(
       code = 'FORBIDDEN'
     } else if (status === 404) {
       code = 'NOT_FOUND'
+    } else if (status === 409) {
+      code = 'CONFLICT'
+    } else if (status === 429) {
+      code = 'RATE_LIMITED'
+      retryable = true
     } else if (status === 400 || status === 422) {
       code = 'VALIDATION_ERROR'
     } else if (status === 502 || status === 503 || status === 504) {
@@ -165,10 +182,14 @@ export function normalizeAxiosError(
       status === 401
         ? 'Your session has expired or you are not authorized. Please sign in again.'
         : status === 403
-          ? 'You do not have permission to access or modify this procurement record.'
-          : status === 503
-            ? `${moduleName} is temporarily unavailable.`
-            : `${moduleName} returned HTTP status ${status}.`
+          ? 'You do not have permission to access or modify this resource.'
+          : status === 409
+            ? 'This action conflicts with the current account or resource state.'
+            : status === 429
+              ? 'Too many requests. Please wait a moment before trying again.'
+              : status === 503
+                ? `${moduleName} is temporarily unavailable.`
+                : `${moduleName} returned HTTP status ${status}.`
 
     return new AppApiError({
       code,

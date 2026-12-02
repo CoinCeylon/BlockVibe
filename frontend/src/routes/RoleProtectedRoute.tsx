@@ -18,7 +18,7 @@ export function RoleProtectedRoute({
   allowedRoles,
   children,
 }: RoleProtectedRouteProps) {
-  const { user, isAuthenticated, isLoading } = useAuth()
+  const { user, isAuthenticated, isLoading, onboardingRequired } = useAuth()
   const location = useLocation()
 
   if (isLoading) {
@@ -31,6 +31,10 @@ export function RoleProtectedRoute({
 
   if (!isAuthenticated || !user) {
     return <Navigate to={ROUTES.LOGIN} state={{ from: location.pathname }} replace />
+  }
+
+  if (onboardingRequired) {
+    return <Navigate to={ROUTES.ONBOARDING} replace />
   }
 
   if (!allowedRoles.includes(user.role)) {
