@@ -108,18 +108,13 @@ def run_tests():
 
         print("[PASS] User identity matches")
 
-        # TEST 4: Verify onboarding status
+        # TEST 4: Verify onboarded buyer
 
-        
         assert email == "fairtender.buyer@example.com"
         assert data["profile"] is not None
         assert len(data["memberships"]) == 1
         assert data["memberships"][0]["role"] == "buyer"
         assert data["onboarding_required"] is False
-        
-        print("Application profile exists: True")
-        print("Organization memberships: 1")
-        print("Onboarding required: False")
 
         print("[PASS] Onboarded buyer profile and membership")
 
@@ -132,9 +127,21 @@ def run_tests():
         print("Access-token verification: Successful")
         print("Protected API access: Successful")
         print("User identity verified: True")
-        print("Application profile exists: False")
-        print("Organization memberships: 0")
-        print("Onboarding required: True")
+
+        print(
+            "Application profile exists:",
+            data["profile"] is not None,
+        )
+
+        print(
+            "Organization memberships:",
+            len(data["memberships"]),
+        )
+
+        print(
+            "Onboarding required:",
+            data["onboarding_required"],
+        )
 
         print()
         print("All real authentication tests passed.")

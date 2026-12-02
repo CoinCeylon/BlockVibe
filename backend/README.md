@@ -215,3 +215,37 @@ Total: 80 passed checks across seven test suites.
 Public registration email delivery, browser token
 handling and procurement-specific authorization
 remain under development.
+
+## Tender Management
+
+Implemented:
+
+- Authenticated buyer draft creation
+- Tender item and eligibility criterion persistence
+- Role-based tender listing and retrieval
+- Organization-scoped tender ownership
+- Draft confidentiality
+- Draft editing with revision checking
+- PostgreSQL row locking for draft modifications
+- Draft cancellation without deleting records
+- Transaction rollback on failed updates
+- Procurement audit logging
+
+API documentation:
+
+[Tender Management API](../docs/tender-api.md)
+
+Verified tender checks:
+
+- Schema validation: 11/11
+- Creation and retrieval: 16/16
+- Editing and cancellation: 20/20
+
+Total tender checks: 47/47.
+
+Cumulative passed checks across the documented
+backend development suites: 127.
+
+Tender publication, cryptographic commitments,
+quotation management, evaluation and blockchain
+integration remain under development.
