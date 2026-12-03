@@ -160,3 +160,35 @@ Do not overload escrow chain status with application states such as not requeste
 Before integration: (1) agree winner ID semantics and exact rule/bid/frozen payload schemas with M04; (2) cross-check canonical bytes and proof binding; (3) agree trusted proof-verifier and signing-key ownership; (4) compare M02 schemas and adapter error policy; (5) run controlled Preprod HTTP mutation tests, then joint workflow. Keep separate feature branches; no merge or backend edits implied by this handoff.
 
 Source basis: `blockchain/cardano/src/{commitments,authorization,escrow,escrowStatus,operationJournal,chainQueries,server}.mjs`, `scripts/demo.mjs`, and `escrow/validators/escrow.ak`, checkpoint `6957922` and supplied source audit. No credentials included.
+
+## Settlement reliability update
+
+Live Cardano Preprod testing on 2026-12-03 identified a case
+where a confirmed settlement was not immediately independently
+verifiable through Blockfrost.
+
+The original supplier payment succeeded, but the API returned
+SETTLEMENT_UNVERIFIED and the local operation journal entered
+RECONCILIATION_REQUIRED.
+
+The implementation now includes:
+
+- Bounded settlement verification polling.
+- Up to 15 verification attempts with 3000 ms polling intervals.
+- Verification-only retries, without transaction resubmission.
+- Reconciliation of known settlement transaction hashes.
+- Automatic reconciliation when the escrow status endpoint
+  independently verifies matching settlement evidence.
+- Preservation of the original error in reconciliation history.
+
+Automatic reconciliation requires the matching escrow reference,
+settlement transaction hash, settlement action, at least two
+confirmations and the original SETTLEMENT_UNVERIFIED error.
+
+Unknown or ambiguous transaction submissions remain blocked
+and require manual reconciliation.
+
+The commitment encoding, authorization payload, anchor API and
+identifier requirements remain unchanged.
+
+Regression tests: 67 passed, 0 failed.

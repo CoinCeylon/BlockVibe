@@ -39,8 +39,14 @@ import {
 
 import {
   runOperation,
-  readOperation
+  readOperation,
+  reconcileVerifiedSettlement
 } from './operationJournal.mjs';
+
+
+import {
+  waitForSettlementVerification
+} from './settlementVerification.mjs';
 
 
 // ============================================================
@@ -552,7 +558,16 @@ async function settleEscrow(body, action) {
   // Do not submit a duplicate settlement.
 
   if (current.status === target) {
-    return current;
+
+    if (reconcileVerifiedSettlement(current)) {
+      console.log(
+        'Settlement journal reconciled:',
+        current.settlement_tx_id
+      );
+
+    }
+
+  return current;
   }
 
   if (current.status !== 'LOCKED') {
@@ -626,22 +641,20 @@ async function settleEscrow(body, action) {
 
 
       // Confirm actual on-chain settlement.
+      // Retry verification only; never resubmit payment.
 
-      const verified = await getEscrowStatus(
-        expectedEscrow(record)
-      );
+      return waitForSettlementVerification({
+        readStatus: () =>
+          getEscrowStatus(expectedEscrow(record)),
 
-      if (
-        verified.status !== target ||
-        verified.settlement_tx_id !== txHash
-      ) {
-        throw apiError(
-          'Settlement verification incomplete',
-          'SETTLEMENT_UNVERIFIED'
-        );
-      }
+        txHash,
 
-      return verified;
+        target,
+
+        maxAttempts: 15,
+
+        pollIntervalMs: 3000
+      });
     }
   );
 }
@@ -697,10 +710,20 @@ async function handle(path, body) {
         body.tender_id
       );
 
-      return getEscrowStatus(
+      const verified = await getEscrowStatus(
         expectedEscrow(record)
       );
-    }
+
+      if (reconcileVerifiedSettlement(verified)) {
+        console.log(
+          'Settlement journal reconciled:',
+        verified.settlement_tx_id
+        );
+      }
+
+
+      return verified;
+}
 
 
     case '/v1/escrow/operation': {
