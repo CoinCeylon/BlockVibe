@@ -49,3 +49,17 @@ The service is ready for backend integration testing. Final confirmation of the 
 The standalone AI microservice satisfies its proposed MVP functional acceptance criteria.
 
 The results establish local functional correctness against the implemented tests. They do not establish production scalability, comprehensive security assurance or successful integration with the main backend.
+
+## Final Integration Decision
+
+Member 2 has approved the API contract, shared Bearer authentication, quotation validity policy, freight handling policy and deployment architecture.
+
+The approved implementation baseline is commit 1a6276e. Phase 8 evaluation and benchmarking were completed in commit 127f0d4.
+
+The AI service will be delivered through GitHub. The backend engineer will install and run the AI service locally alongside the main backend.
+
+The standalone AI implementation has been completed and verified. Actual backend-to-AI integration remains the responsibility of the joint integration stage.
+
+Docker build and runtime verification remain deferred.
+
+See service_contract.md for the approved API contract, final_evaluation.md for experimental results and demo_runbook.md for integration acceptance tests.
