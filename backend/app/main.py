@@ -13,6 +13,7 @@ from app.api.profile import router as profile_router
 from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
 from app.api.tenders import router as tenders_router
+from app.api.quotations import router as quotations_router
 
 app = FastAPI(
     title="FairTender AI API",
@@ -51,6 +52,7 @@ app.include_router(onboarding_router)
 
 app.include_router(auth_sessions_router)
 app.include_router(profile_router)
+app.include_router(quotations_router)
 app.include_router(tenders_router)
 
 @app.get("/")

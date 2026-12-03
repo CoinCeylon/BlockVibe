@@ -289,3 +289,59 @@ Protocol documentation:
 Final procurement payload agreement, Midnight proof
 compatibility, commitment persistence and blockchain
 anchoring remain under development.
+
+## Initial Quotation Management Module
+
+Implemented supplier-only quotation endpoints:
+
+- POST /api/v1/quotations
+- GET /api/v1/quotations
+- GET /api/v1/quotations/{quotation_id}
+
+Supported functionality:
+
+- Authenticated supplier organization access.
+- Supplier ownership filtering.
+- Quotation draft creation logic.
+- Published tender and deadline checks.
+- Recorded confirmed rule-anchor validation.
+- Duplicate quotation prevention.
+- Quotation listing and retrieval.
+- Audit event construction.
+- Transaction rollback handling.
+- Pagination and request validation.
+
+### Verification
+
+Quotation schema tests:
+
+    python -c "import runpy; runpy.run_path('tests/check_quotation_schemas.py', run_name='__main__')"
+
+Live quotation access tests:
+
+    python -c "import runpy; runpy.run_path('tests/check_quotation_management.py', run_name='__main__')"
+
+Mocked quotation service tests:
+
+    python -m unittest discover -s tests -p "check_quotation_service.py" -v
+
+Results:
+
+- Schema validation: 12/12.
+- Live API access: 21/21.
+- Mocked service tests: 13/13.
+
+Total: 46 quotation checks passed.
+
+Cumulative backend checks: 211 across 14 suites.
+
+Total registered API operations: 19.
+
+API documentation:
+
+    ../docs/quotation-api.md
+
+Successful live quotation creation requires a genuinely
+published and anchored tender. Quotation editing,
+private PDF storage, AI extraction and final quotation
+submission remain under development.
