@@ -134,3 +134,26 @@ From the backend directory:
 
 The status API does not submit transactions or modify
 procurement records.
+
+
+## Internal Publication Implementation Update
+
+Internal publication preparation, operation claiming,
+reported transaction persistence, verified outcome
+persistence and finalization are implemented.
+
+Updated verification:
+
+- Publication unit tests: 84/84.
+- Live publication status API checks: 12/12.
+- PostgreSQL integration checks: 16/16.
+- Total publication checks: 112.
+- Cumulative backend checks: 370.
+
+See publication-workflow.md for the detailed internal
+publication architecture and verification results.
+
+The publication status endpoint remains read-only.
+
+Actual Cardano communication and the buyer-facing
+publication write endpoint remain pending.

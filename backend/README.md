@@ -410,3 +410,39 @@ Documentation:
 
 Actual rule commitment persistence, Cardano anchoring,
 reconciliation and publication finalization remain pending.
+
+
+## Internal Tender Publication Workflow
+
+Implemented:
+
+- Atomic rule commitment preparation.
+- Secure private salt generation.
+- Detached procurement payload snapshots.
+- Pending blockchain anchor and operation persistence.
+- Operation execution claiming.
+- Duplicate execution protection.
+- Reported transaction identifier persistence.
+- Verified blockchain outcome persistence.
+- Final publication consistency checks.
+- Publication audit logging.
+
+Verification:
+
+- Publication unit tests: 84/84.
+- Live publication status API checks: 12/12.
+- PostgreSQL integration checks: 16/16.
+- Total publication checks: 112.
+- Cumulative backend development checks: 370.
+- Registered API operations: 20.
+
+The rollback-only database integration test completed
+without retaining temporary records or submitting
+blockchain transactions.
+
+Documentation:
+
+    ../docs/publication-workflow.md
+
+Final procurement payload agreement, Cardano adapter
+integration and genuine tender publication remain pending.
