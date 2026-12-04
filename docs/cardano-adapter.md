@@ -415,3 +415,390 @@ backend tender publication service.
 
 No existing database schema, tender service, publication
 route or commitment implementation was modified.
+
+## 19. Client Constructor and Configuration
+
+Public constructor:
+
+    CardanoClient(
+        config: CardanoConfig,
+        *,
+        transport: httpx.AsyncBaseTransport | None = None,
+    )
+
+Configuration constructor:
+
+    CardanoConfig(
+        api_token: str,
+        base_url: str = "http://127.0.0.1:3005",
+        connect_timeout: float = 10.0,
+        read_timeout: float = 60.0,
+        submission_timeout: float = 600.0,
+    )
+
+The transport parameter supports dependency injection,
+particularly HTTPX MockTransport for automated testing.
+
+Normal application integration should omit the transport
+parameter and use the default HTTPX asynchronous transport.
+
+CardanoConfig is an immutable dataclass.
+
+The API token is excluded from its normal representation.
+
+Configuration can also be loaded using:
+
+    config = CardanoConfig.from_env()
+
+The adapter reads process environment variables directly.
+
+It does not automatically load dotenv files or the
+existing FastAPI application settings.
+
+The application must provide the necessary environment
+variables before constructing the client.
+
+Invalid configuration raises ValueError and must be
+handled before beginning a blockchain submission.
+
+## 20. Client Lifecycle
+
+Recommended usage:
+
+    async with CardanoClient(config) as client:
+        health = await client.health()
+
+Alternatively, construct the client once and explicitly
+close it when the owning application lifecycle ends:
+
+    client = CardanoClient(config)
+
+    try:
+        health = await client.health()
+    finally:
+        await client.aclose()
+
+The client internally owns an httpx.AsyncClient.
+
+Connections can be reused across requests during the
+client lifetime.
+
+Do not reuse a client after closing it.
+
+Do not share an AsyncClient across unrelated event loops.
+
+If the backend bridges synchronous database services
+with asynchronous network requests, it must manage the
+client and event loop lifecycle consistently.
+
+The adapter does not create, commit or close database
+sessions.
+
+Health checks do not reserve the Cardano service or
+guarantee that the next submission will be accepted.
+
+## 21. Exact Timeout Semantics
+
+Default timeout configuration in seconds:
+
+| Timeout | Health / verification | Anchor creation |
+|---|---:|---:|
+| Connection | 10 | 10 |
+| Read | 60 | 600 |
+| Write | 10 | 10 |
+| Connection pool | 10 | 10 |
+
+The connection timeout controls connection establishment.
+
+The read timeout controls waiting for response data.
+
+The submission timeout replaces the normal read timeout
+for create_anchor requests.
+
+The write and pool timeouts use connect_timeout.
+
+These are HTTPX phase-specific timeouts, not guaranteed
+total wall-clock deadlines.
+
+The adapter does not implement an additional overall
+operation deadline.
+
+A client timeout does not cancel a blockchain transaction
+already executing on the Cardano service.
+
+Submission transport failures are conservatively
+classified as UNCERTAIN, including connection failures.
+
+No automatic transaction retries are implemented.
+
+## 22. Structured Exception Attributes
+
+Every CardanoError exposes the following attributes:
+
+| Attribute | Type | Meaning |
+|---|---|---|
+| code | str | Stable adapter or recognized service error code |
+| operation | str | health, create_anchor or verify_anchor |
+| http_status | int or None | HTTP status when available |
+| outcome | OperationOutcome | Operation outcome classification |
+| requires_reconciliation | bool | True when outcome is UNCERTAIN |
+
+The exception message is available through str(error).
+
+The to_dict() method returns:
+
+    {
+        "code": error.code,
+        "message": str(error),
+        "operation": error.operation,
+        "http_status": error.http_status,
+        "outcome": error.outcome,
+        "requires_reconciliation":
+            error.requires_reconciliation,
+    }
+
+Example submission timeout:
+
+    {
+        "code": "TIMEOUT",
+        "message": "Cardano service communication failed",
+        "operation": "create_anchor",
+        "http_status": null,
+        "outcome": "UNCERTAIN",
+        "requires_reconciliation": true
+    }
+
+Backend integration should catch CardanoError and inspect
+the outcome attribute.
+
+Do not rely solely on catching
+CardanoUncertainOutcomeError, because other exception
+types, such as CardanoConflictError, can also have
+an UNCERTAIN outcome.
+
+Unknown HTTP failures and malformed submission receipts
+are treated conservatively.
+
+Raw remote error messages are not forwarded to callers.
+
+Task cancellation propagates as asyncio.CancelledError
+rather than CardanoError.
+
+The backend must preserve its operation record when
+cancellation or process interruption occurs.
+
+## 23. Transaction Hash Exposure
+
+Successful anchor creation and verification return:
+
+    AnchorReceipt.cardano_tx_id
+
+The current CardanoError interface does not contain
+cardano_tx_id, reported_tx_id or tx_hash attributes.
+
+The REST API at reference commit f41cfb0 returns error
+codes and messages but does not serialize transaction
+hashes from service-side exceptions.
+
+Consequently, the Python adapter cannot expose a
+transaction hash from an uncertain submission response.
+
+If create_anchor returns a valid receipt, the backend
+should persist its transaction hash before subsequent
+verification.
+
+If verification later fails, preserve that hash.
+
+If create_anchor fails with an uncertain outcome before
+returning a receipt, transaction identity must be
+recovered from trusted Cardano service-side evidence.
+
+Never extract transaction hashes from arbitrary error
+messages or untrusted response content.
+
+## 24. Cardano Service Journal Semantics
+
+Anchor operation key:
+
+    anchor:{kind}:{digest}
+
+Journal location relative to the Cardano service
+working directory:
+
+    .local/api-journal/
+
+The journal filename is derived from the SHA-256 hash
+of the operation key.
+
+Relevant journal fields:
+
+- key
+- fingerprint
+- request
+- state
+- cardano_tx_id
+- reported_tx_id, when available
+- error_code, when available
+- result, when completed
+- created_at
+- updated_at
+
+cardano_tx_id is recorded through the operation's
+recordTxHash callback.
+
+For anchor creation, the callback records the transaction
+returned by the anchor execution function before the
+subsequent anchor verification step.
+
+reported_tx_id is captured from the txHash attribute
+of a thrown service-side exception, when available.
+
+It is not independently validated as the intended
+operation transaction by the journal.
+
+Depending on the operation and failure stage, a reported
+hash may refer to an intended transaction candidate,
+an auxiliary transaction or collateral preparation.
+
+Collateral preparation is particularly relevant to
+escrow settlement operations.
+
+Neither field alone is sufficient to establish confirmed
+anchor evidence.
+
+## 25. Service-Side Journal Inspection
+
+Journal inspection must be performed in the original
+Cardano service working directory using the trusted
+operationJournal module.
+
+Example using the confirmed adapter test operation:
+
+    node --input-type=module -e "import { readOperation } from './src/operationJournal.mjs'; const r = readOperation(process.argv[1]); console.log(JSON.stringify(r, null, 2));" "anchor:rule:0a19deafad96ce58408869f421b31e2e5d4438006c830c240df0ec85f3a9f331"
+
+For another operation, use its original commitment kind
+and digest from the persisted backend operation record.
+
+Inspection is read-only.
+
+Do not delete, overwrite or manually edit the journal.
+
+## 26. Uncertain Anchor Reconciliation Procedure
+
+1. Retain the original backend operation identity.
+2. Retain the immutable rule payload, salt and digest.
+3. Mark or preserve RECONCILIATION_REQUIRED.
+4. Prevent automatic resubmission.
+5. Check whether the original service request remains
+   in progress.
+6. Inspect the original Cardano service journal and logs.
+7. Check the journal request against the expected kind
+   and commitment digest.
+8. Obtain any recorded or reported transaction candidate.
+9. Verify each relevant candidate independently.
+10. Persist only confirmed, matching blockchain evidence.
+11. Reconcile backend state under the agreed publication
+    consistency and authorization rules.
+
+Independent verification must establish:
+
+- Correct transaction identity.
+- Cardano Preprod network.
+- Valid transaction execution.
+- Minimum two blockchain confirmations.
+- Exact FairTender/v1 metadata.
+- Expected commitment kind and digest.
+- Expected coordinator funding wallet.
+
+An auxiliary or collateral transaction must not be
+accepted as the intended rule anchor.
+
+A missing transaction hash, missing journal entry or
+failed verification does not by itself establish that
+no transaction was submitted.
+
+If evidence remains insufficient, retain
+RECONCILIATION_REQUIRED and escalate for investigation.
+
+The current service does not provide an authenticated
+anchor-operation lookup endpoint.
+
+The existing escrow-operation endpoint must not be used
+as an anchor-operation lookup endpoint.
+
+The service currently supports automatic reconciliation
+for certain known escrow settlement failures, but not
+for uncertain anchor journal records.
+
+A verified anchor may provide sufficient evidence for
+an authorized backend reconciliation decision.
+
+However, completing the backend reconciliation does
+not automatically repair the Cardano service journal.
+
+Recovery of an incomplete service-side anchor journal
+requires a separately reviewed reconciliation procedure.
+
+Do not invent or manually fabricate a COMPLETED record.
+
+## 27. Database Integration Safety
+
+The backend must use separate database transaction
+phases around external blockchain operations.
+
+Recommended phases:
+
+Phase A:
+- Validate and reserve the publication operation.
+- Persist immutable commitment information.
+- Commit and release row locks.
+
+Phase B:
+- Execute the Cardano HTTP request.
+- Do not hold database row locks.
+
+Phase C:
+- Persist any successfully returned transaction hash.
+- Commit before additional external verification calls.
+
+Phase D:
+- Independently verify the transaction.
+- Do not hold database row locks.
+
+Phase E:
+- Reopen a database transaction.
+- Revalidate the reserved publication state.
+- Persist verified evidence.
+- Finalize publication if all conditions are satisfied.
+
+NOT_SUBMITTED describes only the current request.
+
+It must not override an existing uncertain outcome or
+establish that an earlier transaction does not exist.
+
+READ_FAILED does not imply that an earlier submission
+failed.
+
+Backend operation claiming and duplicate execution
+protection remain the responsibility of the backend.
+
+## 28. Additional Live Testing Evidence
+
+The direct Blockfrost verification of the adapter's
+live rule anchor returned:
+
+- Confirmation depth: 28.
+- Transaction fee: 175401 lovelace.
+- Block height: 5488215.
+- Correct transaction identity: passed.
+- Valid transaction: passed.
+- Correct block height: passed.
+- Sufficient confirmation depth: passed.
+- Correct commitment metadata: passed.
+- Correct coordinator wallet: passed.
+
+The completed journal record was unchanged after
+identical-request replay.
+
+This documentation supplement clarifies the existing
+implementation and does not introduce API changes.
