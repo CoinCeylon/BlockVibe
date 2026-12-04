@@ -15,6 +15,8 @@ export function SupplierDashboardPage() {
   const {
     availableTenders,
     quotations,
+    quotationsUnavailable,
+    quotationsError,
     profile,
     isLoading,
     error,
@@ -51,6 +53,16 @@ export function SupplierDashboardPage() {
           </div>
         )}
 
+        {quotationsError && (
+          <div
+            role="alert"
+            className="flex items-center gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800"
+          >
+            <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>Quotation API: {quotationsError}</span>
+          </div>
+        )}
+
         {isLoading ? (
           <Card variant="default" padding="lg">
             <div className="flex flex-col items-center justify-center gap-3 py-12">
@@ -64,6 +76,7 @@ export function SupplierDashboardPage() {
           <>
             <SupplierStats
               metrics={metrics}
+              quotationsUnavailable={quotationsUnavailable}
               downstreamModulesUnavailable={Boolean(pendingModulesNotice)}
             />
 

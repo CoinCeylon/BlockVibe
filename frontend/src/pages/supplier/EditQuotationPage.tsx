@@ -9,6 +9,7 @@ import {
   ROUTES,
 } from '../../constants/routes'
 import { useAuth } from '../../hooks/useAuth'
+import { useIntegrationMode } from '../../hooks/useIntegrationMode'
 import { quotationRecordToFormValues } from '../../hooks/useQuotationForm'
 import { getSupplierQuotationById } from '../../services/quotationService'
 import { getTenderById } from '../../services/tenderService'
@@ -18,15 +19,18 @@ import type { Tender } from '../../types/tender'
 export function EditQuotationPage() {
   const { id } = useParams<{ id: string }>()
   const { user } = useAuth()
+  const { isIntegrationMode } = useIntegrationMode()
   const navigate = useNavigate()
 
   const [quotation, setQuotation] = useState<QuotationRecord | null>(null)
   const [tender, setTender] = useState<Tender | null>(null)
   const [accessDenied, setAccessDenied] = useState(false)
-  const [isLoading, setIsLoading] = useState(Boolean(id && user))
+  const [isLoading, setIsLoading] = useState(
+    Boolean(id && user) && !isIntegrationMode,
+  )
 
   useEffect(() => {
-    if (!id || !user) return
+    if (!id || !user || isIntegrationMode) return
     let active = true
     getSupplierQuotationById(id, user.id)
       .then(async (result) => {
@@ -49,7 +53,60 @@ export function EditQuotationPage() {
     return () => {
       active = false
     }
-  }, [id, user])
+  }, [id, isIntegrationMode, user])
+
+  if (isIntegrationMode) {
+    return (
+      <DashboardLayout
+        title="Edit Quotation Draft"
+        breadcrumbs={[
+          { label: 'Supplier Portal', href: ROUTES.SUPPLIER_DASHBOARD },
+          { label: 'My Quotations', href: ROUTES.SUPPLIER_QUOTATIONS },
+          { label: 'Edit Draft' },
+        ]}
+        actions={
+          <Link to={ROUTES.SUPPLIER_QUOTATIONS}>
+            <Button
+              variant="outline"
+              size="sm"
+              leftIcon={<ArrowLeft className="h-4 w-4" aria-hidden="true" />}
+            >
+              Back to My Quotations
+            </Button>
+          </Link>
+        }
+      >
+        <Card variant="default" padding="lg">
+          <div className="flex flex-col items-center py-8 text-center">
+            <Lock className="mb-3 h-10 w-10 text-amber-600" aria-hidden="true" />
+            <Badge variant="amber" size="md">
+              Pending Future Integration Stage
+            </Badge>
+            <h2 className="mt-3 text-xl font-bold text-[#0F172A]">
+              Draft Editing Is Not Enabled Yet in Integration Mode
+            </h2>
+            <p className="mt-2 max-w-lg text-sm text-[#64748B]">
+              In Integration Stage 4, the backend supports initializing quotation drafts, listing drafts, and viewing draft details. Item editing, PDF upload, AI extraction, cancellation, and final submission await subsequent backend integration stages.
+            </p>
+            <div className="mt-5 flex flex-wrap justify-center gap-3">
+              {id && (
+                <Link to={getSupplierQuotationDetailsRoute(id)}>
+                  <Button variant="primary" size="sm">
+                    View Quotation Details
+                  </Button>
+                </Link>
+              )}
+              <Link to={ROUTES.SUPPLIER_QUOTATIONS}>
+                <Button variant="outline" size="sm">
+                  Go to My Quotations
+                </Button>
+              </Link>
+            </div>
+          </div>
+        </Card>
+      </DashboardLayout>
+    )
+  }
 
   return (
     <DashboardLayout

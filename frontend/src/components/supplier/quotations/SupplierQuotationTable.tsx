@@ -6,13 +6,17 @@ import {
 } from '../../../constants/routes'
 import type { QuotationRecord } from '../../../types/quotation'
 import { getDeadlineRemainingInfo } from '../../../utils/quotationCalculations'
-import { formatDateShort, formatLkr } from '../../../utils/tenderFormatters'
+import {
+  formatNullableIsoTimestamp,
+  formatQuotationSummaryTotal,
+} from '../../../utils/quotationMappers'
 import { QuotationStatusBadge } from '../../buyer/quotations/QuotationStatusBadge'
 import { Button, Card } from '../../ui'
 
 export interface SupplierQuotationTableProps {
   quotations: QuotationRecord[]
   busyId: string | null
+  integrationMode?: boolean
   onRequestDeleteDraft: (quotation: QuotationRecord) => void
   onRequestWithdraw: (quotation: QuotationRecord) => void
 }
@@ -20,6 +24,7 @@ export interface SupplierQuotationTableProps {
 export function SupplierQuotationTable({
   quotations,
   busyId,
+  integrationMode = false,
   onRequestDeleteDraft,
   onRequestWithdraw,
 }: SupplierQuotationTableProps) {
@@ -40,9 +45,14 @@ export function SupplierQuotationTable({
           </thead>
           <tbody className="divide-y divide-[#E2E8F0]">
             {quotations.map((quotation) => {
+              const isIntegrationRecord =
+                integrationMode || Boolean(quotation.isIntegrationRecord)
               const isDraft = quotation.status === 'Draft'
-              const deadline = getDeadlineRemainingInfo(quotation.tenderDeadline)
+              const deadline = quotation.tenderDeadline
+                ? getDeadlineRemainingInfo(quotation.tenderDeadline)
+                : { isExpired: true, label: 'Pending' }
               const canWithdraw =
+                !isIntegrationRecord &&
                 !deadline.isExpired &&
                 ['Submitted', 'Sealed', 'Verification Pending'].includes(
                   quotation.status,
@@ -66,18 +76,21 @@ export function SupplierQuotationTable({
                     </p>
                   </td>
                   <td className="px-4 py-4 text-xs font-bold whitespace-nowrap text-[#0F172A]">
-                    {formatLkr(quotation.pricing.totalAmount)}
+                    {formatQuotationSummaryTotal(quotation)}
                   </td>
                   <td className="px-4 py-4 text-xs whitespace-nowrap text-[#64748B]">
-                    {quotation.submittedAt
-                      ? formatDateShort(quotation.submittedAt)
-                      : 'Draft (Unsubmitted)'}
+                    {formatNullableIsoTimestamp(
+                      quotation.submittedAt,
+                      isIntegrationRecord ? 'Not submitted' : 'Draft (Unsubmitted)',
+                    )}
                   </td>
                   <td className="px-4 py-4 whitespace-nowrap">
                     <QuotationStatusBadge status={quotation.status} />
                   </td>
                   <td className="px-4 py-4 text-xs whitespace-nowrap text-[#64748B]">
-                    {quotation.verificationStatus}
+                    {isIntegrationRecord
+                      ? 'Pending Midnight API'
+                      : quotation.verificationStatus}
                   </td>
                   <td className="px-5 py-4">
                     <div className="flex justify-end gap-1.5">
@@ -93,7 +106,7 @@ export function SupplierQuotationTable({
                         </Button>
                       </Link>
 
-                      {isDraft && (
+                      {isDraft && !isIntegrationRecord && (
                         <>
                           <Link to={getSupplierEditQuotationRoute(quotation.id)}>
                             <Button

@@ -1,5 +1,7 @@
 export const QUOTATION_STATUSES = [
   'Draft',
+  'Accepted',
+  'Cancelled',
   'Submitted',
   'Sealed',
   'Under Review',
@@ -133,6 +135,27 @@ export interface AuthorizedPostDeadlineSummary {
   complianceChecklist: string[]
 }
 
+export interface MappedBackendQuotationItem {
+  id: string
+  tenderItemId: string | null
+  position: number
+  description: string | null
+  quantity: number | null
+  unitPriceMinor: number | null
+  lineTotalMinor: number | null
+  specifications: Record<string, unknown>
+  brand: string | null
+  model: string | null
+  warrantyMonths: number | null
+}
+
+export interface NullableQuotationPricingMinor {
+  subtotalMinor: number | null
+  taxMinor: number | null
+  discountMinor: number | null
+  totalPriceMinor: number | null
+}
+
 export interface QuotationRecord {
   id: string
   quotationReference: string
@@ -141,6 +164,7 @@ export interface QuotationRecord {
   tenderTitle: string
   purchasingOrganization: string
   supplierId: string
+  supplierOrganizationId?: string
   submissionReference: string
   anonymousLabel: string
   createdAt: string
@@ -149,8 +173,21 @@ export interface QuotationRecord {
   tenderDeadline: string
   documentStatus: QuotationDocumentStatus
   status: QuotationSubmissionStatus
+  backendStatus?: 'draft' | 'accepted' | 'cancelled'
   verificationStatus: QuotationVerificationStatus
   isSealedPreDeadline: boolean
+  isIntegrationRecord?: boolean
+  isSummaryOnly?: boolean
+  schemaVersion?: string
+  quotationDate?: string | null
+  validUntil?: string | null
+  submissionSequence?: number | null
+  nullablePricing?: NullableQuotationPricingMinor
+  nullableDeliveryDays?: number | null
+  nullablePaymentTerms?: string | null
+  backendItems?: MappedBackendQuotationItem[]
+  tenderTitleKnown?: boolean
+  tenderDeadlineKnown?: boolean
   supplierInfo: QuotationSupplierInfo
   items: QuotationLineItem[]
   pricing: QuotationPricingSummary

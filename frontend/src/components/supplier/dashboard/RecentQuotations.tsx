@@ -7,7 +7,8 @@ import {
 } from '../../../constants/routes'
 import type { QuotationRecord } from '../../../types/quotation'
 import { getDeadlineRemainingInfo } from '../../../utils/quotationCalculations'
-import { formatDateShort, formatLkr } from '../../../utils/tenderFormatters'
+import { formatQuotationSummaryTotal } from '../../../utils/quotationMappers'
+import { formatDateShort } from '../../../utils/tenderFormatters'
 import { QuotationStatusBadge } from '../../buyer/quotations/QuotationStatusBadge'
 import { Button, Card, CardDescription, CardHeader, CardTitle, EmptyState } from '../../ui'
 
@@ -47,9 +48,15 @@ export function RecentQuotations({ quotations }: RecentQuotationsProps) {
       ) : (
         <ul className="space-y-3">
           {recent.map((quotation) => {
-            const deadline = getDeadlineRemainingInfo(quotation.tenderDeadline)
+            const isIntegrationRecord = Boolean(quotation.isIntegrationRecord)
+            const hasDeadline =
+              quotation.tenderDeadlineKnown !== false &&
+              Boolean(quotation.tenderDeadline)
+            const deadline = hasDeadline
+              ? getDeadlineRemainingInfo(quotation.tenderDeadline)
+              : null
             const targetRoute =
-              quotation.status === 'Draft'
+              quotation.status === 'Draft' && !isIntegrationRecord
                 ? getSupplierEditQuotationRoute(quotation.id)
                 : getSupplierQuotationDetailsRoute(quotation.id)
 
@@ -72,14 +79,20 @@ export function RecentQuotations({ quotations }: RecentQuotationsProps) {
                     {quotation.tenderTitle}
                   </Link>
                   <p className="mt-0.5 text-xs text-[#64748B]">
-                    {formatLkr(quotation.pricing.totalAmount)} · Deadline:{' '}
-                    {formatDateShort(quotation.tenderDeadline)} ({deadline.label})
+                    {formatQuotationSummaryTotal(quotation)} ·{' '}
+                    {hasDeadline && deadline
+                      ? `Deadline: ${formatDateShort(quotation.tenderDeadline)} (${deadline.label})`
+                      : 'Deadline pending tender link'}
                   </p>
                 </div>
 
                 <Link to={targetRoute}>
                   <Button variant="outline" size="sm">
-                    {quotation.status === 'Draft' ? 'Continue Draft' : 'View'}
+                    {quotation.status === 'Draft'
+                      ? isIntegrationRecord
+                        ? 'View Draft'
+                        : 'Continue Draft'
+                      : 'View'}
                   </Button>
                 </Link>
               </li>

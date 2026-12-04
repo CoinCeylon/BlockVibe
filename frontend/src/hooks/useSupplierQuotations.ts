@@ -1,54 +1,131 @@
 import { useCallback, useEffect, useState } from 'react'
-import {
-  deleteQuotationDraft,
-  getSupplierQuotations,
-  withdrawQuotation,
-} from '../services/quotationService'
-import type { QuotationRecord } from '../types/quotation'
 import { isIntegrationMode } from '../config/featureFlags'
+import { quotationAdapter } from '../services/adapters/quotationAdapter'
+import { authSession } from '../services/api/authSession'
+import type { QuotationRecord } from '../types/quotation'
+import type { Tender } from '../types/tender'
+import { extractAuthErrorMessage } from '../utils/authErrors'
 import { useAuth } from './useAuth'
 
-export function useSupplierQuotations(skipWhenIntegration = false) {
-  const { user } = useAuth()
-  const shouldSkip = skipWhenIntegration && isIntegrationMode()
+const DEFAULT_QUOTATION_LIMIT = 50
+
+export function useSupplierQuotations(
+  skipWhenIntegration = false,
+  initialLimit = DEFAULT_QUOTATION_LIMIT,
+  tendersById?: Map<string, Tender>,
+) {
+  const { user, activeOrganization } = useAuth()
+  const integrationMode = isIntegrationMode()
+  const activeRole = activeOrganization?.role ?? user?.role ?? null
+  const activeOrgId =
+    activeOrganization?.organizationId ?? user?.organizationId ?? null
+  const isAuthorizedSupplier =
+    !integrationMode || (activeRole === 'supplier' && Boolean(activeOrgId))
+  const shouldSkip = (skipWhenIntegration && integrationMode) || !isAuthorizedSupplier
+
   const [quotations, setQuotations] = useState<QuotationRecord[]>([])
+  const [limit] = useState(Math.min(100, Math.max(1, initialLimit)))
+  const [offset, setOffset] = useState(0)
+  const [hasMore, setHasMore] = useState(false)
   const [isLoading, setIsLoading] = useState(Boolean(user) && !shouldSkip)
   const [busyId, setBusyId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
-  const refresh = useCallback(async () => {
-    if (!user || shouldSkip) return
-    setIsLoading(true)
-    setError(null)
-    try {
-      const list = await getSupplierQuotations(user.id)
-      setQuotations(list)
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : 'Unable to load supplier quotations.',
-      )
-    } finally {
-      setIsLoading(false)
+  useEffect(() => {
+    const clear = () => {
+      setQuotations([])
+      setOffset(0)
+      setHasMore(false)
+      setError(null)
     }
-  }, [shouldSkip, user])
+
+    const unsubSession = authSession.subscribeSessionCleared(clear)
+    const unsubOrg = authSession.subscribeOrganizationChanged(() => {
+      clear()
+    })
+
+    return () => {
+      unsubSession()
+      unsubOrg()
+    }
+  }, [])
+
+  const refresh = useCallback(
+    async (targetOffset = offset) => {
+      if (!user || shouldSkip) {
+        setQuotations([])
+        setHasMore(false)
+        setIsLoading(false)
+        if (integrationMode && user && !isAuthorizedSupplier) {
+          setError(
+            'Supplier quotation records require an active supplier organization membership.',
+          )
+        }
+        return
+      }
+
+      setIsLoading(true)
+      setError(null)
+      try {
+        const page = await quotationAdapter.listSupplierQuotationsPage(
+          { limit, offset: targetOffset },
+          {
+            supplierId: user.id,
+            role: activeRole,
+            tendersById,
+          },
+        )
+        setQuotations(page.items)
+        setOffset(page.offset)
+        setHasMore(page.hasMore)
+      } catch (err) {
+        setError(
+          extractAuthErrorMessage(err, 'Unable to load supplier quotations.'),
+        )
+      } finally {
+        setIsLoading(false)
+      }
+    },
+    [
+      activeRole,
+      integrationMode,
+      isAuthorizedSupplier,
+      limit,
+      offset,
+      shouldSkip,
+      tendersById,
+      user,
+    ],
+  )
 
   useEffect(() => {
-    if (!user || shouldSkip) return
+    if (!user || shouldSkip) {
+      return
+    }
+
+    const controller = new AbortController()
     let active = true
-    getSupplierQuotations(user.id)
-      .then((list) => {
+
+    quotationAdapter
+      .listSupplierQuotationsPage(
+        { limit, offset },
+        {
+          supplierId: user.id,
+          role: activeRole,
+          tendersById,
+        },
+        controller.signal,
+      )
+      .then((page) => {
         if (!active) return
-        setQuotations(list)
+        setQuotations(page.items)
+        setHasMore(page.hasMore)
         setError(null)
       })
       .catch((err: unknown) => {
-        if (!active) return
+        if (!active || controller.signal.aborted) return
         setError(
-          err instanceof Error
-            ? err.message
-            : 'Unable to load supplier quotations.',
+          extractAuthErrorMessage(err, 'Unable to load supplier quotations.'),
         )
       })
       .finally(() => {
@@ -59,8 +136,9 @@ export function useSupplierQuotations(skipWhenIntegration = false) {
 
     return () => {
       active = false
+      controller.abort()
     }
-  }, [shouldSkip, user])
+  }, [activeOrgId, activeRole, limit, offset, shouldSkip, tendersById, user])
 
   const removeDraft = useCallback(
     async (id: string) => {
@@ -68,17 +146,17 @@ export function useSupplierQuotations(skipWhenIntegration = false) {
       setBusyId(id)
       setError(null)
       try {
-        await deleteQuotationDraft(id, user.id)
-        await refresh()
+        await quotationAdapter.deleteSupplierDraft(id, user.id)
+        await refresh(offset)
       } catch (err) {
         setError(
-          err instanceof Error ? err.message : 'Unable to delete draft.',
+          extractAuthErrorMessage(err, 'Unable to delete draft quotation.'),
         )
       } finally {
         setBusyId(null)
       }
     },
-    [user, refresh],
+    [offset, refresh, user],
   )
 
   const withdrawSubmission = useCallback(
@@ -87,25 +165,30 @@ export function useSupplierQuotations(skipWhenIntegration = false) {
       setBusyId(id)
       setError(null)
       try {
-        await withdrawQuotation(id, user.id)
-        await refresh()
+        await quotationAdapter.withdrawSupplierQuotation(id, user.id)
+        await refresh(offset)
       } catch (err) {
         setError(
-          err instanceof Error ? err.message : 'Unable to withdraw quotation.',
+          extractAuthErrorMessage(err, 'Unable to withdraw quotation.'),
         )
       } finally {
         setBusyId(null)
       }
     },
-    [user, refresh],
+    [offset, refresh, user],
   )
 
   return {
     quotations,
+    limit,
+    offset,
+    hasMore,
     isLoading,
     busyId,
     error,
-    refresh,
+    refresh: () => refresh(offset),
+    nextBackendPage: () => setOffset((prev) => prev + limit),
+    previousBackendPage: () => setOffset((prev) => Math.max(0, prev - limit)),
     removeDraft,
     withdrawSubmission,
   }

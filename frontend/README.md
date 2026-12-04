@@ -51,7 +51,7 @@ See [`.env.example`](.env.example).
 
 ### 2. Real Integration Mode (`VITE_APP_MODE=integration`)
 - Set `VITE_APP_MODE=integration` and `VITE_API_BASE_URL=http://127.0.0.1:8000/api/v1` in `frontend/.env.local`.
-- Connects directly to the FastAPI backend (`origin/feature/backend` `docs/authentication-api.md` & `docs/tender-api.md`) using `withCredentials: false`.
+- Connects directly to the FastAPI backend (`origin/feature/backend` `docs/authentication-api.md`, `docs/tender-api.md`, and `docs/quotation-api.md`) using `withCredentials: false`.
 - Hides Quick Demo Login buttons, blocks fallback to synthetic procurement records (`mockProcurementStore`), disables Demo Wallet persistence, and surfaces pending-integration indicators for unimplemented modules.
 
 ## Confirmed Stage 1 Authentication Endpoints
@@ -87,6 +87,20 @@ All tender requests require `Authorization: Bearer ACCESS_TOKEN` and `X-Organiza
 - **Draft Update Restrictions**: Items & criteria update by position without client-supplied IDs/positions; existing item removal/reordering is disabled in Integration Mode draft edit mode while new items can be appended.
 - **Revision Conflicts (`409 Conflict`)**: Preserves unsaved buyer edits, reloads the latest server revision, and offers choosing server values or retrying explicitly against the latest `rule_version` (never auto-retried).
 
+## Confirmed Stage 4 Quotation Management Endpoints (Supplier-Only)
+
+All supplier quotation endpoints require `Authorization: Bearer ACCESS_TOKEN` and `X-Organization-ID: ORGANIZATION_UUID` for an active `supplier` organization membership (`403 Forbidden` for buyer or auditor roles):
+
+| Method | Path | Purpose | Role Scope |
+|---|---|---|---|
+| `POST` | `/quotations` | Initialize quotation draft for `{ tender_id }` (`201 Created`, `409 Conflict` if duplicate, `400`/`404` if tender not published/committed or expired) | Supplier |
+| `GET` | `/quotations?limit=50&offset=0` | List supplier organization quotation summaries ordered newest-first (`200 OK`, `limit` 1–100) | Supplier |
+| `GET` | `/quotations/{quotation_id}` | Fetch `QuotationDetailResponse` including nullable financials and `items` array (`200 OK`, `404` when missing or owned by another supplier org) | Owning Supplier |
+
+### Stage 4 Integration Behavior & Restrictions
+- **Nullable draft fields**: Summary and detail responses can contain `null` financials (`total_price_minor`, `subtotal_minor`, `tax_minor`, `discount_minor`), dates (`quotation_date`, `valid_until`, `submitted_at`), delivery (`delivery_days`, `payment_terms`), `submission_sequence`, and empty `items: []`; the UI renders explicit labels (`Not provided`, `Not specified`, `Not set`, `Not submitted`, `No quotation items added yet.`) and never coerces `null` to `0`.
+- **Disabled Stage 4+ mutations**: Live quotation draft creation stays unavailable until published tenders with `rule_commitment` exist; draft editing, item entry, PDF upload, AI extraction, withdrawal, cancellation, final submission, and buyer/auditor quotation inspection await future backend integration stages.
+
 ## Session & Token Management (Temporary Stage 1 Strategy)
 
 - Access tokens and refresh tokens are held **strictly in memory** (`src/services/api/authSession.ts`) and are never written to `localStorage`, `sessionStorage`, cookies, or console logs.
@@ -103,5 +117,5 @@ All tender requests require `Authorization: Bearer ACCESS_TOKEN` and `X-Organiza
 
 - **Tender Publication & Blockchain Anchoring**: Disabled cleanly in Integration Mode until backend publication endpoints exist.
 - **Published Tender Cancellation & Hard Deletion**: Not supported by backend APIs.
-- **Quotation Submission, AI Analysis, Midnight ZK, Delivery Inspection, Audit Feeds & Cardano Escrow**: Await backend endpoints and surface explicit pending-integration UI states.
+- **Quotation Editing, PDF Upload, AI Extraction, Final Submission & Evaluation**: Stage 4 connects supplier quotation draft initialization/list/detail reads (`POST/GET /quotations`); editing, withdrawal, AI analysis, Midnight ZK, delivery inspection, audit feeds, and Cardano escrow await later integration stages and surface explicit pending-integration UI states.
 - **Password Reset, Email Change & Organization Detail Editing**: Endpoints pending in backend.

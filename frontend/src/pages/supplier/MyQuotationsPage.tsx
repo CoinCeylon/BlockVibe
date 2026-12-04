@@ -10,6 +10,7 @@ import type {
 import { SupplierQuotationTable } from '../../components/supplier/quotations/SupplierQuotationTable'
 import { Button, Card, EmptyState, Modal, Spinner } from '../../components/ui'
 import { ROUTES } from '../../constants/routes'
+import { useIntegrationMode } from '../../hooks/useIntegrationMode'
 import { useSupplierQuotations } from '../../hooks/useSupplierQuotations'
 import type {
   QuotationRecord,
@@ -18,12 +19,25 @@ import type {
 
 const PAGE_SIZE = 8
 
+function getComparableTotalMinor(q: QuotationRecord): number | null {
+  if (q.isIntegrationRecord) {
+    return q.nullablePricing?.totalPriceMinor ?? null
+  }
+  return q.pricing.totalAmount
+}
+
 export function MyQuotationsPage() {
+  const { isIntegrationMode } = useIntegrationMode()
   const {
     quotations,
+    limit,
+    offset,
+    hasMore,
     isLoading,
     busyId,
     error,
+    nextBackendPage,
+    previousBackendPage,
     removeDraft,
     withdrawSubmission,
   } = useSupplierQuotations()
@@ -66,17 +80,21 @@ export function MyQuotationsPage() {
     })
 
     return [...matching].sort((a, b) => {
-      if (sortBy === 'amount_asc') {
-        return a.pricing.totalAmount - b.pricing.totalAmount
-      }
-      if (sortBy === 'amount_desc') {
-        return b.pricing.totalAmount - a.pricing.totalAmount
+      if (sortBy === 'amount_asc' || sortBy === 'amount_desc') {
+        const totalA = getComparableTotalMinor(a)
+        const totalB = getComparableTotalMinor(b)
+        if (totalA === null && totalB === null) return 0
+        if (totalA === null) return 1
+        if (totalB === null) return -1
+        return sortBy === 'amount_asc' ? totalA - totalB : totalB - totalA
       }
       if (sortBy === 'deadline_asc') {
-        return (
-          new Date(a.tenderDeadline).getTime() -
-          new Date(b.tenderDeadline).getTime()
-        )
+        const msA = a.tenderDeadline ? new Date(a.tenderDeadline).getTime() : Number.NaN
+        const msB = b.tenderDeadline ? new Date(b.tenderDeadline).getTime() : Number.NaN
+        if (!Number.isFinite(msA) && !Number.isFinite(msB)) return 0
+        if (!Number.isFinite(msA)) return 1
+        if (!Number.isFinite(msB)) return -1
+        return msA - msB
       }
       return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
     })
@@ -135,6 +153,13 @@ export function MyQuotationsPage() {
       }
     >
       <div className="space-y-5">
+        {isIntegrationMode && (
+          <div className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-xs text-blue-900">
+            <span className="font-semibold">Integration Mode:</span> Supplier quotation drafts load from{' '}
+            <span className="font-mono">GET /api/v1/quotations</span>. Editing, item entry, PDF upload, AI extraction, withdrawal, cancellation, and final submission are disabled until those backend stages are implemented.
+          </div>
+        )}
+
         <SupplierQuotationFilters
           searchQuery={searchQuery}
           statusFilter={statusFilter}
@@ -182,17 +207,29 @@ export function MyQuotationsPage() {
         ) : paginated.length === 0 ? (
           <EmptyState
             icon={FileSpreadsheet}
-            title="No quotations found"
-            description="No quotations belong to this demo supplier account matching your current filters."
+            title={
+              isIntegrationMode && quotations.length === 0
+                ? 'No quotation drafts found'
+                : 'No quotations found'
+            }
+            description={
+              isIntegrationMode
+                ? quotations.length === 0
+                  ? 'Your supplier organization has no quotation drafts yet. Quotation draft creation is available once published tenders with valid rule commitments exist.'
+                  : 'No supplier quotations match your current filters.'
+                : 'No quotations belong to this demo supplier account matching your current filters.'
+            }
             action={
               <div className="flex flex-wrap gap-2.5">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={handleClearFilters}
-                >
-                  Clear Filters
-                </Button>
+                {quotations.length > 0 && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={handleClearFilters}
+                  >
+                    Clear Filters
+                  </Button>
+                )}
                 <Link to={ROUTES.SUPPLIER_BROWSE_TENDERS}>
                   <Button variant="primary" size="sm">
                     Browse Open Tenders
@@ -206,9 +243,36 @@ export function MyQuotationsPage() {
             <SupplierQuotationTable
               quotations={paginated}
               busyId={busyId}
+              integrationMode={isIntegrationMode}
               onRequestDeleteDraft={setDraftToDelete}
               onRequestWithdraw={setQuoteToWithdraw}
             />
+
+            {isIntegrationMode && (offset > 0 || hasMore) && (
+              <div className="flex items-center justify-between rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-2.5 text-xs text-[#64748B]">
+                <span>
+                  API Batch offset <strong className="text-[#0F172A]">{offset}</strong> (limit {limit})
+                </span>
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={offset <= 0 || isLoading}
+                    onClick={previousBackendPage}
+                  >
+                    Prev API Batch
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={!hasMore || isLoading}
+                    onClick={nextBackendPage}
+                  >
+                    Next API Batch
+                  </Button>
+                </div>
+              </div>
+            )}
 
             {totalPages > 1 && (
               <div className="flex items-center justify-between rounded-xl border border-[#E2E8F0] bg-white px-4 py-3 text-xs text-[#64748B]">

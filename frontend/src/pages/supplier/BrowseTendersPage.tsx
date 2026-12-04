@@ -30,7 +30,7 @@ export function BrowseTendersPage() {
     nextBackendPage,
     previousBackendPage,
   } = useAvailableTenders()
-  const { quotations } = useSupplierQuotations(true)
+  const { quotations } = useSupplierQuotations(false)
 
   const [searchQuery, setSearchQuery] = useState('')
   const [categoryFilter, setCategoryFilter] = useState<

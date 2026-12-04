@@ -23,6 +23,8 @@ const QUOTATION_STATUS_MAP: Record<
   { variant: BadgeVariant; icon: typeof Lock }
 > = {
   Draft: { variant: 'neutral', icon: FileEdit },
+  Accepted: { variant: 'emerald', icon: CheckCircle2 },
+  Cancelled: { variant: 'red', icon: XCircle },
   Submitted: { variant: 'blue', icon: CheckCircle2 },
   Sealed: { variant: 'navy', icon: Lock },
   'Under Review': { variant: 'blue', icon: Sparkles },

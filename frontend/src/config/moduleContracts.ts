@@ -18,11 +18,11 @@ export const MODULE_CONTRACTS: Record<
 > = {
   backend: {
     key: 'backend',
-    label: 'FastAPI Backend (Auth + Tender Drafts)',
+    label: 'FastAPI Backend (Auth + Tenders + Quotation Drafts)',
     confirmedHealthPath: '/auth/me',
     contractConfirmed: true,
     missingContractNote:
-      'Authentication, profile, and Draft Tender endpoints confirmed; publication, quotations, AI, Midnight, and Cardano APIs remain pending.',
+      'Auth, Tender Drafts, and Supplier Quotation Draft endpoints (POST/GET /quotations) confirmed; publication, quotation editing/submission, AI, Midnight, and Cardano APIs remain pending.',
   },
   ai: {
     key: 'ai',

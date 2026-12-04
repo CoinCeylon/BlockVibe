@@ -12,6 +12,7 @@ import { Card } from '../../ui'
 
 export interface SupplierStatsProps {
   metrics: SupplierDashboardMetrics
+  quotationsUnavailable?: boolean
   downstreamModulesUnavailable?: boolean
 }
 
@@ -25,6 +26,7 @@ interface StatCardConfig {
 
 export function SupplierStats({
   metrics,
+  quotationsUnavailable = false,
   downstreamModulesUnavailable = false,
 }: SupplierStatsProps) {
   const cards: StatCardConfig[] = [
@@ -37,19 +39,23 @@ export function SupplierStats({
     },
     {
       label: 'Submitted Quotations',
-      value: downstreamModulesUnavailable ? '—' : metrics.submittedQuotations,
-      helper: downstreamModulesUnavailable
-        ? 'Pending Quotations API'
-        : 'Active submissions',
+      value: quotationsUnavailable ? '—' : metrics.submittedQuotations,
+      helper: quotationsUnavailable
+        ? 'Quotation API unavailable'
+        : downstreamModulesUnavailable
+          ? 'Non-draft API records'
+          : 'Active submissions',
       icon: FileSpreadsheet,
       toneClass: 'bg-blue-50 text-[#2563EB] border border-blue-200',
     },
     {
       label: 'Draft Quotations',
-      value: downstreamModulesUnavailable ? '—' : metrics.draftQuotations,
-      helper: downstreamModulesUnavailable
-        ? 'Pending Quotations API'
-        : 'Saved in progress',
+      value: quotationsUnavailable ? '—' : metrics.draftQuotations,
+      helper: quotationsUnavailable
+        ? 'Quotation API unavailable'
+        : downstreamModulesUnavailable
+          ? 'Saved in Quotation API'
+          : 'Saved in progress',
       icon: FileEdit,
       toneClass: 'bg-slate-100 text-[#0F172A] border border-slate-200',
     },

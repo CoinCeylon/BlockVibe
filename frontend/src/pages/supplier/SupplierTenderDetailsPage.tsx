@@ -15,10 +15,11 @@ import {
 import { useAuth } from '../../hooks/useAuth'
 import { useIntegrationMode } from '../../hooks/useIntegrationMode'
 import { useTenderDetails } from '../../hooks/useTenderDetails'
-import { getSupplierQuotations } from '../../services/quotationService'
+import { quotationAdapter } from '../../services/adapters/quotationAdapter'
 import type { QuotationRecord } from '../../types/quotation'
 import { cn } from '../../utils/cn'
 import { getDeadlineRemainingInfo } from '../../utils/quotationCalculations'
+import { isTenderEligibleForQuotationDraft } from '../../utils/quotationMappers'
 
 type SupplierTenderTab =
   | 'overview'
@@ -37,38 +38,58 @@ const TABS: Array<{ id: SupplierTenderTab; label: string }> = [
 
 export function SupplierTenderDetailsPage() {
   const { id } = useParams<{ id: string }>()
-  const { user } = useAuth()
+  const { user, activeOrganization } = useAuth()
   const { isIntegrationMode } = useIntegrationMode()
   const { tender, isLoading, error } = useTenderDetails(id)
   const [existingQuotation, setExistingQuotation] =
     useState<QuotationRecord | null>(null)
   const [activeTab, setActiveTab] = useState<SupplierTenderTab>('overview')
 
+  const activeRole = activeOrganization?.role ?? user?.role ?? null
+  const activeOrgId =
+    activeOrganization?.organizationId ?? user?.organizationId ?? null
+
   useEffect(() => {
-    if (!id || !user || isIntegrationMode) return
+    if (!id || !user) return
+    if (isIntegrationMode && (activeRole !== 'supplier' || !activeOrgId)) return
+
+    const controller = new AbortController()
     let active = true
-    getSupplierQuotations(user.id).then((myQuotes) => {
-      if (!active) return
-      const match =
-        myQuotes.find(
-          (q) => q.tenderId === id && q.status !== 'Withdrawn',
-        ) ?? null
-      setExistingQuotation(match)
-    })
+    quotationAdapter
+      .listSupplierQuotationsPage(
+        { limit: 100, offset: 0 },
+        { supplierId: user.id, role: activeRole },
+        controller.signal,
+      )
+      .then((page) => {
+        if (!active) return
+        const match =
+          page.items.find(
+            (q) =>
+              q.tenderId === id &&
+              q.status !== 'Withdrawn' &&
+              q.status !== 'Cancelled',
+          ) ?? null
+        setExistingQuotation(match)
+      })
+      .catch(() => {
+        if (!active) return
+        setExistingQuotation(null)
+      })
 
     return () => {
       active = false
+      controller.abort()
     }
-  }, [id, isIntegrationMode, user])
+  }, [activeOrgId, activeRole, id, isIntegrationMode, user])
 
   const deadlineInfo = tender
     ? getDeadlineRemainingInfo(tender.submissionDeadline)
     : null
-  const isUnavailable =
-    isIntegrationMode ||
-    !tender ||
-    tender.status !== 'Open' ||
-    Boolean(deadlineInfo?.isExpired)
+  const draftEligibility = isTenderEligibleForQuotationDraft(tender)
+  const isUnavailable = isIntegrationMode
+    ? !draftEligibility.eligible
+    : !tender || tender.status !== 'Open' || Boolean(deadlineInfo?.isExpired)
   const hasDraft = existingQuotation?.status === 'Draft'
   const hasActiveSubmission =
     Boolean(existingQuotation) && existingQuotation?.status !== 'Draft'
@@ -94,9 +115,17 @@ export function SupplierTenderDetailsPage() {
           </Link>
 
           {tender && hasDraft && existingQuotation && (
-            <Link to={getSupplierEditQuotationRoute(existingQuotation.id)}>
+            <Link
+              to={
+                isIntegrationMode
+                  ? getSupplierQuotationDetailsRoute(existingQuotation.id)
+                  : getSupplierEditQuotationRoute(existingQuotation.id)
+              }
+            >
               <Button variant="primary" size="sm">
-                Resume Existing Draft ({existingQuotation.quotationReference})
+                {isIntegrationMode
+                  ? `View Draft (${existingQuotation.quotationReference})`
+                  : `Resume Existing Draft (${existingQuotation.quotationReference})`}
               </Button>
             </Link>
           )}
@@ -176,10 +205,16 @@ export function SupplierTenderDetailsPage() {
                   </Link>
                 ) : hasDraft && existingQuotation ? (
                   <Link
-                    to={getSupplierEditQuotationRoute(existingQuotation.id)}
+                    to={
+                      isIntegrationMode
+                        ? getSupplierQuotationDetailsRoute(existingQuotation.id)
+                        : getSupplierEditQuotationRoute(existingQuotation.id)
+                    }
                   >
                     <Button variant="primary" size="sm">
-                      Continue Draft ({existingQuotation.quotationReference})
+                      {isIntegrationMode
+                        ? `View Draft (${existingQuotation.quotationReference})`
+                        : `Continue Draft (${existingQuotation.quotationReference})`}
                     </Button>
                   </Link>
                 ) : (
@@ -206,7 +241,8 @@ export function SupplierTenderDetailsPage() {
                 <Lock className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>
                   {isIntegrationMode
-                    ? 'Quotation submission is unavailable because quotation submission endpoints are not yet implemented in Integration Mode.'
+                    ? draftEligibility.reason ??
+                      'Quotation draft creation requires an Open tender with an anchored rule commitment.'
                     : hasActiveSubmission
                       ? 'You already have an active submitted quotation for this tender. Duplicate active submissions are disabled in this frontend demo workflow (server-side enforcement will be added in backend phases).'
                       : `Quotation submission is disabled because this tender is ${tender.status}${deadlineInfo?.isExpired ? ' or the submission deadline has passed' : ''}.`}
