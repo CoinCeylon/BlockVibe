@@ -268,3 +268,104 @@ Cumulative backend checks: 211 passed across
 The successful creation path has been tested using
 isolated mocked database sessions, not a fabricated
 blockchain transaction or published database record.
+
+
+## Supplier Quotation Editing
+
+Endpoint:
+
+    PATCH /api/v1/quotations/{quotation_id}
+
+Authentication:
+
+    Authorization: Bearer ACCESS_TOKEN
+    X-Organization-ID: SUPPLIER_ORGANIZATION_UUID
+
+Only the owning supplier organization may edit
+an unconfirmed draft quotation.
+
+The request represents a complete editable snapshot.
+
+Required top-level fields:
+
+- expected_updated_at
+- supplier_name
+- quotation_reference
+- quotation_date
+- subtotal_minor
+- tax_minor
+- discount_minor
+- total_price_minor
+- delivery_days
+- valid_until
+- payment_terms
+- items
+
+Missing quotation information may be represented
+using explicit null values.
+
+Monetary values use integer LKR minor units.
+
+## Revision Protection
+
+The frontend must send the exact updated_at value
+received from the latest quotation response as
+expected_updated_at.
+
+The timestamp must retain its original precision
+and timezone information.
+
+A stale revision returns HTTP 409.
+
+Every successful quotation update advances updated_at,
+including item-only updates.
+
+## Financial Validation
+
+- Quantity must be a positive integer.
+- Monetary values must be nonnegative safe integers.
+- Line total must equal quantity multiplied by unit price
+  when all required values are provided.
+- Subtotal must match complete item totals.
+- Final total must equal subtotal plus tax minus discount
+  when all required values are provided.
+- Validity date must not precede the quotation date.
+
+Incomplete drafts remain permitted.
+
+## Security
+
+- Supplier-only authorization.
+- Supplier organization ownership verification.
+- Open and anchored tender validation.
+- Submitted or committed quotations cannot be edited.
+- Foreign tender item references are rejected.
+- Client-controlled status and ownership are rejected.
+- Tender and quotation records are locked during updates.
+- Audit logging excludes private quotation contents.
+- Successful responses use Cache-Control: no-store.
+
+## Current Item Editing Behaviour
+
+Existing item positions can be updated.
+New item rows can be appended.
+
+Removing existing item rows is not currently supported.
+
+## Verification
+
+Quotation editing schema tests: 8/8.
+Mocked quotation editing service tests: 10/10.
+
+Total new tests: 18/18.
+
+Cumulative backend development checks: 388.
+
+Registered API operations: 21.
+
+Live successful quotation editing and concurrent update
+testing remain pending.
+
+## Test Command
+
+    python -m unittest discover -s tests -p "check_quotation_edit.py" -v

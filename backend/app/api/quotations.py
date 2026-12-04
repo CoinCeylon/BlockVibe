@@ -140,3 +140,43 @@ def get_quotation_endpoint(
         context=context,
         quotation_id=quotation_id,
     )
+
+
+
+# ==================================================
+# UPDATE OWN DRAFT QUOTATION
+# ==================================================
+
+from app.schemas.quotation_edit import (
+    QuotationEditRequest,
+)
+
+from app.services.quotation_edit import (
+    update_draft_quotation,
+)
+
+
+@router.patch(
+    "/{quotation_id}",
+    response_model=QuotationDetailResponse,
+)
+def update_quotation_endpoint(
+    quotation_id: UUID,
+    request: QuotationEditRequest,
+    response: Response,
+
+    context: OrganizationContext = Depends(
+        require_supplier
+    ),
+
+    db: Session = Depends(get_db),
+):
+
+    response.headers["Cache-Control"] = "no-store"
+
+    return update_draft_quotation(
+        db=db,
+        context=context,
+        quotation_id=quotation_id,
+        request=request,
+    )
