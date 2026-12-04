@@ -380,3 +380,33 @@ Documentation:
 Private document storage, extraction persistence,
 supplier review and frontend-facing extraction endpoints
 remain under development.
+
+## Tender Publication Foundation
+
+Implemented:
+
+- Publication request validation.
+- Publication state classification.
+- Buyer-only publication status endpoint.
+- Tender ownership verification.
+- Commitment and transaction consistency checks.
+- Private commitment field protection.
+
+Endpoint:
+
+    GET /api/v1/tenders/{tender_id}/publication
+
+Verification:
+
+- Publication foundation tests: 22/22.
+- Live publication API checks: 12/12.
+- Total publication checks: 34.
+- Cumulative backend checks: 292.
+- Registered API operations: 20.
+
+Documentation:
+
+    ../docs/publication-api.md
+
+Actual rule commitment persistence, Cardano anchoring,
+reconciliation and publication finalization remain pending.

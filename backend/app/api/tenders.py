@@ -10,6 +10,10 @@ from fastapi import (
 
 from sqlalchemy.orm import Session
 
+from app.schemas.publication import PublicationStatusResponse
+
+from app.services.publication_service import get_publication_status
+
 from app.core.database import get_db
 
 
@@ -219,4 +223,35 @@ def cancel_tender_endpoint(
         context=context,
         tender_id=tender_id,
         request=request,
+    )
+
+
+# ==================================================
+# GET TENDER PUBLICATION STATUS
+# ==================================================
+
+@router.get(
+    "/{tender_id}/publication",
+    response_model=PublicationStatusResponse,
+)
+def get_publication_status_endpoint(
+
+    tender_id: UUID,
+
+    response: Response,
+
+    context: OrganizationContext = Depends(
+        require_buyer
+    ),
+
+    db: Session = Depends(get_db),
+
+):
+
+    response.headers["Cache-Control"] = "no-store"
+
+    return get_publication_status(
+        db=db,
+        context=context,
+        tender_id=tender_id,
     )
