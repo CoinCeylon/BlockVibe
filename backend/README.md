@@ -345,3 +345,38 @@ Successful live quotation creation requires a genuinely
 published and anchored tender. Quotation editing,
 private PDF storage, AI extraction and final quotation
 submission remain under development.
+
+
+## AI Extraction Service Integration
+
+Reference AI commit: 1a6276e.
+
+Implemented:
+
+- Validated AI extraction response schemas.
+- Authenticated multipart PDF forwarding.
+- Document size and signature validation.
+- Canonical UUID and schema compatibility checks.
+- Financial discrepancy preservation.
+- Bounded retries and Retry-After handling.
+- Safe network and HTTP error handling.
+- Live digital and scanned PDF extraction.
+
+Verification:
+
+- Adapter contract tests: 21/21.
+- Retry tests: 16/16.
+- Live digital PDF checks: 9/9.
+- Scanned PDF integration: passed.
+
+Total AI integration checks and scenarios: 47.
+
+Cumulative backend checks: 258.
+
+Documentation:
+
+    ../docs/ai-integration.md
+
+Private document storage, extraction persistence,
+supplier review and frontend-facing extraction endpoints
+remain under development.

@@ -1,0 +1,6 @@
+{
+  "detail": {
+    "code": "UNAUTHORIZED",
+    "message": "Valid service authentication is required."
+  }
+}
