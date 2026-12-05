@@ -1,0 +1,383 @@
+import type { DocumentAnalysisRecord } from '../types/analysis'
+import type {
+  ComplianceCheckOutcome,
+  CriterionEvaluationDetail,
+  EvaluationAuditEvent,
+  EvaluationReadinessChecklist,
+  ExcludedSubmissionSummary,
+  SupplierEvaluationRow,
+  TenderEvaluationResult,
+} from '../types/evaluation'
+import type { QuotationRecord } from '../types/quotation'
+import type { Tender } from '../types/tender'
+import type {
+  QuotationIntegrityRecord,
+  VerificationRequirementRecord,
+} from '../types/verification'
+import { evaluateAggregateVerificationStatus } from './eligibilityMatcher'
+import { formatLkr } from './tenderFormatters'
+
+export interface EvaluationEngineInput {
+  tender: Tender
+  quotations: QuotationRecord[]
+  analysisRecords: DocumentAnalysisRecord[]
+  verificationRequirements: VerificationRequirementRecord[]
+  integrityRecords: QuotationIntegrityRecord[]
+  auditTrail: EvaluationAuditEvent[]
+  reviewerIdentity: string
+}
+
+function getEffectiveNumeric(
+  analysis: DocumentAnalysisRecord | undefined,
+  key: string,
+  fallback: number,
+): number {
+  const field = analysis?.extractedFields.find((f) => f.key === key)
+  const raw = field ? field.reviewedValue ?? field.originalExtractedValue : null
+  if (raw === null || raw === '') return fallback
+  const parsed = Number(raw)
+  return Number.isFinite(parsed) ? parsed : fallback
+}
+
+/**
+ * Deterministic frontend demonstration evaluation engine (Lowest Qualified Price).
+ * Computes qualification and ranking directly from tender rules, quotation values,
+ * human-reviewed AI analysis status, eligibility verification and integrity checks.
+ * Never hardcodes a winner and never lets AI confidence scores override rules.
+ */
+export function evaluateTenderSubmissions({
+  tender,
+  quotations,
+  analysisRecords,
+  verificationRequirements,
+  integrityRecords,
+  auditTrail,
+  reviewerIdentity,
+}: EvaluationEngineInput): TenderEvaluationResult {
+  const tenderQuotations = quotations.filter((q) => q.tenderId === tender.id)
+  const isPreDeadlineLocked =
+    tender.status === 'Open' ||
+    tenderQuotations.some(
+      (q) => q.status !== 'Draft' && q.status !== 'Withdrawn' && q.isSealedPreDeadline,
+    )
+
+  const excludedSubmissions: ExcludedSubmissionSummary[] = []
+  const validSubmissions: QuotationRecord[] = []
+
+  for (const quotation of tenderQuotations) {
+    if (quotation.status === 'Draft') {
+      continue
+    }
+    if (quotation.status === 'Withdrawn') {
+      excludedSubmissions.push({
+        quotationId: quotation.id,
+        quotationReference: quotation.quotationReference,
+        submissionReference: quotation.submissionReference,
+        reason: 'Withdrawn by supplier prior to deadline',
+      })
+      continue
+    }
+    validSubmissions.push(quotation)
+  }
+
+  const submissionClosed = !isPreDeadlineLocked && tender.status !== 'Draft'
+  const documentsReviewed =
+    validSubmissions.length > 0 &&
+    validSubmissions.every((q) => {
+      const analysis = analysisRecords.find((a) => a.quotationId === q.id)
+      return analysis?.status === 'Review Completed'
+    })
+
+  const integrityChecksCompleted =
+    validSubmissions.length > 0 &&
+    validSubmissions.every((q) => {
+      const integ = integrityRecords.find((i) => i.quotationId === q.id)
+      return integ && integ.integrityStatus !== 'Unchecked'
+    })
+
+  const eligibilityVerificationsCompleted =
+    validSubmissions.length > 0 &&
+    validSubmissions.every((q) => {
+      const reqs = verificationRequirements.filter(
+        (v) => v.quotationId === q.id,
+      )
+      return (
+        reqs.length > 0 &&
+        reqs.every(
+          (r) =>
+            r.status === 'Verified' ||
+            r.status === 'Failed' ||
+            r.status === 'Expired',
+        )
+      )
+    })
+
+  const requestedQty = tender.items[0]?.quantity ?? 0
+  const minWarranty = tender.eligibilityRequirements.minimumWarrantyYears
+  const maxDelivery = tender.eligibilityRequirements.maxDeliveryDays
+
+  const rawRows: SupplierEvaluationRow[] = validSubmissions.map((quotation) => {
+    const analysis = analysisRecords.find((a) => a.quotationId === quotation.id)
+    const verReqs = verificationRequirements.filter(
+      (v) => v.quotationId === quotation.id,
+    )
+    const integrity = integrityRecords.find(
+      (i) => i.quotationId === quotation.id,
+    )
+
+    const quotedAmountLkr = getEffectiveNumeric(
+      analysis,
+      'totalPrice',
+      quotation.pricing.totalAmount,
+    )
+    const offeredQty = getEffectiveNumeric(
+      analysis,
+      'quantity',
+      quotation.items[0]?.quantity ?? 0,
+    )
+    const offeredWarranty = getEffectiveNumeric(
+      analysis,
+      'warrantyPeriod',
+      quotation.eligibilityDeclarations.offeredWarrantyYears,
+    )
+    const offeredDelivery = getEffectiveNumeric(
+      analysis,
+      'deliveryDuration',
+      quotation.deliveryTerms.deliveryDays,
+    )
+
+    const quantityCompliance: ComplianceCheckOutcome =
+      offeredQty === requestedQty ? 'Passed' : 'Failed'
+    const budgetCompliance: ComplianceCheckOutcome =
+      quotedAmountLkr <= tender.maxBudget ? 'Passed' : 'Failed'
+    const warrantyCompliance: ComplianceCheckOutcome =
+      offeredWarranty >= minWarranty ? 'Passed' : 'Failed'
+    const deliveryCompliance: ComplianceCheckOutcome =
+      offeredDelivery <= maxDelivery ? 'Passed' : 'Failed'
+
+    const techMatchFailed = analysis?.requirementMatches.some(
+      (m) =>
+        m.id === 'req-technical-specs' &&
+        m.status === 'Does Not Meet Requirement',
+    )
+    const technicalCompliance: ComplianceCheckOutcome = !analysis ||
+      analysis.status === 'Not Analyzed' ||
+      analysis.status === 'Queued' ||
+      analysis.status === 'Processing' ||
+      analysis.status === 'Failed'
+      ? 'Pending'
+      : techMatchFailed
+        ? 'Failed'
+        : analysis.status === 'Review Completed'
+          ? 'Passed'
+          : 'Pending'
+
+    const verSummary = evaluateAggregateVerificationStatus(verReqs)
+    const eligibilityVerificationStatus = verSummary.outcome
+
+    const quotationIntegrityStatus: ComplianceCheckOutcome = !integrity ||
+      integrity.integrityStatus === 'Unchecked'
+      ? 'Pending'
+      : integrity.integrityStatus === 'Tampering Detected (Local Mismatch)'
+        ? 'Failed'
+        : 'Passed'
+
+    const detailsBreakdown: CriterionEvaluationDetail[] = [
+      {
+        criterion: 'Requested Quantity',
+        required: `${requestedQty} ${tender.items[0]?.unit ?? 'Units'}`,
+        offered: `${offeredQty} ${tender.items[0]?.unit ?? 'Units'}`,
+        outcome: quantityCompliance,
+        note:
+          quantityCompliance === 'Passed'
+            ? 'Exact requested quantity satisfied.'
+            : `Quantity mismatch (requires ${requestedQty}).`,
+      },
+      {
+        criterion: 'Maximum Budget Ceiling',
+        required: `≤ ${formatLkr(tender.maxBudget)}`,
+        offered: formatLkr(quotedAmountLkr),
+        outcome: budgetCompliance,
+        note:
+          budgetCompliance === 'Passed'
+            ? 'Total price is within maximum budget.'
+            : 'Quoted price exceeds tender budget ceiling.',
+      },
+      {
+        criterion: 'Minimum Warranty',
+        required: `≥ ${minWarranty} ${minWarranty === 1 ? 'year' : 'years'}`,
+        offered: `${offeredWarranty} ${offeredWarranty === 1 ? 'year' : 'years'}`,
+        outcome: warrantyCompliance,
+        note:
+          warrantyCompliance === 'Passed'
+            ? 'Meets minimum warranty duration.'
+            : `Warranty below ${minWarranty}-year minimum requirement.`,
+      },
+      {
+        criterion: 'Maximum Delivery Duration',
+        required: `≤ ${maxDelivery} days`,
+        offered: `${offeredDelivery} days`,
+        outcome: deliveryCompliance,
+        note:
+          deliveryCompliance === 'Passed'
+            ? 'Within maximum delivery window.'
+            : `Delivery duration exceeds ${maxDelivery}-day limit.`,
+      },
+      {
+        criterion: 'Document Review & Technical Specs',
+        required: 'Human review completed & specs compliant',
+        offered: analysis?.status ?? 'Not Analyzed',
+        outcome: technicalCompliance,
+        note:
+          technicalCompliance === 'Passed'
+            ? 'Document review completed and technical specs confirmed.'
+            : technicalCompliance === 'Failed'
+              ? 'Technical specifications failed compliance check.'
+              : 'Document AI analysis & human review must be marked Review Completed.',
+      },
+      {
+        criterion: 'Eligibility Verification (Midnight / Demo)',
+        required: 'All mandatory eligibility requirements verified',
+        offered: verSummary.summaryLabel,
+        outcome: eligibilityVerificationStatus,
+        note:
+          eligibilityVerificationStatus === 'Passed'
+            ? 'Synthetic/Midnight eligibility requirements satisfied.'
+            : eligibilityVerificationStatus === 'Failed'
+              ? verSummary.failureReasons.join('; ')
+              : 'Mandatory eligibility verification is pending or incomplete.',
+      },
+      {
+        criterion: 'Quotation Integrity Check',
+        required: 'No tampering / hash mismatch',
+        offered: integrity?.integrityStatus ?? 'Unchecked',
+        outcome: quotationIntegrityStatus,
+        note:
+          quotationIntegrityStatus === 'Passed'
+            ? 'Local snapshot fingerprint matches original submission.'
+            : quotationIntegrityStatus === 'Failed'
+              ? 'Tampering detected: modified copy differs from original quotation.'
+              : 'Integrity check pending.',
+      },
+    ]
+
+    const reasons = detailsBreakdown
+      .filter((d) => d.outcome === 'Failed' || d.outcome === 'Pending')
+      .map((d) => `${d.criterion}: ${d.note}`)
+
+    const hasAnyFailure = detailsBreakdown.some((d) => d.outcome === 'Failed')
+    const hasAnyPending = detailsBreakdown.some((d) => d.outcome === 'Pending')
+
+    const finalStatus: SupplierEvaluationRow['finalStatus'] = hasAnyFailure
+      ? 'Disqualified'
+      : hasAnyPending
+        ? 'Pending Review'
+        : 'Qualified'
+
+    return {
+      quotationId: quotation.id,
+      submissionReference: quotation.submissionReference,
+      quotationReference: quotation.quotationReference,
+      supplierId: quotation.supplierId,
+      supplierName: quotation.supplierInfo.organizationName,
+      quotedAmountLkr,
+      quantityCompliance,
+      warrantyCompliance,
+      deliveryCompliance,
+      technicalCompliance,
+      eligibilityVerificationStatus,
+      quotationIntegrityStatus,
+      finalStatus,
+      reasons,
+      detailsBreakdown,
+    }
+  })
+
+  // Rank ONLY Qualified suppliers by ascending quotedAmountLkr
+  const qualifiedSorted = rawRows
+    .filter((r) => r.finalStatus === 'Qualified')
+    .sort((a, b) => a.quotedAmountLkr - b.quotedAmountLkr)
+
+  const rankById = new Map<string, number>()
+  qualifiedSorted.forEach((row, index) => {
+    rankById.set(row.quotationId, index + 1)
+  })
+
+  const hasTieRequiringResolution =
+    qualifiedSorted.length >= 2 &&
+    qualifiedSorted[0].quotedAmountLkr === qualifiedSorted[1].quotedAmountLkr
+
+  const rows: SupplierEvaluationRow[] = rawRows
+    .map((row) => ({
+      ...row,
+      rank: rankById.get(row.quotationId),
+    }))
+    .sort((a, b) => {
+      if (a.rank && b.rank) return a.rank - b.rank
+      if (a.rank) return -1
+      if (b.rank) return 1
+      if (a.finalStatus === 'Pending Review' && b.finalStatus === 'Disqualified')
+        return -1
+      if (a.finalStatus === 'Disqualified' && b.finalStatus === 'Pending Review')
+        return 1
+      return a.quotedAmountLkr - b.quotedAmountLkr
+    })
+
+  const recommended =
+    !hasTieRequiringResolution && qualifiedSorted.length > 0
+      ? qualifiedSorted[0]
+      : undefined
+
+  const commercialConditionsEvaluated =
+    validSubmissions.length > 0 &&
+    rows.every(
+      (r) =>
+        r.quantityCompliance !== 'Pending' &&
+        r.warrantyCompliance !== 'Pending' &&
+        r.deliveryCompliance !== 'Pending',
+    )
+
+  const readiness: EvaluationReadinessChecklist = {
+    submissionClosed,
+    documentsReviewed,
+    commercialConditionsEvaluated,
+    eligibilityVerificationsCompleted,
+    integrityChecksCompleted,
+    allValidSubmissionsIncluded: validSubmissions.length > 0,
+  }
+
+  const isReadyToAward =
+    readiness.submissionClosed &&
+    readiness.documentsReviewed &&
+    readiness.commercialConditionsEvaluated &&
+    readiness.eligibilityVerificationsCompleted &&
+    readiness.integrityChecksCompleted &&
+    readiness.allValidSubmissionsIncluded &&
+    !hasTieRequiringResolution &&
+    Boolean(recommended)
+
+  return {
+    tenderId: tender.id,
+    tenderReference: tender.reference,
+    tenderTitle: tender.title,
+    evaluationMethod: tender.evaluationCriteria.primaryMethod,
+    ruleCommitmentLabel: tender.evaluationCriteria.rulesLockedInDemo
+      ? 'Published rules locked in demo workflow (Frontend rule lock)'
+      : 'Draft rules',
+    isPreDeadlineLocked,
+    readiness,
+    isReadyToAward,
+    totalSubmissionsCount: validSubmissions.length + excludedSubmissions.length,
+    consideredCount: validSubmissions.length,
+    excludedSubmissions,
+    rows,
+    hasTieRequiringResolution,
+    recommendedQuotationId: recommended?.quotationId,
+    recommendedSupplierName: recommended?.supplierName,
+    recommendedAmountLkr: recommended?.quotedAmountLkr,
+    evaluatedAt: new Date().toISOString(),
+    reviewerIdentity,
+    isAwarded: tender.status === 'Awarded' || tender.status === 'Completed',
+    auditTrail,
+  }
+}

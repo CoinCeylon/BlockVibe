@@ -1,0 +1,70 @@
+import type { IntegrationModuleKey } from '../types/integration'
+
+export interface ModuleIntegrationContract {
+  key: IntegrationModuleKey
+  label: string
+  /**
+   * Confirmed REST/RPC path or health path when published by the module owner.
+   * Remains null until teammate files/documentation confirm exact paths and schemas.
+   */
+  confirmedHealthPath: string | null
+  contractConfirmed: boolean
+  missingContractNote: string
+}
+
+export const MODULE_CONTRACTS: Record<
+  IntegrationModuleKey,
+  ModuleIntegrationContract
+> = {
+  backend: {
+    key: 'backend',
+    label: 'FastAPI Backend (Auth + Tenders/Publication Status + Quotation Drafts/Edit)',
+    confirmedHealthPath: '/auth/me',
+    contractConfirmed: true,
+    missingContractNote:
+      'Auth, Tender Drafts, read-only Publication Status (GET /tenders/{id}/publication), and Supplier Quotation Draft create/read/edit (POST/GET/PATCH /quotations) confirmed; publication execution, final quotation submission, AI, Midnight, and Cardano APIs remain pending.',
+  },
+  ai: {
+    key: 'ai',
+    label: 'AI Document Analysis',
+    confirmedHealthPath: null,
+    contractConfirmed: false,
+    missingContractNote:
+      'Awaiting AI extraction/comparison request, job polling, and confidence schema in ai/.',
+  },
+  midnight: {
+    key: 'midnight',
+    label: 'Midnight ZK Verification',
+    confirmedHealthPath: null,
+    contractConfirmed: false,
+    missingContractNote:
+      'Awaiting Compact contract deployment, commitment serialization, and proof submission flow in blockchain/midnight/.',
+  },
+  cardano: {
+    key: 'cardano',
+    label: 'Cardano Escrow & Preprod',
+    confirmedHealthPath: null,
+    contractConfirmed: false,
+    missingContractNote:
+      'Awaiting Aiken validator address, datum/redeemer schema, and transaction builder endpoints in blockchain/cardano/.',
+  },
+}
+
+/**
+ * Joins an API relative path cleanly to base URL without duplicating `/api/v1`.
+ */
+export function normalizeEndpointPathWithBase(
+  path: string,
+  baseUrl: string,
+): string {
+  const trimmed = path.trim()
+  if (/^https?:\/\//i.test(trimmed)) return trimmed
+  const normalizedBase = baseUrl.replace(/\/+$/, '')
+  if (
+    normalizedBase.endsWith('/api/v1') &&
+    (trimmed === '/api/v1' || trimmed.startsWith('/api/v1/'))
+  ) {
+    return trimmed.slice('/api/v1'.length) || '/'
+  }
+  return trimmed.startsWith('/') ? trimmed : `/${trimmed}`
+}

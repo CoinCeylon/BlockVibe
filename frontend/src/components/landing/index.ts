@@ -1,0 +1,6 @@
+export { CTASection } from './CTASection'
+export { FeaturesSection } from './FeaturesSection'
+export { HeroSection } from './HeroSection'
+export { HowItWorksSection } from './HowItWorksSection'
+export { TargetUsersSection } from './TargetUsersSection'
+export { TechnologySection } from './TechnologySection'

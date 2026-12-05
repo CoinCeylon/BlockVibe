@@ -1,0 +1,18 @@
+import { ENV_CONFIG } from './env'
+
+export function isDemoMode(): boolean {
+  return ENV_CONFIG.appMode === 'demo'
+}
+
+export function isIntegrationMode(): boolean {
+  return ENV_CONFIG.appMode === 'integration'
+}
+
+export const FEATURE_FLAGS = {
+  demoMode: isDemoMode(),
+  integrationMode: isIntegrationMode(),
+  enableBackendApi: isIntegrationMode() && ENV_CONFIG.apiBaseUrl.length > 0,
+  enableAiIntegration: isIntegrationMode() && ENV_CONFIG.enableAi,
+  enableMidnightIntegration: isIntegrationMode() && ENV_CONFIG.enableMidnight,
+  enableCardanoIntegration: isIntegrationMode() && ENV_CONFIG.enableCardano,
+} as const
