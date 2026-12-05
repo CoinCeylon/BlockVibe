@@ -221,3 +221,66 @@ From the backend directory:
 
 No fabricated confirmed blockchain evidence is used
 in the live PostgreSQL integration test.
+
+
+## Asynchronous Publication Orchestration
+
+Implementation:
+
+    backend/app/services/publication_orchestrator.py
+
+The internal publish_new_tender function coordinates
+the publication workflow using the integrated
+asynchronous Cardano transport adapter.
+
+Execution sequence:
+
+1. Validate buyer authorization and revision.
+2. Check Cardano service health.
+3. Prepare and persist the rule commitment.
+4. Claim the blockchain operation.
+5. Submit the original commitment.
+6. Persist the reported transaction identifier.
+7. Independently verify the blockchain anchor.
+8. Persist verified blockchain evidence.
+9. Finalize tender publication.
+
+Synchronous database phases execute through
+asyncio.to_thread using separately scoped sessions.
+
+Database sessions are closed before external
+blockchain requests.
+
+Uncertain submission outcomes do not trigger
+automatic transaction resubmission.
+
+## Updated Verification
+
+Publication orchestration tests: 14/14.
+
+Publication unit tests: 98/98.
+
+Cardano adapter regression tests: 24/24.
+
+Quotation editing tests: 18/18.
+
+Combined regression tests: 140/140.
+
+Cumulative backend development checks: 426.
+
+Registered API operations: 21.
+
+## Remaining Integration Requirements
+
+- Final procurement rule payload agreement.
+- Publication recovery and reconciliation.
+- Buyer-facing publication write endpoint.
+- Genuine end-to-end Cardano Preprod publication.
+- Successful live supplier quotation management.
+- Concurrent transaction safety verification.
+
+The orchestrator currently supports initial publication
+only. Interrupted operations require reconciliation.
+
+Mocked orchestration tests do not constitute
+successful live blockchain publication.
