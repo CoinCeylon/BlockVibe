@@ -1,4 +1,6 @@
+import type { UserRole } from '../../types/common'
 import type {
+  PublicationStatusResponseDto,
   TenderCancelRequestDto,
   TenderCreateRequestDto,
   TenderDetailResponseDto,
@@ -6,9 +8,39 @@ import type {
   TenderSummaryResponseDto,
   TenderUpdateRequestDto,
 } from '../../types/tenderApi'
+import { AppApiError } from './apiErrors'
+import { authSession } from './authSession'
 import type { HttpClientInstance } from './httpClientCore'
 
 const MODULE_NAME = 'Backend Tenders'
+
+export function assertBuyerPublicationAccess(
+  role?: UserRole | null,
+  activeOrganizationId?: string | null,
+): string {
+  const orgId = activeOrganizationId ?? authSession.getActiveOrganizationId()
+  if (role !== 'buyer') {
+    throw new AppApiError({
+      code: 'FORBIDDEN',
+      message:
+        'Only authorized buyer accounts can view tender publication status.',
+      statusCode: 403,
+      moduleName: MODULE_NAME,
+      retryable: false,
+    })
+  }
+  if (!orgId) {
+    throw new AppApiError({
+      code: 'FORBIDDEN',
+      message:
+        'An active verified buyer organization context (X-Organization-ID) is required.',
+      statusCode: 403,
+      moduleName: MODULE_NAME,
+      retryable: false,
+    })
+  }
+  return orgId
+}
 
 export function createTenderApi(
   client: Pick<HttpClientInstance, 'get' | 'post' | 'patch'>,
@@ -85,6 +117,20 @@ export function createTenderApi(
       return client.post<TenderDetailResponseDto, TenderCancelRequestDto>(
         `/tenders/${encodeURIComponent(tenderId)}/cancel`,
         payload,
+        {
+          signal,
+          includeOrganizationHeader: true,
+        },
+        MODULE_NAME,
+      )
+    },
+
+    getPublicationStatus(
+      tenderId: string,
+      signal?: AbortSignal,
+    ): Promise<PublicationStatusResponseDto> {
+      return client.get<PublicationStatusResponseDto>(
+        `/tenders/${encodeURIComponent(tenderId)}/publication`,
         {
           signal,
           includeOrganizationHeader: true,

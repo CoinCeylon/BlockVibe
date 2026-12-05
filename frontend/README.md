@@ -80,6 +80,7 @@ All tender requests require `Authorization: Bearer ACCESS_TOKEN` and `X-Organiza
 | `GET` | `/tenders/{tender_id}` | Fetch full `TenderDetailResponse` by UUID (`200 OK`, `404` when missing/hidden) | Role/Org scoped |
 | `PATCH` | `/tenders/{tender_id}` | Update uncommitted draft with optimistic `expected_rule_version` (`200 OK`, `409` on conflict) | Owning Buyer |
 | `POST` | `/tenders/{tender_id}/cancel` | Cancel uncommitted draft with `expected_rule_version` & `reason` (`200 OK`) | Owning Buyer |
+| `GET` | `/tenders/{tender_id}/publication` | Read-only publication & Cardano anchor status (`200 OK`, `403` for non-buyer, `404` when unavailable) | Owning Buyer |
 
 ### Stage 2 Mapping & Precision Guarantees
 - **Monetary amounts**: Frontend Rupee values convert via exact decimal string arithmetic into backend integer LKR minor units (`src/utils/money.ts`: `LKR 2,500,000` -> `250000000`), enforcing safe integers and max 2 decimal places.
@@ -96,10 +97,13 @@ All supplier quotation endpoints require `Authorization: Bearer ACCESS_TOKEN` an
 | `POST` | `/quotations` | Initialize quotation draft for `{ tender_id }` (`201 Created`, `409 Conflict` if duplicate, `400`/`404` if tender not published/committed or expired) | Supplier |
 | `GET` | `/quotations?limit=50&offset=0` | List supplier organization quotation summaries ordered newest-first (`200 OK`, `limit` 1–100) | Supplier |
 | `GET` | `/quotations/{quotation_id}` | Fetch `QuotationDetailResponse` including nullable financials and `items` array (`200 OK`, `404` when missing or owned by another supplier org) | Owning Supplier |
+| `PATCH` | `/quotations/{quotation_id}` | Save complete editable draft snapshot (`QuotationEditRequest`) guarded by exact `expected_updated_at` timestamp (`200 OK`, `409` on stale revision or non-editable state) | Owning Supplier |
 
-### Stage 4 Integration Behavior & Restrictions
-- **Nullable draft fields**: Summary and detail responses can contain `null` financials (`total_price_minor`, `subtotal_minor`, `tax_minor`, `discount_minor`), dates (`quotation_date`, `valid_until`, `submitted_at`), delivery (`delivery_days`, `payment_terms`), `submission_sequence`, and empty `items: []`; the UI renders explicit labels (`Not provided`, `Not specified`, `Not set`, `Not submitted`, `No quotation items added yet.`) and never coerces `null` to `0`.
-- **Disabled Stage 4+ mutations**: Live quotation draft creation stays unavailable until published tenders with `rule_commitment` exist; draft editing, item entry, PDF upload, AI extraction, withdrawal, cancellation, final submission, and buyer/auditor quotation inspection await future backend integration stages.
+### Stage 4 & Quotation Editing Behavior & Restrictions
+- **Complete Snapshot & Nullable Fields**: `PATCH /quotations/{quotation_id}` submits all 12 top-level editable fields (using explicit `null` for blank optional fields and integer `0` when entered) and omits client-controlled status, ownership, commitment, and item `id`/`position` fields.
+- **Timestamp Revision Protection**: The exact backend `updated_at` string (including microsecond fractional precision and timezone offset) is preserved untouched and sent as `expected_updated_at`. On HTTP `409`, the UI fetches `GET /quotations/{quotation_id}` cleanly, preserves unsaved edits for user review, and never auto-resubmits.
+- **Item Editing & Financial Rules**: Existing item positions can be updated and new rows appended; removing previously saved rows or reordering is blocked. Financial & date validation checks nonnegative safe integers, positive item quantities (`1–1,000,000`), line totals (`quantity * unit_price_minor`), subtotal matches, final total (`subtotal + tax - discount`), and `valid_until >= quotation_date`, while permitting incomplete drafts.
+- **Disabled Mutations**: Live quotation draft creation & live quotation editing depend on genuinely open, anchored tenders; PDF upload, AI extraction, withdrawal, cancellation, deletion, final submission, tender publication execution, and buyer/auditor quotation inspection await future backend integration stages.
 
 ## Session & Token Management (Temporary Stage 1 Strategy)
 
@@ -115,7 +119,7 @@ All supplier quotation endpoints require `Authorization: Bearer ACCESS_TOKEN` an
 
 ## Remaining Unsupported / Pending Modules
 
-- **Tender Publication & Blockchain Anchoring**: Disabled cleanly in Integration Mode until backend publication endpoints exist.
+- **Tender Publication Execution & Blockchain Anchoring**: `GET /tenders/{tender_id}/publication` provides read-only buyer status tracking (`NOT_STARTED`, `PENDING`, `PUBLISHED`, etc.); buyer-facing publication execution mutations remain disabled in Integration Mode.
 - **Published Tender Cancellation & Hard Deletion**: Not supported by backend APIs.
-- **Quotation Editing, PDF Upload, AI Extraction, Final Submission & Evaluation**: Stage 4 connects supplier quotation draft initialization/list/detail reads (`POST/GET /quotations`); editing, withdrawal, AI analysis, Midnight ZK, delivery inspection, audit feeds, and Cardano escrow await later integration stages and surface explicit pending-integration UI states.
+- **PDF Upload, AI Extraction, Final Quotation Submission & Evaluation**: Quotation draft creation/read/edit (`POST/GET/PATCH /quotations`) is connected when an open, anchored tender exists; PDF upload, cancellation, deletion, AI analysis, Midnight ZK, delivery inspection, audit feeds, and Cardano escrow await subsequent integration stages.
 - **Password Reset, Email Change & Organization Detail Editing**: Endpoints pending in backend.

@@ -319,9 +319,14 @@ export function SubmitQuotationPage() {
                 for tender {tender.reference}.
               </p>
               <div className="mt-5 flex flex-wrap gap-3">
-                <Link to={getSupplierQuotationDetailsRoute(existingQuotation.id)}>
+                <Link to={getSupplierEditQuotationRoute(existingQuotation.id)}>
                   <Button variant="primary" size="sm">
-                    View Quotation Draft
+                    Edit Quotation Draft
+                  </Button>
+                </Link>
+                <Link to={getSupplierQuotationDetailsRoute(existingQuotation.id)}>
+                  <Button variant="secondary" size="sm">
+                    View Quotation Details
                   </Button>
                 </Link>
                 <Link to={ROUTES.SUPPLIER_QUOTATIONS}>

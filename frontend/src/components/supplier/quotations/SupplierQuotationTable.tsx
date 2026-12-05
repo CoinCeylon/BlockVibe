@@ -106,6 +106,23 @@ export function SupplierQuotationTable({
                         </Button>
                       </Link>
 
+                      {isDraft && isIntegrationRecord && (
+                        <Link to={getSupplierEditQuotationRoute(quotation.id)}>
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            leftIcon={
+                              <Edit3
+                                className="h-3.5 w-3.5"
+                                aria-hidden="true"
+                              />
+                            }
+                          >
+                            Edit Draft
+                          </Button>
+                        </Link>
+                      )}
+
                       {isDraft && !isIntegrationRecord && (
                         <>
                           <Link to={getSupplierEditQuotationRoute(quotation.id)}>

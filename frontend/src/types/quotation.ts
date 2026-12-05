@@ -188,6 +188,7 @@ export interface QuotationRecord {
   backendItems?: MappedBackendQuotationItem[]
   tenderTitleKnown?: boolean
   tenderDeadlineKnown?: boolean
+  rawUpdatedAt?: string
   supplierInfo: QuotationSupplierInfo
   items: QuotationLineItem[]
   pricing: QuotationPricingSummary
@@ -196,4 +197,38 @@ export interface QuotationRecord {
   eligibilityDeclarations: SupplierEligibilityDeclaration
   progress: QuotationProgressStages
   authorizedPostDeadlineSummary?: AuthorizedPostDeadlineSummary
+}
+
+export interface IntegrationQuotationSpecEntry {
+  key: string
+  value: string
+}
+
+export interface IntegrationQuotationEditItem {
+  existingServerItemId: string | null
+  tenderItemId: string | null
+  description: string
+  quantity: string
+  unitPriceRupees: string
+  lineTotalRupees: string
+  brand: string
+  model: string
+  warrantyMonths: string
+  specifications: IntegrationQuotationSpecEntry[]
+}
+
+export interface IntegrationQuotationEditDraft {
+  expectedUpdatedAt: string
+  supplierName: string
+  quotationReference: string
+  quotationDate: string
+  subtotalRupees: string
+  taxRupees: string
+  discountRupees: string
+  totalPriceRupees: string
+  deliveryDays: string
+  validUntil: string
+  paymentTerms: string
+  persistedItemCount: number
+  items: IntegrationQuotationEditItem[]
 }

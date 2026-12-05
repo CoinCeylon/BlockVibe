@@ -3,6 +3,25 @@ import type {
   ProcurementCategory,
   TenderStatus,
 } from './procurement'
+import type { BackendPublicationState } from './tenderApi'
+
+export interface TenderPublicationStatus {
+  tenderId: string
+  tenderStatus: string
+  ruleVersion: number
+  publicationState: BackendPublicationState
+  ruleCommitment: string | null
+  operationId: string | null
+  operationState: string | null
+  anchorStatus: string | null
+  cardanoTxId: string | null
+  confirmations: number
+  network: string | null
+  explorerUrl: string | null
+  submissionDeadline: string
+  publishedAt: string | null
+  deadlinePassed: boolean
+}
 
 export interface TenderItem {
   id: string

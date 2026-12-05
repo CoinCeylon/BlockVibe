@@ -1,0 +1,100 @@
+import { isAppApiError } from '../services/api/apiErrors'
+import type { QuotationRecord } from '../types/quotation'
+import { extractAuthErrorMessage } from './authErrors'
+
+export type QuotationConflictKind =
+  | 'stale_revision'
+  | 'non_editable'
+  | 'deadline_passed'
+  | 'item_removal_unsupported'
+  | 'other_conflict'
+
+export interface QuotationPatchConflictResolution {
+  kind: QuotationConflictKind
+  message: string
+  latestQuotation: QuotationRecord | null
+  latestFetchError: string | null
+  canContinueEditing: boolean
+}
+
+export function classifyQuotationConflict(
+  detailMessage: string,
+): QuotationConflictKind {
+  const normalized = detailMessage.trim().toLowerCase()
+  if (
+    normalized.includes('quotation changed') ||
+    normalized.includes('reload before editing') ||
+    normalized.includes('stale')
+  ) {
+    return 'stale_revision'
+  }
+  if (
+    normalized.includes('no longer editable') ||
+    normalized.includes('committed quotation') ||
+    normalized.includes('already submitted') ||
+    normalized.includes('confirmed')
+  ) {
+    return 'non_editable'
+  }
+  if (normalized.includes('deadline')) {
+    return 'deadline_passed'
+  }
+  if (normalized.includes('removing quotation items')) {
+    return 'item_removal_unsupported'
+  }
+  return 'other_conflict'
+}
+
+export async function resolveQuotationPatchConflict(params: {
+  error: unknown
+  fetchLatest: () => Promise<QuotationRecord | null>
+}): Promise<QuotationPatchConflictResolution> {
+  const detailMessage = extractAuthErrorMessage(
+    params.error,
+    'The quotation could not be saved due to a revision or workflow conflict.',
+  )
+  const kind = classifyQuotationConflict(detailMessage)
+
+  let latestQuotation: QuotationRecord | null = null
+  let latestFetchError: string | null = null
+
+  try {
+    latestQuotation = await params.fetchLatest()
+    if (!latestQuotation) {
+      latestFetchError =
+        'The latest quotation version could not be retrieved or is no longer accessible.'
+    }
+  } catch (fetchErr) {
+    if (isAppApiError(fetchErr) && fetchErr.details.statusCode === 404) {
+      latestFetchError =
+        'Quotation is no longer available or accessible for your supplier organization.'
+    } else {
+      latestFetchError = extractAuthErrorMessage(
+        fetchErr,
+        'Unable to reload the latest quotation details after the conflict.',
+      )
+    }
+  }
+
+  const isLatestStillEditableDraft = Boolean(
+    latestQuotation &&
+      latestQuotation.backendStatus === 'draft' &&
+      !latestQuotation.submittedAt &&
+      (latestQuotation.submissionSequence === null ||
+        latestQuotation.submissionSequence === undefined),
+  )
+
+  const canContinueEditing =
+    !latestFetchError &&
+    isLatestStillEditableDraft &&
+    kind !== 'deadline_passed' &&
+    kind !== 'non_editable'
+
+  return {
+    kind,
+    message: detailMessage,
+    latestQuotation,
+    latestFetchError,
+    canContinueEditing,
+  }
+}

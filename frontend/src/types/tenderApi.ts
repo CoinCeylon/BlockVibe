@@ -87,6 +87,35 @@ export interface TenderCancelRequestDto {
   reason: string
 }
 
+export type BackendPublicationState =
+  | 'NOT_STARTED'
+  | 'PENDING'
+  | 'RECONCILIATION_REQUIRED'
+  | 'FAILED'
+  | 'CONFIRMED_AWAITING_PUBLICATION'
+  | 'PUBLISHED'
+  | 'CANCELLED'
+  | 'EXPIRED'
+  | 'INCONSISTENT'
+
+export interface PublicationStatusResponseDto {
+  tender_id: string
+  tender_status: string
+  rule_version: number
+  publication_state: BackendPublicationState
+  rule_commitment: string | null
+  operation_id: string | null
+  operation_state: string | null
+  anchor_status: string | null
+  cardano_tx_id: string | null
+  confirmations: number
+  network: string | null
+  explorer_url: string | null
+  submission_deadline: string
+  published_at: string | null
+  deadline_passed: boolean
+}
+
 export interface TenderListQueryParams {
   limit?: number
   offset?: number

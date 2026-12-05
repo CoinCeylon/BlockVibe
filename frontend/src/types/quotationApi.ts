@@ -1,7 +1,36 @@
 export type BackendQuotationStatus = 'draft' | 'accepted' | 'cancelled'
 
+export type BackendQuotationSpecValue = string | number | boolean
+
 export interface QuotationCreateRequestDto {
   tender_id: string
+}
+
+export interface QuotationItemEditRequestDto {
+  tender_item_id: string | null
+  description: string | null
+  quantity: number | null
+  unit_price_minor: number | null
+  line_total_minor: number | null
+  specifications: Record<string, BackendQuotationSpecValue>
+  brand: string | null
+  model: string | null
+  warranty_months: number | null
+}
+
+export interface QuotationEditRequestDto {
+  expected_updated_at: string
+  supplier_name: string | null
+  quotation_reference: string | null
+  quotation_date: string | null
+  subtotal_minor: number | null
+  tax_minor: number | null
+  discount_minor: number | null
+  total_price_minor: number | null
+  delivery_days: number | null
+  valid_until: string | null
+  payment_terms: string | null
+  items: QuotationItemEditRequestDto[]
 }
 
 export interface QuotationItemResponseDto {

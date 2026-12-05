@@ -1,16 +1,23 @@
 import { isIntegrationMode } from '../../config/featureFlags'
-import type { Tender, TenderFormValues } from '../../types/tender'
+import type { UserRole } from '../../types/common'
+import type {
+  Tender,
+  TenderFormValues,
+  TenderPublicationStatus,
+} from '../../types/tender'
 import type { TenderListQueryParams } from '../../types/tenderApi'
 import {
   mapCancelTenderRequest,
   mapFormValuesToCreateRequest,
   mapFormValuesToUpdateRequest,
+  mapPublicationStatusDtoToDomain,
   mapTenderDetailDtoToTender,
   mapTenderSummaryDtoToTender,
 } from '../../utils/tenderMappers'
 import { AppApiError, createModuleNotConfiguredError } from '../api/apiErrors'
 import { authSession } from '../api/authSession'
 import { tenderApi } from '../api/tenderApi'
+import { assertBuyerPublicationAccess } from '../api/tenderApiCore'
 import {
   cancelTender as cancelDemoTender,
   createTender as createDemoTender,
@@ -252,5 +259,19 @@ export const tenderAdapter = {
       )
     }
     return deleteDemoDraft(id)
+  },
+
+  async getTenderPublicationStatus(
+    tenderId: string,
+    options: { role?: UserRole | null } = {},
+    signal?: AbortSignal,
+  ): Promise<TenderPublicationStatus | null> {
+    if (!isIntegrationMode()) {
+      return null
+    }
+
+    assertBuyerPublicationAccess(options.role)
+    const dto = await tenderApi.getPublicationStatus(tenderId, signal)
+    return mapPublicationStatusDtoToDomain(dto)
   },
 }

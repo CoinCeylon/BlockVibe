@@ -1,16 +1,28 @@
+import type { UserRole } from '../types/common'
 import type {
+  IntegrationQuotationEditDraft,
+  IntegrationQuotationEditItem,
+  IntegrationQuotationSpecEntry,
   MappedBackendQuotationItem,
   QuotationRecord,
   QuotationSubmissionStatus,
 } from '../types/quotation'
 import type {
+  BackendQuotationSpecValue,
   BackendQuotationStatus,
   QuotationCreateRequestDto,
   QuotationDetailResponseDto,
+  QuotationEditRequestDto,
+  QuotationItemEditRequestDto,
   QuotationSummaryResponseDto,
 } from '../types/quotationApi'
 import type { Tender } from '../types/tender'
-import { formatLkrFromMinorUnits, minorUnitsToRupees } from './money'
+import {
+  formatLkrFromMinorUnits,
+  minorUnitsToRupees,
+  nullableMinorUnitsToEditableRupeesString,
+  nullableNonNegativeRupeesToMinorUnits,
+} from './money'
 
 const BACKEND_STATUS_MAP: Record<
   BackendQuotationStatus,
@@ -192,6 +204,7 @@ export function mapQuotationSummaryDtoToRecord(
     anonymousLabel: supplierName,
     createdAt: dto.created_at,
     updatedAt: dto.updated_at,
+    rawUpdatedAt: dto.updated_at,
     submittedAt: dto.submitted_at ?? '',
     tenderDeadline: linkedTender?.submissionDeadline ?? '',
     documentStatus:
@@ -336,4 +349,280 @@ export function mapQuotationDetailDtoToRecord(
       paymentTerms: dto.payment_terms ?? 'Not provided',
     },
   }
+}
+
+export function createEmptyIntegrationEditItem(
+  tenderItemId: string | null = null,
+): IntegrationQuotationEditItem {
+  return {
+    existingServerItemId: null,
+    tenderItemId,
+    description: '',
+    quantity: '',
+    unitPriceRupees: '',
+    lineTotalRupees: '',
+    brand: '',
+    model: '',
+    warrantyMonths: '',
+    specifications: [],
+  }
+}
+
+function mapSpecsRecordToEntries(
+  specs: Record<string, unknown>,
+): IntegrationQuotationSpecEntry[] {
+  return Object.entries(specs ?? {}).map(([key, value]) => ({
+    key,
+    value: typeof value === 'string' ? value : String(value),
+  }))
+}
+
+function parseOptionalStrictInt(
+  raw: string,
+  fieldLabel: string,
+): number | null {
+  const trimmed = raw.trim()
+  if (!trimmed) {
+    return null
+  }
+  if (!/^-?\d+$/.test(trimmed)) {
+    throw new Error(`${fieldLabel} must be an integer.`)
+  }
+  const num = Number(trimmed)
+  if (!Number.isSafeInteger(num)) {
+    throw new Error(`${fieldLabel} exceeds safe integer bounds.`)
+  }
+  return num
+}
+
+function mapEntriesToSpecsDto(
+  entries: IntegrationQuotationSpecEntry[],
+): Record<string, BackendQuotationSpecValue> {
+  const result: Record<string, BackendQuotationSpecValue> = {}
+  for (const entry of entries) {
+    const key = entry.key.trim()
+    if (!key) continue
+    const rawVal = entry.value.trim()
+    if (rawVal === 'true') {
+      result[key] = true
+    } else if (rawVal === 'false') {
+      result[key] = false
+    } else if (/^-?\d+$/.test(rawVal)) {
+      const parsedInt = Number(rawVal)
+      result[key] = Number.isSafeInteger(parsedInt) ? parsedInt : rawVal
+    } else {
+      result[key] = rawVal
+    }
+  }
+  return result
+}
+
+function toNullableTrimmedString(value: string): string | null {
+  const trimmed = value.trim()
+  return trimmed.length > 0 ? trimmed : null
+}
+
+export function mapQuotationRecordToEditDraft(
+  quotation: QuotationRecord,
+): IntegrationQuotationEditDraft {
+  const exactUpdatedAt = quotation.rawUpdatedAt ?? quotation.updatedAt
+  const backendItems = quotation.backendItems ?? []
+
+  return {
+    expectedUpdatedAt: exactUpdatedAt,
+    supplierName:
+      quotation.supplierInfo.organizationName === 'Supplier Organization' &&
+      !quotation.quotationDate &&
+      !quotation.nullablePricing?.totalPriceMinor
+        ? ''
+        : quotation.supplierInfo.organizationName === 'Supplier Organization'
+          ? ''
+          : quotation.supplierInfo.organizationName,
+    quotationReference:
+      quotation.quotationReference === quotation.id
+        ? ''
+        : quotation.quotationReference,
+    quotationDate: quotation.quotationDate ?? '',
+    subtotalRupees: nullableMinorUnitsToEditableRupeesString(
+      quotation.nullablePricing?.subtotalMinor,
+    ),
+    taxRupees: nullableMinorUnitsToEditableRupeesString(
+      quotation.nullablePricing?.taxMinor,
+    ),
+    discountRupees: nullableMinorUnitsToEditableRupeesString(
+      quotation.nullablePricing?.discountMinor,
+    ),
+    totalPriceRupees: nullableMinorUnitsToEditableRupeesString(
+      quotation.nullablePricing?.totalPriceMinor,
+    ),
+    deliveryDays:
+      quotation.nullableDeliveryDays !== null &&
+      quotation.nullableDeliveryDays !== undefined
+        ? String(quotation.nullableDeliveryDays)
+        : '',
+    validUntil: quotation.validUntil ?? '',
+    paymentTerms: quotation.nullablePaymentTerms ?? '',
+    persistedItemCount: backendItems.length,
+    items: backendItems.map((item) => ({
+      existingServerItemId: item.id,
+      tenderItemId: item.tenderItemId,
+      description: item.description ?? '',
+      quantity:
+        item.quantity !== null && item.quantity !== undefined
+          ? String(item.quantity)
+          : '',
+      unitPriceRupees: nullableMinorUnitsToEditableRupeesString(
+        item.unitPriceMinor,
+      ),
+      lineTotalRupees: nullableMinorUnitsToEditableRupeesString(
+        item.lineTotalMinor,
+      ),
+      brand: item.brand ?? '',
+      model: item.model ?? '',
+      warrantyMonths:
+        item.warrantyMonths !== null && item.warrantyMonths !== undefined
+          ? String(item.warrantyMonths)
+          : '',
+      specifications: mapSpecsRecordToEntries(item.specifications),
+    })),
+  }
+}
+
+export function mapEditDraftToQuotationEditRequest(
+  draft: IntegrationQuotationEditDraft,
+): QuotationEditRequestDto {
+  const expectedUpdatedAt = draft.expectedUpdatedAt
+  if (!expectedUpdatedAt || !expectedUpdatedAt.trim()) {
+    throw new Error(
+      'Exact server updated_at revision token is required before saving.',
+    )
+  }
+
+  if (draft.items.length < draft.persistedItemCount) {
+    throw new Error(
+      'Removing previously saved quotation items is not supported.',
+    )
+  }
+
+  const mappedItems: QuotationItemEditRequestDto[] = draft.items.map((item) => ({
+    tender_item_id: toNullableTrimmedString(item.tenderItemId ?? ''),
+    description: toNullableTrimmedString(item.description),
+    quantity: parseOptionalStrictInt(item.quantity, 'Quantity'),
+    unit_price_minor: nullableNonNegativeRupeesToMinorUnits(
+      item.unitPriceRupees,
+      'Unit price',
+    ),
+    line_total_minor: nullableNonNegativeRupeesToMinorUnits(
+      item.lineTotalRupees,
+      'Line total',
+    ),
+    specifications: mapEntriesToSpecsDto(item.specifications),
+    brand: toNullableTrimmedString(item.brand),
+    model: toNullableTrimmedString(item.model),
+    warranty_months: parseOptionalStrictInt(
+      item.warrantyMonths,
+      'Warranty months',
+    ),
+  }))
+
+  return {
+    expected_updated_at: expectedUpdatedAt,
+    supplier_name: toNullableTrimmedString(draft.supplierName),
+    quotation_reference: toNullableTrimmedString(draft.quotationReference),
+    quotation_date: toNullableTrimmedString(draft.quotationDate),
+    subtotal_minor: nullableNonNegativeRupeesToMinorUnits(
+      draft.subtotalRupees,
+      'Subtotal',
+    ),
+    tax_minor: nullableNonNegativeRupeesToMinorUnits(draft.taxRupees, 'Tax'),
+    discount_minor: nullableNonNegativeRupeesToMinorUnits(
+      draft.discountRupees,
+      'Discount',
+    ),
+    total_price_minor: nullableNonNegativeRupeesToMinorUnits(
+      draft.totalPriceRupees,
+      'Total price',
+    ),
+    delivery_days: parseOptionalStrictInt(draft.deliveryDays, 'Delivery days'),
+    valid_until: toNullableTrimmedString(draft.validUntil),
+    payment_terms: toNullableTrimmedString(draft.paymentTerms),
+    items: mappedItems,
+  }
+}
+
+export function getIntegrationQuotationEditEligibility(
+  quotation: QuotationRecord | null | undefined,
+  linkedTender: Tender | null | undefined,
+  options: {
+    activeRole?: UserRole | null
+    activeOrganizationId?: string | null
+  } = {},
+): { editable: boolean; reason: string | null } {
+  if (options.activeRole !== 'supplier' || !options.activeOrganizationId) {
+    return {
+      editable: false,
+      reason:
+        'Only authenticated accounts with an active supplier organization membership can edit quotation drafts.',
+    }
+  }
+
+  if (!quotation || !quotation.isIntegrationRecord) {
+    return {
+      editable: false,
+      reason: 'Quotation record is unavailable.',
+    }
+  }
+
+  if (
+    quotation.supplierOrganizationId &&
+    quotation.supplierOrganizationId !== options.activeOrganizationId
+  ) {
+    return {
+      editable: false,
+      reason:
+        'This quotation belongs to a different supplier organization.',
+    }
+  }
+
+  if (
+    quotation.backendStatus !== 'draft' ||
+    quotation.status !== 'Draft' ||
+    Boolean(quotation.submittedAt) ||
+    (quotation.submissionSequence !== null &&
+      quotation.submissionSequence !== undefined)
+  ) {
+    return {
+      editable: false,
+      reason:
+        'Only unconfirmed, unsubmitted draft quotations can be edited.',
+    }
+  }
+
+  if (!quotation.rawUpdatedAt) {
+    return {
+      editable: false,
+      reason:
+        'Exact server revision timestamp (updated_at) is missing. Reload quotation details first.',
+    }
+  }
+
+  if (!linkedTender) {
+    return {
+      editable: false,
+      reason:
+        'Associated tender details are unavailable or the tender is not currently open and anchored.',
+    }
+  }
+
+  const tenderEligibility = isTenderEligibleForQuotationDraft(linkedTender)
+  if (!tenderEligibility.eligible) {
+    return {
+      editable: false,
+      reason:
+        tenderEligibility.reason ??
+        'Only drafts linked to an open, anchored tender with a future deadline can be edited.',
+    }
+  }
+
+  return { editable: true, reason: null }
 }

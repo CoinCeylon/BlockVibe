@@ -156,7 +156,8 @@ export function MyQuotationsPage() {
         {isIntegrationMode && (
           <div className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-xs text-blue-900">
             <span className="font-semibold">Integration Mode:</span> Supplier quotation drafts load from{' '}
-            <span className="font-mono">GET /api/v1/quotations</span>. Editing, item entry, PDF upload, AI extraction, withdrawal, cancellation, and final submission are disabled until those backend stages are implemented.
+            <span className="font-mono">GET /api/v1/quotations</span> and support draft editing via{' '}
+            <span className="font-mono">PATCH /api/v1/quotations/{'{quotation_id}'}</span> when the linked tender is open and anchored. Persisted item removal/reordering, PDF upload, AI extraction, withdrawal, cancellation, and final submission await subsequent backend stages.
           </div>
         )}
 

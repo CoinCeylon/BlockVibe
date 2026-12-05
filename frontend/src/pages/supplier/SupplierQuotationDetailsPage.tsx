@@ -76,7 +76,7 @@ export function SupplierQuotationDetailsPage() {
               Back to My Quotations
             </Button>
           </Link>
-          {quotation?.status === 'Draft' && !isIntegrationRecord && (
+          {quotation?.status === 'Draft' && !quotation.submittedAt && (
             <Link to={getSupplierEditQuotationRoute(quotation.id)}>
               <Button
                 variant="primary"
@@ -170,7 +170,11 @@ export function SupplierQuotationDetailsPage() {
               <span className="font-mono">
                 GET /api/v1/quotations/{quotation.id}
               </span>
-              . Draft editing, item entry, PDF upload, AI extraction, cancellation, and final submission are disabled until future backend stages are connected.
+              . Draft quotations for open, anchored tenders can be edited via{' '}
+              <span className="font-mono">
+                PATCH /api/v1/quotations/{quotation.id}
+              </span>
+              . PDF upload, AI extraction, cancellation, and final submission await subsequent backend stages.
             </div>
           )}
 

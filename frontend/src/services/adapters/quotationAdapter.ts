@@ -1,10 +1,14 @@
 import { isIntegrationMode } from '../../config/featureFlags'
 import type { UserRole } from '../../types/common'
-import type { QuotationRecord } from '../../types/quotation'
+import type {
+  IntegrationQuotationEditDraft,
+  QuotationRecord,
+} from '../../types/quotation'
 import type { QuotationListQueryParams } from '../../types/quotationApi'
 import type { Tender } from '../../types/tender'
 import {
   mapCreateQuotationDraftRequest,
+  mapEditDraftToQuotationEditRequest,
   mapQuotationDetailDtoToRecord,
   mapQuotationSummaryDtoToRecord,
 } from '../../utils/quotationMappers'
@@ -131,6 +135,42 @@ export const quotationAdapter = {
     }
 
     return mapQuotationDetailDtoToRecord(created, resolvedTender)
+  },
+
+  async updateSupplierDraftQuotation(
+    quotationId: string,
+    draft: IntegrationQuotationEditDraft,
+    options: {
+      role?: UserRole | null
+      linkedTender?: Tender | null
+    } = {},
+    signal?: AbortSignal,
+  ): Promise<QuotationRecord> {
+    if (!isIntegrationMode()) {
+      throw createModuleNotConfiguredError(
+        'backend',
+        'Demo mode uses the local quotation store.',
+      )
+    }
+
+    assertSupplierQuotationAccess(options.role)
+    const payload = mapEditDraftToQuotationEditRequest(draft)
+    const updated = await quotationApi.updateDraft(quotationId, payload, signal)
+
+    let resolvedTender = options.linkedTender ?? null
+    if (!resolvedTender) {
+      try {
+        resolvedTender = await tenderAdapter.getTenderById(
+          updated.tender_id,
+          undefined,
+          signal,
+        )
+      } catch {
+        resolvedTender = null
+      }
+    }
+
+    return mapQuotationDetailDtoToRecord(updated, resolvedTender)
   },
 
   async deleteSupplierDraft(id: string, supplierId: string): Promise<void> {

@@ -14,6 +14,7 @@ import { QuotationTable } from '../../components/buyer/quotations/QuotationTable
 import { TenderActivityLog } from '../../components/buyer/tenders/TenderActivityLog'
 import { TenderOverview } from '../../components/buyer/tenders/TenderOverview'
 import { TenderProgressTimeline } from '../../components/buyer/tenders/TenderProgressTimeline'
+import { TenderPublicationStatusCard } from '../../components/buyer/tenders/TenderPublicationStatusCard'
 import { TenderRequirements } from '../../components/buyer/tenders/TenderRequirements'
 import { TenderStatusBadge } from '../../components/buyer/tenders/TenderStatusBadge'
 import { DashboardLayout } from '../../components/layout'
@@ -35,6 +36,7 @@ import {
 import { useAuth } from '../../hooks/useAuth'
 import { useIntegrationMode } from '../../hooks/useIntegrationMode'
 import { useTenderDetails } from '../../hooks/useTenderDetails'
+import { useTenderPublicationStatus } from '../../hooks/useTenderPublicationStatus'
 import { tenderAdapter } from '../../services/adapters/tenderAdapter'
 import { extractAuthErrorMessage } from '../../utils/authErrors'
 import { cn } from '../../utils/cn'
@@ -66,6 +68,13 @@ export function TenderDetailsPage() {
     error,
     reload,
   } = useTenderDetails(id)
+  const {
+    publicationStatus,
+    isLoading: publicationLoading,
+    error: publicationError,
+    isAvailableInCurrentMode: publicationEndpointEnabled,
+    reload: reloadPublicationStatus,
+  } = useTenderPublicationStatus(id)
 
   const [activeTab, setActiveTab] = useState<TenderDetailsTab>('overview')
   const [isPublishing, setIsPublishing] = useState(false)
@@ -112,6 +121,9 @@ export function TenderDetailsPage() {
       )
       setCancelModalOpen(false)
       await reload()
+      if (publicationEndpointEnabled) {
+        await reloadPublicationStatus()
+      }
     } catch (err) {
       setActionError(
         extractAuthErrorMessage(err, 'Unable to cancel draft tender.'),
@@ -281,6 +293,15 @@ export function TenderDetailsPage() {
           </Card>
 
           <TenderProgressTimeline progress={tender.progress} />
+
+          {isIntegrationMode && publicationEndpointEnabled && (
+            <TenderPublicationStatusCard
+              status={publicationStatus}
+              isLoading={publicationLoading}
+              error={publicationError}
+              onRefresh={() => void reloadPublicationStatus()}
+            />
+          )}
 
           {/* Tabs */}
           <div

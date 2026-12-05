@@ -1,8 +1,14 @@
 import type { ProcurementCategory, TenderStatus } from '../types/procurement'
 import { PROCUREMENT_CATEGORIES } from '../types/procurement'
-import type { Tender, TenderFormValues, TenderItem } from '../types/tender'
+import type {
+  Tender,
+  TenderFormValues,
+  TenderItem,
+  TenderPublicationStatus,
+} from '../types/tender'
 import type {
   BackendTenderSpecValue,
+  PublicationStatusResponseDto,
   TenderCancelRequestDto,
   TenderCreateRequestDto,
   TenderCriterionRequestDto,
@@ -482,4 +488,43 @@ export function formatEditableBudgetFromTender(tender: Tender): string {
     return minorUnitsToEditableRupeesString(tender.budgetMinor)
   }
   return String(tender.maxBudget)
+}
+
+export function isValidCardanoTxHash(
+  txId: string | null | undefined,
+): boolean {
+  if (typeof txId !== 'string') return false
+  return /^[0-9a-f]{64}$/i.test(txId.trim())
+}
+
+export function isSafeHttpUrl(url: string | null | undefined): boolean {
+  if (typeof url !== 'string' || !url.trim()) return false
+  return /^https?:\/\/\S+$/i.test(url.trim())
+}
+
+export function mapPublicationStatusDtoToDomain(
+  dto: PublicationStatusResponseDto,
+): TenderPublicationStatus {
+  return {
+    tenderId: dto.tender_id,
+    tenderStatus: dto.tender_status,
+    ruleVersion: dto.rule_version,
+    publicationState: dto.publication_state,
+    ruleCommitment: dto.rule_commitment,
+    operationId: dto.operation_id,
+    operationState: dto.operation_state,
+    anchorStatus: dto.anchor_status,
+    cardanoTxId: dto.cardano_tx_id,
+    confirmations:
+      typeof dto.confirmations === 'number' &&
+      Number.isFinite(dto.confirmations) &&
+      dto.confirmations >= 0
+        ? dto.confirmations
+        : 0,
+    network: dto.network,
+    explorerUrl: dto.explorer_url,
+    submissionDeadline: dto.submission_deadline,
+    publishedAt: dto.published_at,
+    deadlinePassed: Boolean(dto.deadline_passed),
+  }
 }

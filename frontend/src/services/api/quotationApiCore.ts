@@ -2,6 +2,7 @@ import type { UserRole } from '../../types/common'
 import type {
   QuotationCreateRequestDto,
   QuotationDetailResponseDto,
+  QuotationEditRequestDto,
   QuotationListQueryParams,
   QuotationSummaryResponseDto,
 } from '../../types/quotationApi'
@@ -40,7 +41,7 @@ export function assertSupplierQuotationAccess(
 }
 
 export function createQuotationApi(
-  client: Pick<HttpClientInstance, 'get' | 'post'>,
+  client: Pick<HttpClientInstance, 'get' | 'post' | 'patch'>,
 ) {
   return {
     createDraft(
@@ -82,6 +83,22 @@ export function createQuotationApi(
     ): Promise<QuotationDetailResponseDto> {
       return client.get<QuotationDetailResponseDto>(
         `/quotations/${encodeURIComponent(quotationId)}`,
+        {
+          signal,
+          includeOrganizationHeader: true,
+        },
+        MODULE_NAME,
+      )
+    },
+
+    updateDraft(
+      quotationId: string,
+      payload: QuotationEditRequestDto,
+      signal?: AbortSignal,
+    ): Promise<QuotationDetailResponseDto> {
+      return client.patch<QuotationDetailResponseDto, QuotationEditRequestDto>(
+        `/quotations/${encodeURIComponent(quotationId)}`,
+        payload,
         {
           signal,
           includeOrganizationHeader: true,

@@ -76,6 +76,75 @@ export function minorUnitsToEditableRupeesString(minorUnits: number): string {
   return cents === 0 ? String(whole) : `${whole}.${String(cents).padStart(2, '0')}`
 }
 
+/**
+ * Parses a nonnegative LKR rupee amount (zero allowed) into exact integer minor
+ * units using decimal string parsing (never floating-point arithmetic).
+ */
+export function nonNegativeRupeesToMinorUnits(
+  rawRupees: string | number,
+  fieldLabel = 'Amount',
+): number {
+  const normalized =
+    typeof rawRupees === 'number'
+      ? Number.isFinite(rawRupees)
+        ? String(rawRupees)
+        : ''
+      : rawRupees.trim().replace(/,/g, '')
+
+  if (!normalized) {
+    throw new Error(`${fieldLabel} is required.`)
+  }
+
+  const match = LKR_INPUT_PATTERN.exec(normalized)
+  if (!match) {
+    throw new Error(
+      `${fieldLabel} must be a valid nonnegative LKR amount without currency symbols.`,
+    )
+  }
+
+  const [wholePart, fractionPart = ''] = normalized.split('.')
+  if (fractionPart.length > 2) {
+    throw new Error(
+      `${fieldLabel}: enter at most 2 decimal places for LKR.`,
+    )
+  }
+
+  const minorBigInt =
+    BigInt(wholePart) * 100n + BigInt(fractionPart.padEnd(2, '0'))
+
+  if (minorBigInt < 0n || minorBigInt > BigInt(MAX_SAFE_INTEGER_MINOR)) {
+    throw new Error(`${fieldLabel} exceeds supported safe integer limit.`)
+  }
+
+  return Number(minorBigInt)
+}
+
+/**
+ * Parses an optional nonnegative LKR rupee input into integer minor units or null.
+ * Blank strings and null/undefined stay null; "0" parses to integer 0.
+ */
+export function nullableNonNegativeRupeesToMinorUnits(
+  rawRupees: string | number | null | undefined,
+  fieldLabel = 'Amount',
+): number | null {
+  if (rawRupees === null || rawRupees === undefined) {
+    return null
+  }
+  if (typeof rawRupees === 'string' && rawRupees.trim() === '') {
+    return null
+  }
+  return nonNegativeRupeesToMinorUnits(rawRupees, fieldLabel)
+}
+
+export function nullableMinorUnitsToEditableRupeesString(
+  minorUnits: number | null | undefined,
+): string {
+  if (minorUnits === null || minorUnits === undefined) {
+    return ''
+  }
+  return minorUnitsToEditableRupeesString(minorUnits)
+}
+
 export function formatLkrFromMinorUnits(minorUnits: number): string {
   if (!Number.isSafeInteger(minorUnits) || minorUnits < 0) {
     return 'LKR 0'
