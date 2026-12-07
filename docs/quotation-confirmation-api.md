@@ -144,3 +144,34 @@ Registered API operations: 26.
 - Bid commitment and blockchain submission are pending.
 - Concurrent transaction testing remains pending.
 
+
+## Supplier Workflow PostgreSQL Integration
+
+Implementation:
+
+    backend/tests/check_supplier_workflow_db.py
+
+Verification results:
+
+- Real PostgreSQL integration checks: 16/16.
+- Cumulative backend development checks: 550.
+- Temporary database records retained: 0.
+- Blockchain transactions: 0.
+- External AI requests: 0.
+
+The test verifies quotation creation, document storage,
+AI result persistence, supplier editing, confirmation,
+audit records and post-confirmation editing protection.
+
+The test uses a restricted database runtime role,
+an outer rollback-only transaction and temporary
+filesystem storage.
+
+The publication gate is substituted only inside the
+isolated test process. The AI response is synthetic.
+
+No fabricated blockchain evidence is persisted.
+
+Genuine blockchain publication, live AI inference
+and complete HTTP integration remain pending.
+
