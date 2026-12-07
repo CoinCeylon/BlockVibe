@@ -101,6 +101,55 @@ export function useIntegrationQuotationEdit(
     })
   }, [])
 
+  const applyAuthoritativeRevision = useCallback(
+    (nextUpdatedAt: string) => {
+      if (!nextUpdatedAt || !nextUpdatedAt.trim()) return
+      setLatestQuotation((prev) =>
+        prev
+          ? {
+              ...prev,
+              updatedAt: nextUpdatedAt,
+              rawUpdatedAt: nextUpdatedAt,
+            }
+          : prev,
+      )
+      setDraft((prev) =>
+        prev
+          ? {
+              ...prev,
+              expectedUpdatedAt: nextUpdatedAt,
+            }
+          : prev,
+      )
+    },
+    [],
+  )
+
+  const syncRefreshedQuotationFromServer = useCallback(
+    (refreshed: QuotationRecord) => {
+      setLatestQuotation(refreshed)
+      setDraft((prev) => {
+        if (!prev) return mapQuotationRecordToEditDraft(refreshed)
+        const stillEditable =
+          refreshed.backendStatus === 'draft' &&
+          !refreshed.confirmedBy &&
+          !refreshed.submittedAt &&
+          (refreshed.submissionSequence === null ||
+            refreshed.submissionSequence === undefined)
+        if (!stillEditable) {
+          return mapQuotationRecordToEditDraft(refreshed)
+        }
+        return {
+          ...prev,
+          expectedUpdatedAt: refreshed.rawUpdatedAt ?? refreshed.updatedAt,
+          persistedItemCount: refreshed.backendItems?.length ?? prev.persistedItemCount,
+        }
+      })
+      onSavedQuotation?.(refreshed)
+    },
+    [onSavedQuotation],
+  )
+
   const updateDraftField = useCallback(
     <K extends keyof IntegrationQuotationEditDraft>(
       key: K,
@@ -314,6 +363,8 @@ export function useIntegrationQuotationEdit(
     removeUnsavedItem,
     applyLatestRevisionValues,
     keepLocalEditsAgainstLatestRevision,
+    applyAuthoritativeRevision,
+    syncRefreshedQuotationFromServer,
     saveDraft,
   }
 }

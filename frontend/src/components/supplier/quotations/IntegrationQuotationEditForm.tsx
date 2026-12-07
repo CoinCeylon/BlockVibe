@@ -18,6 +18,7 @@ import {
   formatQuotationSummaryTotal,
 } from '../../../utils/quotationMappers'
 import { Badge, Button, Card, CardHeader, CardTitle, Input, Textarea } from '../../ui'
+import { IntegrationQuotationDocumentsPanel } from './IntegrationQuotationDocumentsPanel'
 
 export interface IntegrationQuotationEditFormProps {
   quotation: QuotationRecord
@@ -47,6 +48,8 @@ export function IntegrationQuotationEditForm({
     removeUnsavedItem,
     applyLatestRevisionValues,
     keepLocalEditsAgainstLatestRevision,
+    applyAuthoritativeRevision,
+    syncRefreshedQuotationFromServer,
     saveDraft,
   } = useIntegrationQuotationEdit(quotation, linkedTender, onSaved)
 
@@ -498,6 +501,19 @@ export function IntegrationQuotationEditForm({
         )}
       </Card>
 
+      {/* Private PDF Documents */}
+      <IntegrationQuotationDocumentsPanel
+        quotation={latestQuotation}
+        linkedTender={linkedTender}
+        expectedUpdatedAtOverride={draft.expectedUpdatedAt}
+        onRevisionUpdated={(quotationUpdatedAt) => {
+          applyAuthoritativeRevision(quotationUpdatedAt)
+        }}
+        onQuotationRefreshedAfterConflict={(latest) => {
+          syncRefreshedQuotationFromServer(latest)
+        }}
+      />
+
       {/* Unsupported Stage Notice & Save Actions */}
       <Card variant="muted" padding="md">
         <div className="flex flex-wrap items-center justify-between gap-4">
@@ -506,7 +522,7 @@ export function IntegrationQuotationEditForm({
               Actions Still Pending Future Backend Stages
             </p>
             <p>
-              PDF upload, AI extraction, supplier confirmation, bid commitment generation, Midnight proof submission, cancellation, and draft deletion remain disabled in Integration Mode.
+              AI extraction, supplier confirmation, bid commitment generation, Midnight proof submission, cancellation, and draft deletion remain disabled in Integration Mode.
             </p>
           </div>
 

@@ -6,9 +6,11 @@ import {
   RefreshCw,
   ShieldAlert,
 } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { QuotationStatusBadge } from '../../components/buyer/quotations/QuotationStatusBadge'
 import { DashboardLayout } from '../../components/layout'
+import { IntegrationQuotationDocumentsPanel } from '../../components/supplier/quotations/IntegrationQuotationDocumentsPanel'
 import { QuotationProgressTimeline } from '../../components/supplier/quotations/QuotationProgressTimeline'
 import {
   Badge,
@@ -25,6 +27,8 @@ import {
   ROUTES,
 } from '../../constants/routes'
 import { useQuotationDetails } from '../../hooks/useQuotationDetails'
+import { tenderAdapter } from '../../services/adapters/tenderAdapter'
+import type { Tender } from '../../types/tender'
 import { calculateItemSubtotal } from '../../utils/quotationCalculations'
 import {
   formatNullableDateOnly,
@@ -52,6 +56,30 @@ export function SupplierQuotationDetailsPage() {
   } = useQuotationDetails(id)
 
   const isIntegrationRecord = Boolean(quotation?.isIntegrationRecord)
+  const quotationTenderId = isIntegrationRecord ? quotation?.tenderId : undefined
+  const [linkedTender, setLinkedTender] = useState<Tender | null>(null)
+
+  useEffect(() => {
+    if (!quotationTenderId) return
+    const controller = new AbortController()
+    let active = true
+
+    tenderAdapter
+      .getTenderById(quotationTenderId, undefined, controller.signal)
+      .then((found) => {
+        if (!active) return
+        setLinkedTender(found)
+      })
+      .catch(() => {
+        if (!active) return
+        setLinkedTender(null)
+      })
+
+    return () => {
+      active = false
+      controller.abort()
+    }
+  }, [quotationTenderId])
 
   return (
     <DashboardLayout
@@ -76,7 +104,9 @@ export function SupplierQuotationDetailsPage() {
               Back to My Quotations
             </Button>
           </Link>
-          {quotation?.status === 'Draft' && !quotation.submittedAt && (
+          {quotation?.status === 'Draft' &&
+            !quotation.submittedAt &&
+            !quotation.confirmedBy && (
             <Link to={getSupplierEditQuotationRoute(quotation.id)}>
               <Button
                 variant="primary"
@@ -174,7 +204,11 @@ export function SupplierQuotationDetailsPage() {
               <span className="font-mono">
                 PATCH /api/v1/quotations/{quotation.id}
               </span>
-              . PDF upload, AI extraction, cancellation, and final submission await subsequent backend stages.
+              , and support private PDF uploads via{' '}
+              <span className="font-mono">
+                /api/v1/quotations/{quotation.id}/documents
+              </span>
+              . AI extraction, cancellation, and final submission await subsequent backend stages.
             </div>
           )}
 
@@ -394,6 +428,7 @@ export function SupplierQuotationDetailsPage() {
 
           {/* Delivery, Documents & Eligibility / Integration Metadata */}
           {isIntegrationRecord ? (
+            <>
             <div className="grid gap-6 lg:grid-cols-2">
               <Card variant="default" padding="md">
                 <CardHeader>
@@ -452,7 +487,7 @@ export function SupplierQuotationDetailsPage() {
                     Supporting Documents &amp; AI Extraction
                   </p>
                   <p className="mt-1 text-xs text-[#64748B]">
-                    PDF upload, AI extraction, and document confirmation await future backend integration stages.
+                    Private PDF documents are managed in the section below. AI extraction and supplier confirmation await future backend integration stages.
                   </p>
                 </div>
               </Card>
@@ -504,6 +539,18 @@ export function SupplierQuotationDetailsPage() {
                 </p>
               </Card>
             </div>
+
+            <IntegrationQuotationDocumentsPanel
+              quotation={quotation}
+              linkedTender={linkedTender}
+              onRevisionUpdated={() => {
+                void refresh()
+              }}
+              onQuotationRefreshedAfterConflict={() => {
+                void refresh()
+              }}
+            />
+            </>
           ) : (
             <div className="grid gap-6 lg:grid-cols-2">
               <Card variant="default" padding="md">

@@ -2,6 +2,7 @@ import { isIntegrationMode } from '../../config/featureFlags'
 import type { UserRole } from '../../types/common'
 import type {
   IntegrationQuotationEditDraft,
+  QuotationBackendDocumentRecord,
   QuotationRecord,
 } from '../../types/quotation'
 import type { QuotationListQueryParams } from '../../types/quotationApi'
@@ -10,6 +11,7 @@ import {
   mapCreateQuotationDraftRequest,
   mapEditDraftToQuotationEditRequest,
   mapQuotationDetailDtoToRecord,
+  mapQuotationDocumentDtoToRecord,
   mapQuotationSummaryDtoToRecord,
 } from '../../utils/quotationMappers'
 import { createModuleNotConfiguredError } from '../api/apiErrors'
@@ -171,6 +173,58 @@ export const quotationAdapter = {
     }
 
     return mapQuotationDetailDtoToRecord(updated, resolvedTender)
+  },
+
+  async listSupplierQuotationDocuments(
+    quotationId: string,
+    options: { role?: UserRole | null } = {},
+    signal?: AbortSignal,
+  ): Promise<QuotationBackendDocumentRecord[]> {
+    if (!isIntegrationMode()) {
+      return []
+    }
+
+    assertSupplierQuotationAccess(options.role)
+    const docs = await quotationApi.listDocuments(quotationId, signal)
+    return docs.map(mapQuotationDocumentDtoToRecord)
+  },
+
+  async uploadSupplierQuotationDocument(
+    quotationId: string,
+    params: {
+      file: File | Blob
+      filename?: string
+      expectedUpdatedAt: string
+    },
+    options: {
+      role?: UserRole | null
+      signal?: AbortSignal
+      onUploadProgress?: (percent: number) => void
+    } = {},
+  ): Promise<{
+    document: QuotationBackendDocumentRecord
+    quotationUpdatedAt: string
+  }> {
+    if (!isIntegrationMode()) {
+      throw createModuleNotConfiguredError(
+        'backend',
+        'Demo mode uses in-browser session file previews instead of backend PDF uploads.',
+      )
+    }
+
+    assertSupplierQuotationAccess(options.role)
+    const result = await quotationApi.uploadDocument(
+      quotationId,
+      params,
+      {
+        signal: options.signal,
+        onUploadProgress: options.onUploadProgress,
+      },
+    )
+    return {
+      document: mapQuotationDocumentDtoToRecord(result.document),
+      quotationUpdatedAt: result.quotation_updated_at,
+    }
   },
 
   async deleteSupplierDraft(id: string, supplierId: string): Promise<void> {

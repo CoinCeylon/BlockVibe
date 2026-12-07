@@ -56,7 +56,7 @@ export function RecentQuotations({ quotations }: RecentQuotationsProps) {
               ? getDeadlineRemainingInfo(quotation.tenderDeadline)
               : null
             const targetRoute =
-              quotation.status === 'Draft'
+              quotation.status === 'Draft' && !quotation.confirmedBy
                 ? getSupplierEditQuotationRoute(quotation.id)
                 : getSupplierQuotationDetailsRoute(quotation.id)
 
@@ -88,7 +88,7 @@ export function RecentQuotations({ quotations }: RecentQuotationsProps) {
 
                 <Link to={targetRoute}>
                   <Button variant="outline" size="sm">
-                    {quotation.status === 'Draft'
+                    {quotation.status === 'Draft' && !quotation.confirmedBy
                       ? isIntegrationRecord
                         ? 'Edit Draft'
                         : 'Continue Draft'

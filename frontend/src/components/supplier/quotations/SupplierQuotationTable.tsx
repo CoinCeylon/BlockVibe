@@ -106,7 +106,7 @@ export function SupplierQuotationTable({
                         </Button>
                       </Link>
 
-                      {isDraft && isIntegrationRecord && (
+                      {isDraft && isIntegrationRecord && !quotation.confirmedBy && (
                         <Link to={getSupplierEditQuotationRoute(quotation.id)}>
                           <Button
                             variant="secondary"

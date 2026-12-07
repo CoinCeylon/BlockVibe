@@ -2,10 +2,13 @@ import type { UserRole } from '../../types/common'
 import type {
   QuotationCreateRequestDto,
   QuotationDetailResponseDto,
+  QuotationDocumentResponseDto,
+  QuotationDocumentUploadResponseDto,
   QuotationEditRequestDto,
   QuotationListQueryParams,
   QuotationSummaryResponseDto,
 } from '../../types/quotationApi'
+import { buildQuotationDocumentUploadFormData } from '../../utils/quotationDocumentValidation'
 import { AppApiError } from './apiErrors'
 import { authSession } from './authSession'
 import type { HttpClientInstance } from './httpClientCore'
@@ -102,6 +105,50 @@ export function createQuotationApi(
         {
           signal,
           includeOrganizationHeader: true,
+        },
+        MODULE_NAME,
+      )
+    },
+
+    listDocuments(
+      quotationId: string,
+      signal?: AbortSignal,
+    ): Promise<QuotationDocumentResponseDto[]> {
+      return client.get<QuotationDocumentResponseDto[]>(
+        `/quotations/${encodeURIComponent(quotationId)}/documents`,
+        {
+          signal,
+          includeOrganizationHeader: true,
+        },
+        MODULE_NAME,
+      )
+    },
+
+    uploadDocument(
+      quotationId: string,
+      params: {
+        file: File | Blob
+        filename?: string
+        expectedUpdatedAt: string
+      },
+      options?: {
+        signal?: AbortSignal
+        onUploadProgress?: (percent: number) => void
+      },
+    ): Promise<QuotationDocumentUploadResponseDto> {
+      const formData = buildQuotationDocumentUploadFormData(
+        params.file,
+        params.expectedUpdatedAt,
+        params.filename,
+      )
+
+      return client.post<QuotationDocumentUploadResponseDto, FormData>(
+        `/quotations/${encodeURIComponent(quotationId)}/documents`,
+        formData,
+        {
+          signal: options?.signal,
+          includeOrganizationHeader: true,
+          onUploadProgress: options?.onUploadProgress,
         },
         MODULE_NAME,
       )

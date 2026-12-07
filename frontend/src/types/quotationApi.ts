@@ -59,6 +59,7 @@ export interface QuotationSummaryResponseDto {
   created_at: string
   updated_at: string
   submitted_at: string | null
+  confirmed_by?: string | null
 }
 
 export interface QuotationDetailResponseDto extends QuotationSummaryResponseDto {
@@ -77,4 +78,19 @@ export interface QuotationDetailResponseDto extends QuotationSummaryResponseDto 
 export interface QuotationListQueryParams {
   limit?: number
   offset?: number
+}
+
+export interface QuotationDocumentResponseDto {
+  id: string
+  quotation_id: string
+  original_filename: string
+  content_type: 'application/pdf'
+  file_size_bytes: number
+  document_hash: string
+  created_at: string
+}
+
+export interface QuotationDocumentUploadResponseDto {
+  document: QuotationDocumentResponseDto
+  quotation_updated_at: string
 }

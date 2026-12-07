@@ -182,6 +182,7 @@ export interface QuotationRecord {
   quotationDate?: string | null
   validUntil?: string | null
   submissionSequence?: number | null
+  confirmedBy?: string | null
   nullablePricing?: NullableQuotationPricingMinor
   nullableDeliveryDays?: number | null
   nullablePaymentTerms?: string | null
@@ -231,4 +232,14 @@ export interface IntegrationQuotationEditDraft {
   paymentTerms: string
   persistedItemCount: number
   items: IntegrationQuotationEditItem[]
+}
+
+export interface QuotationBackendDocumentRecord {
+  id: string
+  quotationId: string
+  originalFilename: string
+  contentType: 'application/pdf'
+  fileSizeBytes: number
+  documentHash: string
+  createdAt: string
 }

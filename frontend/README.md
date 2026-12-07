@@ -98,12 +98,15 @@ All supplier quotation endpoints require `Authorization: Bearer ACCESS_TOKEN` an
 | `GET` | `/quotations?limit=50&offset=0` | List supplier organization quotation summaries ordered newest-first (`200 OK`, `limit` 1–100) | Supplier |
 | `GET` | `/quotations/{quotation_id}` | Fetch `QuotationDetailResponse` including nullable financials and `items` array (`200 OK`, `404` when missing or owned by another supplier org) | Owning Supplier |
 | `PATCH` | `/quotations/{quotation_id}` | Save complete editable draft snapshot (`QuotationEditRequest`) guarded by exact `expected_updated_at` timestamp (`200 OK`, `409` on stale revision or non-editable state) | Owning Supplier |
+| `POST` | `/quotations/{quotation_id}/documents` | Upload a private quotation PDF (`multipart/form-data` with `file` and exact `expected_updated_at`; returns `document` metadata & `quotation_updated_at`) (`201 Created`) | Owning Supplier |
+| `GET` | `/quotations/{quotation_id}/documents` | List quotation PDF metadata (`id`, `original_filename`, `content_type`, `file_size_bytes`, `document_hash`, `created_at`) without exposing storage paths (`200 OK`) | Owning Supplier |
 
-### Stage 4 & Quotation Editing Behavior & Restrictions
+### Stage 4 & Quotation Editing / Document Behavior & Restrictions
 - **Complete Snapshot & Nullable Fields**: `PATCH /quotations/{quotation_id}` submits all 12 top-level editable fields (using explicit `null` for blank optional fields and integer `0` when entered) and omits client-controlled status, ownership, commitment, and item `id`/`position` fields.
-- **Timestamp Revision Protection**: The exact backend `updated_at` string (including microsecond fractional precision and timezone offset) is preserved untouched and sent as `expected_updated_at`. On HTTP `409`, the UI fetches `GET /quotations/{quotation_id}` cleanly, preserves unsaved edits for user review, and never auto-resubmits.
+- **Timestamp Revision Protection**: The exact backend `updated_at` string (including microsecond fractional precision and timezone offset) is preserved untouched and sent as `expected_updated_at` on both draft edits and PDF uploads; successful PDF uploads update the stored revision from `quotation_updated_at`. On HTTP `409`, the UI fetches `GET /quotations/{quotation_id}` cleanly, preserves state for user review, and never auto-resubmits.
+- **Private PDF Constraints**: Maximum `20 MiB` per PDF, maximum `5` documents per quotation, `application/pdf` and `%PDF-` signature validation, editable unconfirmed drafts (`confirmed_by === null`) linked to open anchored tenders only, and no client-side storage paths or download URLs.
 - **Item Editing & Financial Rules**: Existing item positions can be updated and new rows appended; removing previously saved rows or reordering is blocked. Financial & date validation checks nonnegative safe integers, positive item quantities (`1–1,000,000`), line totals (`quantity * unit_price_minor`), subtotal matches, final total (`subtotal + tax - discount`), and `valid_until >= quotation_date`, while permitting incomplete drafts.
-- **Disabled Mutations**: Live quotation draft creation & live quotation editing depend on genuinely open, anchored tenders; PDF upload, AI extraction, withdrawal, cancellation, deletion, final submission, tender publication execution, and buyer/auditor quotation inspection await future backend integration stages.
+- **Disabled Mutations**: Live quotation draft creation, editing, and PDF upload depend on genuinely open, anchored tenders; AI extraction, withdrawal, cancellation, deletion, final submission, tender publication execution, and buyer/auditor quotation inspection await future backend integration stages.
 
 ## Session & Token Management (Temporary Stage 1 Strategy)
 
@@ -121,5 +124,5 @@ All supplier quotation endpoints require `Authorization: Bearer ACCESS_TOKEN` an
 
 - **Tender Publication Execution & Blockchain Anchoring**: `GET /tenders/{tender_id}/publication` provides read-only buyer status tracking (`NOT_STARTED`, `PENDING`, `PUBLISHED`, etc.); buyer-facing publication execution mutations remain disabled in Integration Mode.
 - **Published Tender Cancellation & Hard Deletion**: Not supported by backend APIs.
-- **PDF Upload, AI Extraction, Final Quotation Submission & Evaluation**: Quotation draft creation/read/edit (`POST/GET/PATCH /quotations`) is connected when an open, anchored tender exists; PDF upload, cancellation, deletion, AI analysis, Midnight ZK, delivery inspection, audit feeds, and Cardano escrow await subsequent integration stages.
+- **AI Extraction, Final Quotation Submission & Evaluation**: Quotation draft creation/read/edit and private PDF uploads (`POST/GET/PATCH /quotations`, `POST/GET /quotations/{id}/documents`) are connected when an open, anchored tender exists; AI extraction, cancellation, deletion, final submission, Midnight ZK, delivery inspection, audit feeds, and Cardano escrow await subsequent integration stages.
 - **Password Reset, Email Change & Organization Detail Editing**: Endpoints pending in backend.

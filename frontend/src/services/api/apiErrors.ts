@@ -184,7 +184,11 @@ export function normalizeAxiosError(
         : status === 403
           ? 'You do not have permission to access or modify this resource.'
           : status === 409
-            ? 'This action conflicts with the current account or resource state.'
+        ? 'This action conflicts with the current account or resource state.'
+        : status === 413
+          ? 'Upload size exceeds the 20 MiB maximum PDF limit.'
+          : status === 415
+            ? 'Only application/pdf files are supported.'
             : status === 429
               ? 'Too many requests. Please wait a moment before trying again.'
               : status === 503

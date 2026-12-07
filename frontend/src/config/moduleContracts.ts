@@ -22,7 +22,7 @@ export const MODULE_CONTRACTS: Record<
     confirmedHealthPath: '/auth/me',
     contractConfirmed: true,
     missingContractNote:
-      'Auth, Tender Drafts, read-only Publication Status (GET /tenders/{id}/publication), and Supplier Quotation Draft create/read/edit (POST/GET/PATCH /quotations) confirmed; publication execution, final quotation submission, AI, Midnight, and Cardano APIs remain pending.',
+      'Auth, Tender Drafts, read-only Publication Status (GET /tenders/{id}/publication), and Supplier Quotation Draft create/read/edit/PDF documents (POST/GET/PATCH /quotations, POST/GET /quotations/{id}/documents) confirmed; publication execution, AI extraction, final quotation submission, Midnight, and Cardano APIs remain pending.',
   },
   ai: {
     key: 'ai',
