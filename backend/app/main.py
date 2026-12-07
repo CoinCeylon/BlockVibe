@@ -6,6 +6,10 @@ from app.api.auth import router as auth_router
 from app.core.database import check_database_connection
 from app.api.auth_sessions import router as auth_sessions_router
 
+from app.api.documents import (
+    router as documents_router,
+    DocumentUploadLimitMiddleware,
+)
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from app.api.onboarding import router as onboarding_router
@@ -23,7 +27,7 @@ app = FastAPI(
     ),
     version="0.1.0"
 )
-
+app.add_middleware(DocumentUploadLimitMiddleware)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
@@ -53,6 +57,7 @@ app.include_router(onboarding_router)
 app.include_router(auth_sessions_router)
 app.include_router(profile_router)
 app.include_router(quotations_router)
+app.include_router(documents_router)
 app.include_router(tenders_router)
 
 @app.get("/")
