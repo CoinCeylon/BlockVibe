@@ -1,4 +1,4 @@
-
+﻿
 from datetime import date, datetime
 from typing import Any, Literal
 from uuid import UUID
@@ -95,6 +95,8 @@ class QuotationSummaryResponse(BaseModel):
     updated_at: datetime
 
     submitted_at: datetime | None
+
+    confirmed_by: UUID | None = None
 
 
 # ==================================================

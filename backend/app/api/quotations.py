@@ -180,3 +180,74 @@ def update_quotation_endpoint(
         quotation_id=quotation_id,
         request=request,
     )
+
+
+# ==================================================
+# CONFIRM SUPPLIER QUOTATION
+# ==================================================
+
+from fastapi import HTTPException
+
+from app.schemas.quotation_confirmation import (
+    QuotationConfirmRequest,
+    QuotationConfirmationResponse,
+)
+
+from app.services.quotation_confirmation import (
+    confirm_quotation,
+)
+
+from app.services.document_storage import (
+    PrivatePDFStorage,
+    DocumentStorageError,
+)
+
+from app.services.document_service import (
+    storage_http_error,
+)
+
+
+@router.post(
+    "/{quotation_id}/confirm",
+    response_model=QuotationConfirmationResponse,
+)
+def confirm_quotation_endpoint(
+    quotation_id: UUID,
+    request: QuotationConfirmRequest,
+    response: Response,
+
+    context: OrganizationContext = Depends(
+        require_supplier
+    ),
+
+    db: Session = Depends(get_db),
+):
+
+    response.headers["Cache-Control"] = "no-store"
+
+    try:
+
+        storage = PrivatePDFStorage.from_env()
+
+    except DocumentStorageError as exc:
+
+        raise storage_http_error(exc) from None
+
+    try:
+
+        return confirm_quotation(
+            db=db,
+            context=context,
+            quotation_id=quotation_id,
+            request=request,
+            storage=storage,
+        )
+
+    except HTTPException as exc:
+
+        exc.headers = {
+            **(exc.headers or {}),
+            "Cache-Control": "no-store",
+        }
+
+        raise
