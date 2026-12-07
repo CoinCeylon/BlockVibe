@@ -325,3 +325,42 @@ Registered API operations: 26.
 The recovery tests use mocked database and blockchain
 operations. No actual transaction was submitted.
 
+
+## Untouched Pending Operation Resumption
+
+Implementation:
+
+    backend/app/services/publication_resume.py
+
+The publication orchestrator now provides a shared
+execution function for new and resumed publications.
+
+An existing pending operation may be resumed only when:
+
+- The buyer owns the tender.
+- The expected rule version matches.
+- The submission deadline has not passed.
+- The tender remains an unpublished draft.
+- The operation has never been attempted.
+- No transaction ID has been recorded.
+- The current procurement payload matches the
+  originally committed payload.
+
+The original commitment and operation are reused.
+
+The execution phase claims the operation before
+external blockchain submission.
+
+Previously attempted or uncertain operations
+must not be blindly resubmitted.
+
+## Verification
+
+Publication resumption tests: 11/11.
+Combined regression tests: 80/80.
+Cumulative backend development checks: 561.
+Registered API operations: 26.
+
+Live blockchain resumption and concurrency
+verification remain pending.
+

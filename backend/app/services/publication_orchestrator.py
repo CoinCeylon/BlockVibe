@@ -17,6 +17,7 @@ from app.models import Tender
 from app.integrations.cardano import CardanoClient
 
 from app.services.publication_prepare import (
+    PreparedRuleAnchor,
     prepare_rule_anchor,
 )
 
@@ -134,6 +135,37 @@ async def publish_new_tender(
 
         build_rule_payload=build_rule_payload,
     )
+
+    return await execute_prepared_rule_anchor(
+        context,
+        tender_id,
+        expected_rule_version,
+        prepared=prepared,
+        cardano=cardano,
+        build_rule_payload=build_rule_payload,
+    )
+
+
+async def execute_prepared_rule_anchor(
+    context: OrganizationContext,
+    tender_id: UUID,
+    expected_rule_version: int,
+    *,
+    prepared: PreparedRuleAnchor,
+    cardano: CardanoClient,
+    build_rule_payload: Callable[[Session, Tender], dict],
+) -> PublishedTender:
+
+    # Only trusted backend preparation records are accepted.
+
+    if (
+        prepared.tender_id != tender_id
+        or prepared.rule_version != expected_rule_version
+    ):
+        raise HTTPException(
+            409,
+            "Prepared publication revision mismatch.",
+        )
 
     # PHASE 3: Claim the operation.
     #
