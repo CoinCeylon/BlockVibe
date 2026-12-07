@@ -284,3 +284,44 @@ only. Interrupted operations require reconciliation.
 
 Mocked orchestration tests do not constitute
 successful live blockchain publication.
+
+## Known-Transaction Recovery
+
+Implementation:
+
+    backend/app/services/publication_recovery.py
+
+The recovery service loads an existing uncertain rule
+anchor operation and validates its stored commitment,
+ownership, operation identity and transaction ID.
+
+The existing transaction is independently verified
+through the Cardano transport adapter.
+
+Verified evidence is persisted using the existing
+publication outcome service.
+
+Recovery never submits a replacement transaction.
+
+Successful recovery leaves the tender in draft status
+with a confirmed rule anchor, awaiting finalization.
+
+## Recovery Verification
+
+Known-transaction recovery tests: 9/9.
+Combined regression tests: 93/93.
+Cumulative backend development checks: 534.
+Registered API operations: 26.
+
+## Outstanding Recovery Requirements
+
+- Authenticated Cardano operation lookup.
+- Recovery when the transaction ID is unknown.
+- Resumption of untouched pending operations.
+- Final procurement rule payload agreement.
+- Buyer-facing publication and recovery endpoints.
+- Genuine Cardano Preprod tender publication.
+
+The recovery tests use mocked database and blockchain
+operations. No actual transaction was submitted.
+
