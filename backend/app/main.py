@@ -1,4 +1,4 @@
-
+﻿
 from fastapi import FastAPI, HTTPException
 from sqlalchemy.exc import SQLAlchemyError
 from app.api.auth import router as auth_router
@@ -18,6 +18,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
 from app.api.tenders import router as tenders_router
 from app.api.quotations import router as quotations_router
+
+from app.api.extractions import router as extractions_router
 
 app = FastAPI(
     title="FairTender AI API",
@@ -58,6 +60,7 @@ app.include_router(auth_sessions_router)
 app.include_router(profile_router)
 app.include_router(quotations_router)
 app.include_router(documents_router)
+app.include_router(extractions_router)
 app.include_router(tenders_router)
 
 @app.get("/")
