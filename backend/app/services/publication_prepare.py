@@ -136,10 +136,19 @@ def prepare_rule_anchor(
 
         # Build the trusted backend rule payload.
 
-        raw_payload = build_rule_payload(
-            db,
-            tender,
-        )
+        try:
+
+            raw_payload = build_rule_payload(
+                db,
+                tender,
+            )
+
+        except ValueError:
+
+            raise HTTPException(
+                422,
+                "Unsupported or invalid procurement rules.",
+            ) from None
 
         if (
             type(raw_payload) is not dict

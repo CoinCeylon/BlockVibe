@@ -255,3 +255,202 @@ def get_publication_status_endpoint(
         context=context,
         tender_id=tender_id,
     )
+
+
+# ==================================================
+# PUBLISH TENDER
+# ==================================================
+
+import asyncio
+import os
+
+from fastapi import HTTPException
+
+from app.integrations.cardano import (
+    CardanoClient,
+    CardanoConfig,
+    CardanoError,
+)
+
+from app.schemas.publication import TenderPublishRequest
+
+from app.services.publication_dispatcher import (
+    dispatch_publication,
+)
+
+from app.services.rule_payload import (
+    PAYLOAD_VERSION,
+    build_draft_rule_payload,
+)
+
+
+def publication_http_error(status_code, detail):
+
+    return HTTPException(
+        status_code=status_code,
+        detail=detail,
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+async def execute_publication_request(
+    config,
+    context,
+    tender_id,
+    expected_rule_version,
+):
+
+    async with CardanoClient(config) as cardano:
+
+        return await dispatch_publication(
+            context,
+            tender_id,
+            expected_rule_version,
+            cardano=cardano,
+            build_rule_payload=build_draft_rule_payload,
+        )
+
+
+@router.post(
+    "/{tender_id}/publish",
+    response_model=PublicationStatusResponse,
+)
+def publish_tender_endpoint(
+    tender_id: UUID,
+    request: TenderPublishRequest,
+    response: Response,
+    context: OrganizationContext = Depends(
+        require_buyer
+    ),
+    auth_db: Session = Depends(get_db),
+):
+
+    response.headers["Cache-Control"] = "no-store"
+
+    try:
+
+        # Verify ownership before contacting Cardano.
+
+        current = get_publication_status(
+            auth_db,
+            context,
+            tender_id,
+        )
+
+        if current.rule_version != request.expected_rule_version:
+
+            raise publication_http_error(
+                409,
+                "Tender revision conflict.",
+            )
+
+        # Already published tenders are idempotent.
+        # No Cardano connection is needed.
+
+        if current.publication_state == "PUBLISHED":
+
+            return current
+
+        if current.deadline_passed:
+
+            raise publication_http_error(
+                409,
+                "Tender submission deadline has passed.",
+            )
+
+        if current.publication_state not in (
+            "NOT_STARTED",
+            "PENDING",
+            "RECONCILIATION_REQUIRED",
+            "CONFIRMED_AWAITING_PUBLICATION",
+        ):
+
+            raise publication_http_error(
+                409,
+                "Tender publication state requires review.",
+            )
+
+        # Default-disabled integration gate.
+        # Enable only for an approved payload version.
+
+        if os.environ.get(
+            "FAIRTENDER_APPROVED_RULE_PAYLOAD_VERSION"
+        ) != PAYLOAD_VERSION:
+
+            raise publication_http_error(
+                503,
+                "Tender publication is not enabled.",
+            )
+
+        # Validate service configuration before
+        # creating blockchain operation records.
+
+        try:
+
+            config = CardanoConfig.from_env()
+
+        except ValueError:
+
+            raise publication_http_error(
+                503,
+                "Cardano service is not configured.",
+            ) from None
+
+    except HTTPException as exc:
+
+        exc.headers = {
+            **(exc.headers or {}),
+            "Cache-Control": "no-store",
+        }
+
+        raise
+
+    finally:
+
+        # Release the authentication database session.
+        # Publication phases use their own sessions.
+
+        auth_db.close()
+
+    try:
+
+        # The synchronous FastAPI endpoint runs in a
+        # worker thread. The async Cardano client is
+        # created and closed inside this event loop.
+
+        return asyncio.run(
+            execute_publication_request(
+                config,
+                context,
+                tender_id,
+                request.expected_rule_version,
+            )
+        )
+
+    except CardanoError as exc:
+
+        if exc.requires_reconciliation:
+
+            raise publication_http_error(
+                409,
+                "Blockchain operation requires reconciliation. "
+                "Refresh publication status.",
+            ) from None
+
+        # A read failure or rejection does not clear
+        # uncertainty from any previous submission.
+
+        raise publication_http_error(
+            503,
+            "Cardano operation unavailable. "
+            "Refresh publication status.",
+        ) from None
+
+    except HTTPException as exc:
+
+        exc.headers = {
+            **(exc.headers or {}),
+            "Cache-Control": "no-store",
+        }
+
+        raise
