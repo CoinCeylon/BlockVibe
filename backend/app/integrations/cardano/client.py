@@ -4,7 +4,17 @@ from pydantic import ValidationError
 
 from .config import CardanoConfig
 
+from .escrow_schemas import (
+    EscrowAuthorizationEnvelope,
+    EscrowLockRequest,
+    EscrowTenderRequest,
+    EscrowLockReceipt,
+    EscrowStatus,
+    EscrowOperationEvidence,
+)
+
 from .schemas import (
+    AnchorOperationEvidence,
     AnchorKind,
     AnchorReceipt,
     AnchorRequest,
@@ -218,6 +228,126 @@ class CardanoClient:
                 operation=operation,
                 http_status=status,
             )
+
+        # Anchor lookup failures never authorize
+        # transaction resubmission.
+
+        if (
+            operation == "get_anchor_operation"
+            and not mutation
+        ):
+
+            lookup_errors = {
+                (404, "OPERATION_NOT_FOUND"):
+                    "Cardano anchor operation not found",
+
+                (500, "ANCHOR_JOURNAL_INVALID"):
+                    "Cardano anchor journal evidence is invalid",
+            }
+
+            lookup_message = (
+                lookup_errors.get((status, code))
+                if isinstance(code, str)
+                else None
+            )
+
+            if lookup_message is not None:
+
+                return CardanoTransportError(
+                    lookup_message,
+                    code=code,
+                    outcome="READ_FAILED",
+                    operation=operation,
+                    http_status=status,
+                )
+
+        escrow_operations = (
+            "lock_escrow",
+            "release_escrow",
+            "refund_escrow",
+            "get_escrow_status",
+            "get_escrow_operation",
+        )
+
+        if (
+            operation in escrow_operations
+            and isinstance(code, str)
+        ):
+
+            # Preserve known pre-execution validation
+            # errors without trusting arbitrary messages.
+
+            pre_execution_errors = {
+                "lock_escrow": {
+                    "INVALID_TENDER_ID",
+                    "INVALID_ANCHORS",
+                    "WALLET_MISMATCH",
+                },
+
+                "release_escrow": {
+                    "INVALID_TENDER_ID",
+                },
+
+                "refund_escrow": {
+                    "INVALID_TENDER_ID",
+                },
+
+                "get_escrow_status": {
+                    "INVALID_TENDER_ID",
+                },
+
+                "get_escrow_operation": {
+                    "INVALID_TENDER_ID",
+                },
+            }
+
+            if (
+                status == 400
+                and code in pre_execution_errors[operation]
+            ):
+
+                return CardanoValidationError(
+                    "Invalid escrow request",
+                    code=code,
+                    outcome=rejected_outcome,
+                    operation=operation,
+                    http_status=status,
+                )
+
+
+            # A missing record or an unavailable escrow
+            # does not resolve previous uncertainty.
+
+            escrow_errors = {
+                (404, "ESCROW_NOT_FOUND"),
+                (404, "OPERATION_NOT_FOUND"),
+                (409, "ESCROW_NOT_LOCKED"),
+                (409, "RELEASE_DEADLINE"),
+                (409, "REFUND_TOO_EARLY"),
+                (409, "ESCROW_OUTPUT_UNVERIFIED"),
+                (409, "ESCROW_UNVERIFIED"),
+                (409, "SETTLEMENT_UNVERIFIED"),
+            }
+
+            if (status, code) in escrow_errors:
+
+                error_type = (
+                    CardanoUncertainOutcomeError
+                    if mutation
+                    else CardanoTransportError
+                )
+
+                return error_type(
+                    "Cardano escrow request did not complete",
+                    code=code,
+                    outcome=(
+                        "UNCERTAIN"
+                        if mutation
+                        else "READ_FAILED"
+                    ),
+                    operation=operation,
+                    http_status=status,
+                )
 
         # Unknown or ambiguous submission errors
         # must never become definitive failures.
@@ -444,3 +574,376 @@ class CardanoClient:
             )
 
         return receipt
+
+
+    async def get_anchor_operation(
+        self,
+        kind: AnchorKind,
+        digest: str,
+    ) -> AnchorOperationEvidence:
+
+        operation = "get_anchor_operation"
+
+        try:
+
+            request = AnchorRequest(
+                kind=kind,
+                digest=digest,
+            )
+
+        except ValidationError:
+
+            raise CardanoValidationError(
+                "Invalid anchor operation request",
+                code="INVALID_COMMITMENT",
+                outcome="READ_FAILED",
+                operation=operation,
+            ) from None
+
+        evidence = await self._request(
+            "POST",
+            "/v1/anchors/operation",
+            operation=operation,
+            response_model=AnchorOperationEvidence,
+            payload=request.model_dump(),
+            authenticated=True,
+            mutation=False,
+        )
+
+        if (
+            evidence.kind != request.kind
+            or evidence.commitment != request.digest
+        ):
+
+            raise self._response_error(
+                operation,
+                mutation=False,
+                message=(
+                    "Anchor operation evidence "
+                    "does not match request"
+                ),
+                http_status=200,
+            )
+
+        return evidence
+
+
+    async def lock_escrow(
+        self,
+        authorization: EscrowAuthorizationEnvelope | dict,
+        rule_tx: str,
+        frozen_tx: str,
+    ) -> EscrowLockReceipt:
+
+        operation = "lock_escrow"
+
+        try:
+
+            request = EscrowLockRequest(
+                authorization=authorization,
+                rule_tx=rule_tx,
+                frozen_tx=frozen_tx,
+            )
+
+        except ValidationError:
+
+            raise CardanoValidationError(
+                "Invalid escrow lock request",
+                code="INVALID_ESCROW_REQUEST",
+                outcome="NOT_SUBMITTED",
+                operation=operation,
+            ) from None
+
+        receipt = await self._request(
+            "POST",
+            "/v1/escrow/lock",
+            operation=operation,
+            response_model=EscrowLockReceipt,
+            payload=request.model_dump(),
+            authenticated=True,
+            mutation=True,
+        )
+
+        # All signed terms must match, not just the
+        # tender identity and payment amount.
+
+        if (
+            receipt.terms
+            != request.authorization.payload
+        ):
+
+            raise self._response_error(
+                operation,
+                mutation=True,
+                message=(
+                    "Escrow receipt does not match "
+                    "the authorized payment terms"
+                ),
+                http_status=200,
+            )
+
+        return receipt
+
+
+    @staticmethod
+    def _escrow_tender_request(
+        tender_id: str,
+        operation: str,
+        *,
+        mutation: bool,
+        expected_lock: EscrowLockReceipt | None = None,
+    ) -> EscrowTenderRequest:
+
+        try:
+
+            request = EscrowTenderRequest(
+                tender_id=tender_id,
+            )
+
+            if expected_lock is not None:
+
+                if not isinstance(
+                    expected_lock,
+                    EscrowLockReceipt,
+                ):
+
+                    raise ValueError(
+                        "Invalid expected lock receipt"
+                    )
+
+                if (
+                    expected_lock.terms.tender_id
+                    != request.tender_id
+                ):
+
+                    raise ValueError(
+                        "Expected lock tender mismatch"
+                    )
+
+        except (ValidationError, ValueError):
+
+            raise CardanoValidationError(
+                "Invalid escrow tender reference",
+                code="INVALID_ESCROW_REQUEST",
+                outcome=(
+                    "NOT_SUBMITTED"
+                    if mutation
+                    else "READ_FAILED"
+                ),
+                operation=operation,
+            ) from None
+
+        return request
+
+
+    def _validate_escrow_reference(
+        self,
+        result: EscrowStatus,
+        expected_lock: EscrowLockReceipt | None,
+        operation: str,
+        *,
+        mutation: bool,
+    ) -> None:
+
+        if expected_lock is None:
+
+            return
+
+        if (
+            result.escrow_tx_id
+                != expected_lock.escrow_tx_id
+
+            or result.escrow_output_index
+                != expected_lock.escrow_output_index
+
+            or result.amount_lovelace
+                != expected_lock.amount_lovelace
+        ):
+
+            raise self._response_error(
+                operation,
+                mutation=mutation,
+                message=(
+                    "Escrow evidence does not match "
+                    "the expected lock reference"
+                ),
+                http_status=200,
+            )
+
+        expected_recipient = None
+
+        if result.status == "RELEASED":
+
+            expected_recipient = (
+                expected_lock.terms.supplier_address
+            )
+
+        elif result.status == "REFUNDED":
+
+            expected_recipient = (
+                expected_lock.terms.buyer_address
+            )
+
+        if (
+            expected_recipient is not None
+            and result.recipient != expected_recipient
+        ):
+
+            raise self._response_error(
+                operation,
+                mutation=mutation,
+                message=(
+                    "Settlement recipient does not "
+                    "match the expected payment terms"
+                ),
+                http_status=200,
+            )
+
+
+    async def _settle_escrow(
+        self,
+        tender_id: str,
+        *,
+        action: str,
+        expected_lock: EscrowLockReceipt | None,
+    ) -> EscrowStatus:
+
+        if action not in ("release", "refund"):
+
+            raise ValueError(
+                "Unsupported escrow settlement action"
+            )
+
+        operation = action + "_escrow"
+
+        request = self._escrow_tender_request(
+            tender_id,
+            operation,
+            mutation=True,
+            expected_lock=expected_lock,
+        )
+
+        result = await self._request(
+            "POST",
+            "/v1/escrow/" + action,
+            operation=operation,
+            response_model=EscrowStatus,
+            payload=request.model_dump(),
+            authenticated=True,
+            mutation=True,
+        )
+
+        expected_status = (
+            "RELEASED"
+            if action == "release"
+            else "REFUNDED"
+        )
+
+        if result.status != expected_status:
+
+            raise self._response_error(
+                operation,
+                mutation=True,
+                message=(
+                    "Escrow settlement outcome does "
+                    "not match the requested action"
+                ),
+                http_status=200,
+            )
+
+        self._validate_escrow_reference(
+            result,
+            expected_lock,
+            operation,
+            mutation=True,
+        )
+
+        return result
+
+
+    async def release_escrow(
+        self,
+        tender_id: str,
+        *,
+        expected_lock: EscrowLockReceipt | None = None,
+    ) -> EscrowStatus:
+
+        return await self._settle_escrow(
+            tender_id,
+            action="release",
+            expected_lock=expected_lock,
+        )
+
+
+    async def refund_escrow(
+        self,
+        tender_id: str,
+        *,
+        expected_lock: EscrowLockReceipt | None = None,
+    ) -> EscrowStatus:
+
+        return await self._settle_escrow(
+            tender_id,
+            action="refund",
+            expected_lock=expected_lock,
+        )
+
+
+    async def get_escrow_status(
+        self,
+        tender_id: str,
+        *,
+        expected_lock: EscrowLockReceipt | None = None,
+    ) -> EscrowStatus:
+
+        operation = "get_escrow_status"
+
+        request = self._escrow_tender_request(
+            tender_id,
+            operation,
+            mutation=False,
+            expected_lock=expected_lock,
+        )
+
+        result = await self._request(
+            "POST",
+            "/v1/escrow/status",
+            operation=operation,
+            response_model=EscrowStatus,
+            payload=request.model_dump(),
+            authenticated=True,
+            mutation=False,
+        )
+
+        self._validate_escrow_reference(
+            result,
+            expected_lock,
+            operation,
+            mutation=False,
+        )
+
+        return result
+
+
+    async def get_escrow_operation(
+        self,
+        tender_id: str,
+    ) -> EscrowOperationEvidence:
+
+        operation = "get_escrow_operation"
+
+        request = self._escrow_tender_request(
+            tender_id,
+            operation,
+            mutation=False,
+        )
+
+        return await self._request(
+            "POST",
+            "/v1/escrow/operation",
+            operation=operation,
+            response_model=EscrowOperationEvidence,
+            payload=request.model_dump(),
+            authenticated=True,
+            mutation=False,
+        )
