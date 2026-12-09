@@ -6,6 +6,7 @@ import { authSession } from '../services/api/authSession'
 import type {
   IntegrationQuotationEditDraft,
   IntegrationQuotationEditItem,
+  QuotationExtractionResult,
   QuotationRecord,
 } from '../types/quotation'
 import type { Tender } from '../types/tender'
@@ -14,10 +15,8 @@ import {
   resolveQuotationPatchConflict,
   type QuotationPatchConflictResolution,
 } from '../utils/quotationConflict'
-import {
-  validateIntegrationQuotationDraft,
-  type IntegrationQuotationEditValidationResult,
-} from '../utils/quotationEditValidation'
+import { validateIntegrationQuotationDraft, type IntegrationQuotationEditValidationResult } from '../utils/quotationEditValidation'
+import { mergeExtractionResultIntoDraft } from '../utils/quotationExtraction'
 import {
   createEmptyIntegrationEditItem,
   getIntegrationQuotationEditEligibility,
@@ -148,6 +147,20 @@ export function useIntegrationQuotationEdit(
       onSavedQuotation?.(refreshed)
     },
     [onSavedQuotation],
+  )
+
+  const applyExtractedResultToDraft = useCallback(
+    (result: QuotationExtractionResult) => {
+      setDraft((prev) =>
+        prev ? mergeExtractionResultIntoDraft(prev, result) : prev,
+      )
+      setSaveError(null)
+      setSaveSuccessMessage(
+        'AI extracted values copied into the draft form below. Review and correct any highlighted fields, then click "Save Quotation Draft" to persist via PATCH.',
+      )
+      clearValidation()
+    },
+    [clearValidation],
   )
 
   const updateDraftField = useCallback(
@@ -365,6 +378,7 @@ export function useIntegrationQuotationEdit(
     keepLocalEditsAgainstLatestRevision,
     applyAuthoritativeRevision,
     syncRefreshedQuotationFromServer,
+    applyExtractedResultToDraft,
     saveDraft,
   }
 }

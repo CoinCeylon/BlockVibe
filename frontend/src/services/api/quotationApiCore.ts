@@ -1,5 +1,7 @@
 import type { UserRole } from '../../types/common'
 import type {
+  ExtractionAttemptResponseDto,
+  ExtractionStartRequestDto,
   QuotationCreateRequestDto,
   QuotationDetailResponseDto,
   QuotationDocumentResponseDto,
@@ -9,6 +11,7 @@ import type {
   QuotationSummaryResponseDto,
 } from '../../types/quotationApi'
 import { buildQuotationDocumentUploadFormData } from '../../utils/quotationDocumentValidation'
+import { EXTRACTION_REQUEST_TIMEOUT_MS } from '../../utils/quotationExtraction'
 import { AppApiError } from './apiErrors'
 import { authSession } from './authSession'
 import type { HttpClientInstance } from './httpClientCore'
@@ -149,6 +152,39 @@ export function createQuotationApi(
           signal: options?.signal,
           includeOrganizationHeader: true,
           onUploadProgress: options?.onUploadProgress,
+        },
+        MODULE_NAME,
+      )
+    },
+
+    listDocumentExtractions(
+      quotationId: string,
+      documentId: string,
+      signal?: AbortSignal,
+    ): Promise<ExtractionAttemptResponseDto[]> {
+      return client.get<ExtractionAttemptResponseDto[]>(
+        `/quotations/${encodeURIComponent(quotationId)}/documents/${encodeURIComponent(documentId)}/extractions`,
+        {
+          signal,
+          includeOrganizationHeader: true,
+        },
+        MODULE_NAME,
+      )
+    },
+
+    extractDocument(
+      quotationId: string,
+      documentId: string,
+      payload: ExtractionStartRequestDto,
+      signal?: AbortSignal,
+    ): Promise<ExtractionAttemptResponseDto> {
+      return client.post<ExtractionAttemptResponseDto, ExtractionStartRequestDto>(
+        `/quotations/${encodeURIComponent(quotationId)}/documents/${encodeURIComponent(documentId)}/extract`,
+        payload,
+        {
+          signal,
+          includeOrganizationHeader: true,
+          timeoutMs: EXTRACTION_REQUEST_TIMEOUT_MS,
         },
         MODULE_NAME,
       )

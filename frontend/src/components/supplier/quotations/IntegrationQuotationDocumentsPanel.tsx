@@ -5,12 +5,13 @@ import {
   FileText,
   Lock,
   RefreshCw,
-  Sparkles,
 } from 'lucide-react'
 import { useAuth } from '../../../hooks/useAuth'
+import { useDocumentExtractions } from '../../../hooks/useDocumentExtractions'
 import { useQuotationDocuments } from '../../../hooks/useQuotationDocuments'
 import type {
   QuotationBackendDocumentRecord,
+  QuotationExtractionResult,
   QuotationRecord,
 } from '../../../types/quotation'
 import type { Tender } from '../../../types/tender'
@@ -19,9 +20,11 @@ import {
   MAX_QUOTATION_DOCUMENTS,
   MAX_QUOTATION_PDF_BYTES,
 } from '../../../utils/quotationDocumentValidation'
+import { getDocumentExtractionEligibility } from '../../../utils/quotationExtraction'
 import {
   formatNullableIsoTimestamp,
   getIntegrationQuotationDocumentUploadEligibility,
+  getIntegrationQuotationEditEligibility,
 } from '../../../utils/quotationMappers'
 import {
   Badge,
@@ -32,6 +35,7 @@ import {
   FileUpload,
   Spinner,
 } from '../../ui'
+import { DocumentExtractionSection } from './DocumentExtractionSection'
 
 export interface IntegrationQuotationDocumentsPanelProps {
   quotation: QuotationRecord
@@ -42,6 +46,7 @@ export interface IntegrationQuotationDocumentsPanelProps {
     uploadedDoc: QuotationBackendDocumentRecord,
   ) => void
   onQuotationRefreshedAfterConflict?: (latest: QuotationRecord) => void
+  onApplyExtractionToDraft?: (result: QuotationExtractionResult) => void
 }
 
 export function IntegrationQuotationDocumentsPanel({
@@ -50,6 +55,7 @@ export function IntegrationQuotationDocumentsPanel({
   expectedUpdatedAtOverride,
   onRevisionUpdated,
   onQuotationRefreshedAfterConflict,
+  onApplyExtractionToDraft,
 }: IntegrationQuotationDocumentsPanelProps) {
   const { user, activeOrganization } = useAuth()
   const activeRole = activeOrganization?.role ?? user?.role ?? null
@@ -81,10 +87,35 @@ export function IntegrationQuotationDocumentsPanel({
       }
     : quotation
 
+  const {
+    attemptsByDocId,
+    loadingDocIds,
+    loadErrorByDocId,
+    extractingDocId,
+    extractErrorByDocId,
+    conflictState: extractionConflictState,
+    clearConflict: clearExtractionConflict,
+    refreshDocumentExtractions,
+    triggerExtraction,
+  } = useDocumentExtractions(quotation.id, documents, {
+    quotation: effectiveQuotation,
+    linkedTender,
+    onQuotationRefreshedAfterConflict,
+  })
+
   const uploadEligibility = getIntegrationQuotationDocumentUploadEligibility(
     effectiveQuotation,
     linkedTender,
     documents.length,
+    {
+      activeRole,
+      activeOrganizationId: activeOrgId,
+    },
+  )
+
+  const editEligibility = getIntegrationQuotationEditEligibility(
+    effectiveQuotation,
+    linkedTender,
     {
       activeRole,
       activeOrganizationId: activeOrgId,
@@ -119,16 +150,6 @@ export function IntegrationQuotationDocumentsPanel({
             type="button"
             variant="outline"
             size="sm"
-            disabled
-            title="AI document extraction is pending future backend integration."
-            leftIcon={<Sparkles className="h-3.5 w-3.5" aria-hidden="true" />}
-          >
-            AI Extraction (Pending API)
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
             disabled={isLoading || isUploading}
             onClick={() => void refreshDocuments()}
             leftIcon={<RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />}
@@ -146,7 +167,7 @@ export function IntegrationQuotationDocumentsPanel({
         . Maximum 20 MiB per PDF and {MAX_QUOTATION_DOCUMENTS} documents per quotation. Uploaded files cannot be overwritten or deleted, and private storage paths remain hidden.
       </p>
 
-      {conflictState && (
+      {(conflictState || extractionConflictState) && (
         <div
           role="alert"
           className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-900"
@@ -158,18 +179,23 @@ export function IntegrationQuotationDocumentsPanel({
             />
             <div>
               <p className="font-semibold">
-                {conflictState.kind === 'stale_revision'
+                {(conflictState ?? extractionConflictState)?.kind === 'stale_revision'
                   ? 'Quotation Revision Changed — Latest State Reloaded'
-                  : 'Upload Blocked (HTTP 409 Conflict)'}
+                  : 'Action Blocked (HTTP 409 Conflict)'}
               </p>
-              <p className="mt-0.5">{conflictState.message}</p>
+              <p className="mt-0.5">
+                {(conflictState ?? extractionConflictState)?.message}
+              </p>
             </div>
           </div>
           <Button
             type="button"
             variant="outline"
             size="sm"
-            onClick={clearConflict}
+            onClick={() => {
+              clearConflict()
+              clearExtractionConflict()
+            }}
           >
             Dismiss
           </Button>
@@ -267,34 +293,71 @@ export function IntegrationQuotationDocumentsPanel({
         </div>
       ) : (
         <ul className="space-y-2.5">
-          {documents.map((doc) => (
-            <li
-              key={doc.id}
-              className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 text-xs"
-            >
-              <div className="flex min-w-0 items-start gap-3">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#0F172A] text-[#10B981]">
-                  <FileText className="h-4 w-4" aria-hidden="true" />
-                </span>
-                <div className="min-w-0">
-                  <p className="truncate font-semibold text-[#0F172A]">
-                    {doc.originalFilename}
-                  </p>
-                  <p className="mt-0.5 text-[11px] text-[#64748B]">
-                    {doc.contentType} · {formatDocumentByteSize(doc.fileSizeBytes)} ·
-                    Uploaded {formatNullableIsoTimestamp(doc.createdAt, 'Not recorded')}
-                  </p>
-                  <p className="mt-1 font-mono text-[11px] text-[#64748B] break-all">
-                    SHA-256: {doc.documentHash}
-                  </p>
-                </div>
-              </div>
+          {documents.map((doc) => {
+            const docAttempts = attemptsByDocId[doc.id] ?? []
+            const docExtractEligibility = getDocumentExtractionEligibility({
+              quotation: effectiveQuotation,
+              linkedTender,
+              attempts: docAttempts,
+              activeRole,
+              activeOrganizationId: activeOrgId,
+            })
 
-              <Badge variant="emerald" size="sm">
-                Private Storage Recorded
-              </Badge>
-            </li>
-          ))}
+            return (
+              <li
+                key={doc.id}
+                className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 text-xs"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="flex min-w-0 items-start gap-3">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#0F172A] text-[#10B981]">
+                      <FileText className="h-4 w-4" aria-hidden="true" />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="truncate font-semibold text-[#0F172A]">
+                        {doc.originalFilename}
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-[#64748B]">
+                        {doc.contentType} ·{' '}
+                        {formatDocumentByteSize(doc.fileSizeBytes)} · Uploaded{' '}
+                        {formatNullableIsoTimestamp(doc.createdAt, 'Not recorded')}
+                      </p>
+                      <p className="mt-1 font-mono text-[11px] text-[#64748B] break-all">
+                        SHA-256: {doc.documentHash}
+                      </p>
+                    </div>
+                  </div>
+
+                  <Badge variant="emerald" size="sm">
+                    Private Storage Recorded
+                  </Badge>
+                </div>
+
+                <DocumentExtractionSection
+                  quotationId={quotation.id}
+                  attempts={docAttempts}
+                  isLoadingHistory={Boolean(loadingDocIds[doc.id])}
+                  loadError={loadErrorByDocId[doc.id] ?? null}
+                  isExtractingThisDoc={extractingDocId === doc.id}
+                  anyExtractionInFlight={extractingDocId !== null}
+                  extractError={extractErrorByDocId[doc.id] ?? null}
+                  eligibility={docExtractEligibility}
+                  canEditDraftInParent={editEligibility.editable}
+                  onTriggerExtraction={() =>
+                    void triggerExtraction(
+                      doc.id,
+                      effectiveQuotation.rawUpdatedAt ??
+                        effectiveQuotation.updatedAt,
+                    )
+                  }
+                  onRefreshHistory={() =>
+                    void refreshDocumentExtractions(doc.id)
+                  }
+                  onApplyToEditForm={onApplyExtractionToDraft}
+                />
+              </li>
+            )
+          })}
         </ul>
       )}
     </Card>

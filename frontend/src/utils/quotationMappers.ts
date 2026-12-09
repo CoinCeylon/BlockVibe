@@ -553,7 +553,7 @@ export function mapEditDraftToQuotationEditRequest(
   }
 }
 
-function evaluateEditableIntegrationDraft(
+export function evaluateEditableIntegrationDraft(
   quotation: QuotationRecord | null | undefined,
   linkedTender: Tender | null | undefined,
   actionLabel: string,

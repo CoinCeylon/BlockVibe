@@ -50,6 +50,7 @@ export function IntegrationQuotationEditForm({
     keepLocalEditsAgainstLatestRevision,
     applyAuthoritativeRevision,
     syncRefreshedQuotationFromServer,
+    applyExtractedResultToDraft,
     saveDraft,
   } = useIntegrationQuotationEdit(quotation, linkedTender, onSaved)
 
@@ -501,7 +502,7 @@ export function IntegrationQuotationEditForm({
         )}
       </Card>
 
-      {/* Private PDF Documents */}
+      {/* Private PDF Documents & AI Extraction */}
       <IntegrationQuotationDocumentsPanel
         quotation={latestQuotation}
         linkedTender={linkedTender}
@@ -511,6 +512,9 @@ export function IntegrationQuotationEditForm({
         }}
         onQuotationRefreshedAfterConflict={(latest) => {
           syncRefreshedQuotationFromServer(latest)
+        }}
+        onApplyExtractionToDraft={(result) => {
+          applyExtractedResultToDraft(result)
         }}
       />
 
@@ -522,7 +526,7 @@ export function IntegrationQuotationEditForm({
               Actions Still Pending Future Backend Stages
             </p>
             <p>
-              AI extraction, supplier confirmation, bid commitment generation, Midnight proof submission, cancellation, and draft deletion remain disabled in Integration Mode.
+              Supplier confirmation, final quotation submission, bid commitment generation, Midnight proof submission, cancellation, and draft deletion remain disabled in Integration Mode.
             </p>
           </div>
 

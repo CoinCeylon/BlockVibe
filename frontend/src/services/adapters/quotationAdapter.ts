@@ -3,10 +3,15 @@ import type { UserRole } from '../../types/common'
 import type {
   IntegrationQuotationEditDraft,
   QuotationBackendDocumentRecord,
+  QuotationExtractionAttempt,
   QuotationRecord,
 } from '../../types/quotation'
 import type { QuotationListQueryParams } from '../../types/quotationApi'
 import type { Tender } from '../../types/tender'
+import {
+  mapExtractionAttemptDtoToRecord,
+  mapExtractionStartRequest,
+} from '../../utils/quotationExtraction'
 import {
   mapCreateQuotationDraftRequest,
   mapEditDraftToQuotationEditRequest,
@@ -225,6 +230,50 @@ export const quotationAdapter = {
       document: mapQuotationDocumentDtoToRecord(result.document),
       quotationUpdatedAt: result.quotation_updated_at,
     }
+  },
+
+  async listSupplierDocumentExtractions(
+    quotationId: string,
+    documentId: string,
+    options: { role?: UserRole | null } = {},
+    signal?: AbortSignal,
+  ): Promise<QuotationExtractionAttempt[]> {
+    if (!isIntegrationMode()) {
+      return []
+    }
+
+    assertSupplierQuotationAccess(options.role)
+    const list = await quotationApi.listDocumentExtractions(
+      quotationId,
+      documentId,
+      signal,
+    )
+    return list.map(mapExtractionAttemptDtoToRecord)
+  },
+
+  async extractSupplierDocument(
+    quotationId: string,
+    documentId: string,
+    expectedUpdatedAt: string,
+    options: { role?: UserRole | null } = {},
+    signal?: AbortSignal,
+  ): Promise<QuotationExtractionAttempt> {
+    if (!isIntegrationMode()) {
+      throw createModuleNotConfiguredError(
+        'backend',
+        'Demo mode uses mockAiService instead of backend extraction endpoints.',
+      )
+    }
+
+    assertSupplierQuotationAccess(options.role)
+    const payload = mapExtractionStartRequest(expectedUpdatedAt)
+    const attempt = await quotationApi.extractDocument(
+      quotationId,
+      documentId,
+      payload,
+      signal,
+    )
+    return mapExtractionAttemptDtoToRecord(attempt)
   },
 
   async deleteSupplierDraft(id: string, supplierId: string): Promise<void> {

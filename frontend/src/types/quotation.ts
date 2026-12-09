@@ -243,3 +243,62 @@ export interface QuotationBackendDocumentRecord {
   documentHash: string
   createdAt: string
 }
+
+export type QuotationExtractionStatus =
+  | 'processing'
+  | 'extracted'
+  | 'needs_review'
+  | 'failed'
+
+export type QuotationExtractionReviewStatus = 'pending' | 'reviewed'
+
+export interface QuotationExtractionItem {
+  description: string | null
+  quantity: number | null
+  unitPriceMinor: number | null
+  lineTotalMinor: number | null
+  specifications: Record<string, unknown> | null
+  brand: string | null
+  model: string | null
+  warrantyMonths: number | null
+}
+
+export interface QuotationExtractionValidationWarning {
+  field: string
+  code: string
+  message: string
+}
+
+export interface QuotationExtractionResult {
+  schemaVersion: '1.0'
+  quotationId: string
+  tenderId: string
+  supplierName: string | null
+  quotationReference: string | null
+  quotationDate: string | null
+  currency: 'LKR' | null
+  items: QuotationExtractionItem[] | null
+  subtotalMinor: number | null
+  taxMinor: number | null
+  discountMinor: number | null
+  totalPriceMinor: number | null
+  deliveryDays: number | null
+  validUntil: string | null
+  paymentTerms: string | null
+  extractionConfidence: number | null
+  validationWarnings: QuotationExtractionValidationWarning[]
+  extractionStatus: 'extracted' | 'needs_review' | 'failed'
+  missingFields: string[]
+}
+
+export interface QuotationExtractionAttempt {
+  extractionId: string
+  documentId: string
+  quotationId: string
+  extractionStatus: QuotationExtractionStatus
+  reviewStatus: QuotationExtractionReviewStatus
+  result: QuotationExtractionResult | null
+  processingTimeMs: number | null
+  errorCode: string | null
+  completedAt: string | null
+}

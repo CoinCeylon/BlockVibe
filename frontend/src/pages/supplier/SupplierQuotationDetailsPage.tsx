@@ -204,11 +204,11 @@ export function SupplierQuotationDetailsPage() {
               <span className="font-mono">
                 PATCH /api/v1/quotations/{quotation.id}
               </span>
-              , and support private PDF uploads via{' '}
+              , support private PDF uploads via{' '}
               <span className="font-mono">
                 /api/v1/quotations/{quotation.id}/documents
               </span>
-              . AI extraction, cancellation, and final submission await subsequent backend stages.
+              , and support backend-proxied AI extraction. Supplier confirmation, cancellation, and final submission await subsequent backend stages.
             </div>
           )}
 
@@ -487,7 +487,7 @@ export function SupplierQuotationDetailsPage() {
                     Supporting Documents &amp; AI Extraction
                   </p>
                   <p className="mt-1 text-xs text-[#64748B]">
-                    Private PDF documents are managed in the section below. AI extraction and supplier confirmation await future backend integration stages.
+                    Private PDF documents and backend-proxied AI extraction history are managed in the section below. Supplier confirmation and final submission await future backend integration stages.
                   </p>
                 </div>
               </Card>

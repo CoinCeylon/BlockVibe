@@ -22,7 +22,7 @@ export const MODULE_CONTRACTS: Record<
     confirmedHealthPath: '/auth/me',
     contractConfirmed: true,
     missingContractNote:
-      'Auth, Tender Drafts, read-only Publication Status (GET /tenders/{id}/publication), and Supplier Quotation Draft create/read/edit/PDF documents (POST/GET/PATCH /quotations, POST/GET /quotations/{id}/documents) confirmed; publication execution, AI extraction, final quotation submission, Midnight, and Cardano APIs remain pending.',
+      'Auth, Tender Drafts, read-only Publication Status (GET /tenders/{id}/publication), and Supplier Quotation Draft create/read/edit/PDF documents/AI extraction (POST/GET/PATCH /quotations, /documents, /extract) confirmed; publication execution, supplier confirmation, final quotation submission, Midnight, and Cardano APIs remain pending.',
   },
   ai: {
     key: 'ai',
@@ -30,7 +30,7 @@ export const MODULE_CONTRACTS: Record<
     confirmedHealthPath: null,
     contractConfirmed: false,
     missingContractNote:
-      'Awaiting AI extraction/comparison request, job polling, and confidence schema in ai/.',
+      'Supplier quotation PDF extraction runs via FastAPI POST /quotations/{id}/documents/{doc_id}/extract; buyer-side batch AI analysis and comparison APIs remain pending.',
   },
   midnight: {
     key: 'midnight',

@@ -94,3 +94,65 @@ export interface QuotationDocumentUploadResponseDto {
   document: QuotationDocumentResponseDto
   quotation_updated_at: string
 }
+
+export type BackendExtractionStatus =
+  | 'processing'
+  | 'extracted'
+  | 'needs_review'
+  | 'failed'
+
+export type BackendExtractionReviewStatus = 'pending' | 'reviewed'
+
+export interface ExtractionStartRequestDto {
+  expected_updated_at: string
+}
+
+export interface AiExtractionItemDto {
+  description: string | null
+  quantity: number | null
+  unit_price_minor: number | null
+  line_total_minor: number | null
+  specifications: Record<string, unknown> | null
+  brand: string | null
+  model: string | null
+  warranty_months: number | null
+}
+
+export interface AiValidationErrorDto {
+  field: string
+  code: string
+  message: string
+}
+
+export interface AiExtractionResultDto {
+  schema_version: '1.0'
+  quotation_id: string
+  tender_id: string
+  supplier_name: string | null
+  quotation_reference: string | null
+  quotation_date: string | null
+  currency: 'LKR' | null
+  items: AiExtractionItemDto[] | null
+  subtotal_minor: number | null
+  tax_minor: number | null
+  discount_minor: number | null
+  total_price_minor: number | null
+  delivery_days: number | null
+  valid_until: string | null
+  payment_terms: string | null
+  extraction_confidence: number | null
+  validation_errors: AiValidationErrorDto[]
+  extraction_status: 'extracted' | 'needs_review' | 'failed'
+}
+
+export interface ExtractionAttemptResponseDto {
+  extraction_id: string
+  document_id: string
+  quotation_id: string
+  extraction_status: BackendExtractionStatus
+  review_status: BackendExtractionReviewStatus
+  result: AiExtractionResultDto | null
+  processing_time_ms: number | null
+  error_code: string | null
+  completed_at: string | null
+}

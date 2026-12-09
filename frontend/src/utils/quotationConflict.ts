@@ -8,6 +8,7 @@ export type QuotationConflictKind =
   | 'deadline_passed'
   | 'item_removal_unsupported'
   | 'document_limit'
+  | 'extraction_restricted'
   | 'other_conflict'
 
 export interface QuotationPatchConflictResolution {
@@ -26,9 +27,17 @@ export function classifyQuotationConflict(
     normalized.includes('quotation changed') ||
     normalized.includes('reload before editing') ||
     normalized.includes('reload before uploading') ||
+    normalized.includes('reload before extraction') ||
     normalized.includes('stale')
   ) {
     return 'stale_revision'
+  }
+  if (
+    normalized.includes('extraction already exists') ||
+    normalized.includes('maximum extraction attempts') ||
+    normalized.includes('document metadata is inconsistent')
+  ) {
+    return 'extraction_restricted'
   }
   if (
     normalized.includes('maximum') ||
