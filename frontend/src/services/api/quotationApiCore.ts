@@ -2,6 +2,8 @@ import type { UserRole } from '../../types/common'
 import type {
   ExtractionAttemptResponseDto,
   ExtractionStartRequestDto,
+  QuotationConfirmationResponseDto,
+  QuotationConfirmRequestDto,
   QuotationCreateRequestDto,
   QuotationDetailResponseDto,
   QuotationDocumentResponseDto,
@@ -185,6 +187,25 @@ export function createQuotationApi(
           signal,
           includeOrganizationHeader: true,
           timeoutMs: EXTRACTION_REQUEST_TIMEOUT_MS,
+        },
+        MODULE_NAME,
+      )
+    },
+
+    confirmQuotation(
+      quotationId: string,
+      payload: QuotationConfirmRequestDto,
+      signal?: AbortSignal,
+    ): Promise<QuotationConfirmationResponseDto> {
+      return client.post<
+        QuotationConfirmationResponseDto,
+        QuotationConfirmRequestDto
+      >(
+        `/quotations/${encodeURIComponent(quotationId)}/confirm`,
+        payload,
+        {
+          signal,
+          includeOrganizationHeader: true,
         },
         MODULE_NAME,
       )

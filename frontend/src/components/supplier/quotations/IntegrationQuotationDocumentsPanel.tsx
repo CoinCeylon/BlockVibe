@@ -11,6 +11,7 @@ import { useDocumentExtractions } from '../../../hooks/useDocumentExtractions'
 import { useQuotationDocuments } from '../../../hooks/useQuotationDocuments'
 import type {
   QuotationBackendDocumentRecord,
+  QuotationConfirmationResult,
   QuotationExtractionResult,
   QuotationRecord,
 } from '../../../types/quotation'
@@ -36,26 +37,31 @@ import {
   Spinner,
 } from '../../ui'
 import { DocumentExtractionSection } from './DocumentExtractionSection'
+import { IntegrationQuotationConfirmationPanel } from './IntegrationQuotationConfirmationPanel'
 
 export interface IntegrationQuotationDocumentsPanelProps {
   quotation: QuotationRecord
   linkedTender: Tender | null
   expectedUpdatedAtOverride?: string
+  hasUnsavedEdits?: boolean
   onRevisionUpdated?: (
     quotationUpdatedAt: string,
     uploadedDoc: QuotationBackendDocumentRecord,
   ) => void
   onQuotationRefreshedAfterConflict?: (latest: QuotationRecord) => void
   onApplyExtractionToDraft?: (result: QuotationExtractionResult) => void
+  onConfirmed?: (result: QuotationConfirmationResult) => void
 }
 
 export function IntegrationQuotationDocumentsPanel({
   quotation,
   linkedTender,
   expectedUpdatedAtOverride,
+  hasUnsavedEdits = false,
   onRevisionUpdated,
   onQuotationRefreshedAfterConflict,
   onApplyExtractionToDraft,
+  onConfirmed,
 }: IntegrationQuotationDocumentsPanelProps) {
   const { user, activeOrganization } = useAuth()
   const activeRole = activeOrganization?.role ?? user?.role ?? null
@@ -132,6 +138,7 @@ export function IntegrationQuotationDocumentsPanel({
   }
 
   return (
+    <div className="space-y-6">
     <Card variant="default" padding="md">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
@@ -361,5 +368,19 @@ export function IntegrationQuotationDocumentsPanel({
         </ul>
       )}
     </Card>
+
+    <IntegrationQuotationConfirmationPanel
+      quotation={effectiveQuotation}
+      linkedTender={linkedTender}
+      documents={documents}
+      attemptsByDocId={attemptsByDocId}
+      hasUnsavedEdits={hasUnsavedEdits}
+      onConfirmed={(result) => {
+        onConfirmed?.(result)
+        void refreshDocumentExtractions(result.documentId)
+      }}
+      onQuotationRefreshedAfterConflict={onQuotationRefreshedAfterConflict}
+    />
+    </div>
   )
 }

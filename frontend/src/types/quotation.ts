@@ -302,3 +302,14 @@ export interface QuotationExtractionAttempt {
   errorCode: string | null
   completedAt: string | null
 }
+
+export interface QuotationConfirmationResult {
+  quotationId: string
+  documentId: string
+  extractionId: string
+  confirmedBy: string
+  confirmedAt: string
+  quotationUpdatedAt: string
+  status: string
+  isConfirmed: boolean
+}

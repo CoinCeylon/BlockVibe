@@ -3,11 +3,16 @@ import type { UserRole } from '../../types/common'
 import type {
   IntegrationQuotationEditDraft,
   QuotationBackendDocumentRecord,
+  QuotationConfirmationResult,
   QuotationExtractionAttempt,
   QuotationRecord,
 } from '../../types/quotation'
 import type { QuotationListQueryParams } from '../../types/quotationApi'
 import type { Tender } from '../../types/tender'
+import {
+  mapConfirmationResponseDtoToResult,
+  mapConfirmQuotationRequest,
+} from '../../utils/quotationConfirmation'
 import {
   mapExtractionAttemptDtoToRecord,
   mapExtractionStartRequest,
@@ -274,6 +279,34 @@ export const quotationAdapter = {
       signal,
     )
     return mapExtractionAttemptDtoToRecord(attempt)
+  },
+
+  async confirmSupplierQuotation(
+    quotationId: string,
+    params: {
+      expectedUpdatedAt: string
+      documentId: string
+      extractionId: string
+      acknowledged: boolean
+    },
+    options: { role?: UserRole | null } = {},
+    signal?: AbortSignal,
+  ): Promise<QuotationConfirmationResult> {
+    if (!isIntegrationMode()) {
+      throw createModuleNotConfiguredError(
+        'backend',
+        'Demo mode uses the simulated quotation submission form instead of backend confirmation.',
+      )
+    }
+
+    assertSupplierQuotationAccess(options.role)
+    const payload = mapConfirmQuotationRequest(params)
+    const response = await quotationApi.confirmQuotation(
+      quotationId,
+      payload,
+      signal,
+    )
+    return mapConfirmationResponseDtoToResult(response)
   },
 
   async deleteSupplierDraft(id: string, supplierId: string): Promise<void> {

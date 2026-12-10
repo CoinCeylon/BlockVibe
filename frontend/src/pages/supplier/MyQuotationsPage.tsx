@@ -156,9 +156,7 @@ export function MyQuotationsPage() {
         {isIntegrationMode && (
           <div className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-xs text-blue-900">
             <span className="font-semibold">Integration Mode:</span> Supplier quotation drafts load from{' '}
-            <span className="font-mono">GET /api/v1/quotations</span>, support draft editing via{' '}
-            <span className="font-mono">PATCH /api/v1/quotations/{'{quotation_id}'}</span>, private PDF uploads via{' '}
-            <span className="font-mono">/quotations/{'{quotation_id}'}/documents</span>, and backend-proxied AI extraction. Confirmation, withdrawal, cancellation, and final submission await subsequent backend stages.
+            <span className="font-mono">GET /api/v1/quotations</span> and support draft editing, private PDF uploads, backend-proxied AI extraction, and explicit supplier confirmation. Withdrawal, cancellation, and final sealed bid submission await subsequent backend stages.
           </div>
         )}
 

@@ -10,11 +10,14 @@ import {
   XCircle,
 } from 'lucide-react'
 import type { QuotationSubmissionStatus } from '../../../types/quotation'
+import { CONFIRMED_AWAITING_SUBMISSION_LABEL } from '../../../utils/quotationConfirmation'
 import { Badge } from '../../ui'
 import type { BadgeVariant } from '../../ui'
 
 export interface QuotationStatusBadgeProps {
   status: QuotationSubmissionStatus
+  confirmedBy?: string | null
+  submittedAt?: string | null
   className?: string
 }
 
@@ -39,8 +42,23 @@ const QUOTATION_STATUS_MAP: Record<
 
 export function QuotationStatusBadge({
   status,
+  confirmedBy,
+  submittedAt,
   className,
 }: QuotationStatusBadgeProps) {
+  if (status === 'Draft' && Boolean(confirmedBy) && !submittedAt) {
+    return (
+      <Badge
+        variant="blue"
+        size="sm"
+        icon={<Lock className="h-3 w-3" aria-hidden="true" />}
+        className={className}
+      >
+        {CONFIRMED_AWAITING_SUBMISSION_LABEL}
+      </Badge>
+    )
+  }
+
   const config = QUOTATION_STATUS_MAP[status]
   const Icon = config.icon
 

@@ -28,6 +28,7 @@ export function classifyQuotationConflict(
     normalized.includes('reload before editing') ||
     normalized.includes('reload before uploading') ||
     normalized.includes('reload before extraction') ||
+    normalized.includes('reload before confirming') ||
     normalized.includes('stale')
   ) {
     return 'stale_revision'
@@ -35,7 +36,8 @@ export function classifyQuotationConflict(
   if (
     normalized.includes('extraction already exists') ||
     normalized.includes('maximum extraction attempts') ||
-    normalized.includes('document metadata is inconsistent')
+    normalized.includes('document metadata is inconsistent') ||
+    normalized.includes('extraction is not available for review')
   ) {
     return 'extraction_restricted'
   }
@@ -50,6 +52,8 @@ export function classifyQuotationConflict(
     normalized.includes('no longer editable') ||
     normalized.includes('committed quotation') ||
     normalized.includes('already submitted') ||
+    normalized.includes('cannot be confirmed') ||
+    normalized.includes('already has a commitment') ||
     normalized.includes('confirmed')
   ) {
     return 'non_editable'

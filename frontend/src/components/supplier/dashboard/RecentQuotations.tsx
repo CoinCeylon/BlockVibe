@@ -70,7 +70,11 @@ export function RecentQuotations({ quotations }: RecentQuotationsProps) {
                     <span className="font-mono text-xs font-semibold text-[#0F172A]">
                       {quotation.quotationReference}
                     </span>
-                    <QuotationStatusBadge status={quotation.status} />
+                    <QuotationStatusBadge
+                      status={quotation.status}
+                      confirmedBy={quotation.confirmedBy}
+                      submittedAt={quotation.submittedAt}
+                    />
                   </div>
                   <Link
                     to={targetRoute}

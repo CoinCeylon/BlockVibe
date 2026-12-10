@@ -18,6 +18,7 @@ import {
   formatQuotationSummaryTotal,
 } from '../../../utils/quotationMappers'
 import { Badge, Button, Card, CardHeader, CardTitle, Input, Textarea } from '../../ui'
+import { QuotationStatusBadge } from '../../buyer/quotations/QuotationStatusBadge'
 import { IntegrationQuotationDocumentsPanel } from './IntegrationQuotationDocumentsPanel'
 
 export interface IntegrationQuotationEditFormProps {
@@ -42,6 +43,7 @@ export function IntegrationQuotationEditForm({
     saveError,
     saveSuccessMessage,
     conflictState,
+    hasUnsavedEdits,
     updateDraftField,
     updateItem,
     appendNewItem,
@@ -51,6 +53,7 @@ export function IntegrationQuotationEditForm({
     applyAuthoritativeRevision,
     syncRefreshedQuotationFromServer,
     applyExtractedResultToDraft,
+    applyConfirmationToState,
     saveDraft,
   } = useIntegrationQuotationEdit(quotation, linkedTender, onSaved)
 
@@ -77,9 +80,11 @@ export function IntegrationQuotationEditForm({
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="emerald" size="sm">
-                Draft Status: {latestQuotation.status}
-              </Badge>
+              <QuotationStatusBadge
+                status={latestQuotation.status}
+                confirmedBy={latestQuotation.confirmedBy}
+                submittedAt={latestQuotation.submittedAt}
+              />
               <Badge variant="blue" size="sm">
                 Saved Rows: {draft.persistedItemCount}
               </Badge>
@@ -502,11 +507,12 @@ export function IntegrationQuotationEditForm({
         )}
       </Card>
 
-      {/* Private PDF Documents & AI Extraction */}
+      {/* Private PDF Documents, AI Extraction & Confirmation */}
       <IntegrationQuotationDocumentsPanel
         quotation={latestQuotation}
         linkedTender={linkedTender}
         expectedUpdatedAtOverride={draft.expectedUpdatedAt}
+        hasUnsavedEdits={hasUnsavedEdits}
         onRevisionUpdated={(quotationUpdatedAt) => {
           applyAuthoritativeRevision(quotationUpdatedAt)
         }}
@@ -515,6 +521,15 @@ export function IntegrationQuotationEditForm({
         }}
         onApplyExtractionToDraft={(result) => {
           applyExtractedResultToDraft(result)
+        }}
+        onConfirmed={(result) => {
+          applyConfirmationToState(result)
+          onSaved?.({
+            ...latestQuotation,
+            confirmedBy: result.confirmedBy,
+            updatedAt: result.quotationUpdatedAt,
+            rawUpdatedAt: result.quotationUpdatedAt,
+          })
         }}
       />
 
@@ -526,7 +541,7 @@ export function IntegrationQuotationEditForm({
               Actions Still Pending Future Backend Stages
             </p>
             <p>
-              Supplier confirmation, final quotation submission, bid commitment generation, Midnight proof submission, cancellation, and draft deletion remain disabled in Integration Mode.
+              Final sealed bid submission, bid commitment generation, Midnight proof submission, cancellation, and draft deletion remain disabled in Integration Mode.
             </p>
           </div>
 

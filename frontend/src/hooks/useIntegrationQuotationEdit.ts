@@ -6,6 +6,7 @@ import { authSession } from '../services/api/authSession'
 import type {
   IntegrationQuotationEditDraft,
   IntegrationQuotationEditItem,
+  QuotationConfirmationResult,
   QuotationExtractionResult,
   QuotationRecord,
 } from '../types/quotation'
@@ -54,6 +55,7 @@ export function useIntegrationQuotationEdit(
   )
   const [conflictState, setConflictState] =
     useState<QuotationPatchConflictResolution | null>(null)
+  const [hasUnsavedEdits, setHasUnsavedEdits] = useState(false)
 
   useEffect(() => {
     const resetAll = () => {
@@ -62,6 +64,7 @@ export function useIntegrationQuotationEdit(
       setSaveError(null)
       setSaveSuccessMessage(null)
       setConflictState(null)
+      setHasUnsavedEdits(false)
     }
 
     const unsubSession = authSession.subscribeSessionCleared(resetAll)
@@ -154,6 +157,7 @@ export function useIntegrationQuotationEdit(
       setDraft((prev) =>
         prev ? mergeExtractionResultIntoDraft(prev, result) : prev,
       )
+      setHasUnsavedEdits(true)
       setSaveError(null)
       setSaveSuccessMessage(
         'AI extracted values copied into the draft form below. Review and correct any highlighted fields, then click "Save Quotation Draft" to persist via PATCH.',
@@ -163,12 +167,42 @@ export function useIntegrationQuotationEdit(
     [clearValidation],
   )
 
+  const applyConfirmationToState = useCallback(
+    (result: QuotationConfirmationResult) => {
+      setLatestQuotation((prev) =>
+        prev
+          ? {
+              ...prev,
+              confirmedBy: result.confirmedBy,
+              updatedAt: result.quotationUpdatedAt,
+              rawUpdatedAt: result.quotationUpdatedAt,
+            }
+          : prev,
+      )
+      setDraft((prev) =>
+        prev
+          ? {
+              ...prev,
+              expectedUpdatedAt: result.quotationUpdatedAt,
+            }
+          : prev,
+      )
+      setHasUnsavedEdits(false)
+      setSaveError(null)
+      setSaveSuccessMessage(
+        'Quotation confirmed cleanly and locked awaiting sealed bid submission.',
+      )
+    },
+    [],
+  )
+
   const updateDraftField = useCallback(
     <K extends keyof IntegrationQuotationEditDraft>(
       key: K,
       value: IntegrationQuotationEditDraft[K],
     ) => {
       setDraft((prev) => (prev ? { ...prev, [key]: value } : prev))
+      setHasUnsavedEdits(true)
       setSaveError(null)
       setSaveSuccessMessage(null)
       clearValidation()
@@ -189,6 +223,7 @@ export function useIntegrationQuotationEdit(
         )
         return { ...prev, items: nextItems }
       })
+      setHasUnsavedEdits(true)
       setSaveError(null)
       setSaveSuccessMessage(null)
       clearValidation()
@@ -205,6 +240,7 @@ export function useIntegrationQuotationEdit(
           items: [...prev.items, createEmptyIntegrationEditItem(tenderItemId)],
         }
       })
+      setHasUnsavedEdits(true)
       setSaveError(null)
       setSaveSuccessMessage(null)
       clearValidation()
@@ -225,6 +261,7 @@ export function useIntegrationQuotationEdit(
           items: prev.items.filter((_, idx) => idx !== index),
         }
       })
+      setHasUnsavedEdits(true)
       setSaveError(null)
       setSaveSuccessMessage(null)
       clearValidation()
@@ -239,6 +276,7 @@ export function useIntegrationQuotationEdit(
     setDraft(mapQuotationRecordToEditDraft(updated))
     onSavedQuotation?.(updated)
     setConflictState(null)
+    setHasUnsavedEdits(false)
     setSaveError(null)
     clearValidation()
   }, [clearValidation, conflictState, onSavedQuotation])
@@ -310,6 +348,7 @@ export function useIntegrationQuotationEdit(
       setLatestQuotation(updated)
       setDraft(mapQuotationRecordToEditDraft(updated))
       onSavedQuotation?.(updated)
+      setHasUnsavedEdits(false)
       setSaveSuccessMessage(
         'Quotation draft saved cleanly against the latest server revision.',
       )
@@ -370,6 +409,7 @@ export function useIntegrationQuotationEdit(
     saveError,
     saveSuccessMessage,
     conflictState,
+    hasUnsavedEdits,
     updateDraftField,
     updateItem,
     appendNewItem,
@@ -379,6 +419,7 @@ export function useIntegrationQuotationEdit(
     applyAuthoritativeRevision,
     syncRefreshedQuotationFromServer,
     applyExtractedResultToDraft,
+    applyConfirmationToState,
     saveDraft,
   }
 }

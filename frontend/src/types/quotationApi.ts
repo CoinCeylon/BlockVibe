@@ -156,3 +156,21 @@ export interface ExtractionAttemptResponseDto {
   error_code: string | null
   completed_at: string | null
 }
+
+export interface QuotationConfirmRequestDto {
+  expected_updated_at: string
+  document_id: string
+  extraction_id: string
+  acknowledged: true
+}
+
+export interface QuotationConfirmationResponseDto {
+  quotation_id: string
+  document_id: string
+  extraction_id: string
+  confirmed_by: string
+  confirmed_at: string
+  quotation_updated_at: string
+  status: string
+  is_confirmed: boolean
+}

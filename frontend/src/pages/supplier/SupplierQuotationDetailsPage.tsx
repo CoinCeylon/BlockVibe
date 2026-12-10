@@ -208,7 +208,11 @@ export function SupplierQuotationDetailsPage() {
               <span className="font-mono">
                 /api/v1/quotations/{quotation.id}/documents
               </span>
-              , and support backend-proxied AI extraction. Supplier confirmation, cancellation, and final submission await subsequent backend stages.
+              , support backend-proxied AI extraction, and allow explicit supplier confirmation via{' '}
+              <span className="font-mono">
+                POST /api/v1/quotations/{quotation.id}/confirm
+              </span>
+              . Cancellation and final sealed bid submission await subsequent backend stages.
             </div>
           )}
 
@@ -220,7 +224,11 @@ export function SupplierQuotationDetailsPage() {
                   <span className="font-mono text-sm font-bold text-[#059669]">
                     {quotation.quotationReference}
                   </span>
-                  <QuotationStatusBadge status={quotation.status} />
+                  <QuotationStatusBadge
+                    status={quotation.status}
+                    confirmedBy={quotation.confirmedBy}
+                    submittedAt={quotation.submittedAt}
+                  />
                   <Badge variant="amber" size="sm">
                     {isIntegrationRecord
                       ? 'Pending Midnight API'
@@ -547,6 +555,9 @@ export function SupplierQuotationDetailsPage() {
                 void refresh()
               }}
               onQuotationRefreshedAfterConflict={() => {
+                void refresh()
+              }}
+              onConfirmed={() => {
                 void refresh()
               }}
             />
