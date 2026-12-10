@@ -11,6 +11,7 @@ import {
   mapFormValuesToCreateRequest,
   mapFormValuesToUpdateRequest,
   mapPublicationStatusDtoToDomain,
+  mapPublishTenderRequest,
   mapTenderDetailDtoToTender,
   mapTenderSummaryDtoToTender,
 } from '../../utils/tenderMappers'
@@ -235,10 +236,43 @@ export const tenderAdapter = {
     if (isIntegrationMode()) {
       throw createModuleNotConfiguredError(
         'backend',
-        'Tender publication endpoint is not yet implemented in Integration Mode.',
+        'Integration Mode requires publishTenderOperation with expected_rule_version.',
       )
     }
     return publishDemoTender(id)
+  },
+
+  async publishTenderOperation(
+    tenderId: string,
+    expectedRuleVersion: number,
+    options: { role?: UserRole | null } = {},
+    signal?: AbortSignal,
+  ): Promise<TenderPublicationStatus> {
+    if (!isIntegrationMode()) {
+      const published = await publishDemoTender(tenderId)
+      return {
+        tenderId: published.id,
+        tenderStatus: published.status,
+        ruleVersion: published.ruleVersion ?? 1,
+        publicationState: 'PUBLISHED',
+        ruleCommitment: published.ruleCommitment ?? null,
+        operationId: null,
+        operationState: null,
+        anchorStatus: 'confirmed',
+        cardanoTxId: null,
+        confirmations: 0,
+        network: 'demo',
+        explorerUrl: null,
+        submissionDeadline: published.submissionDeadline,
+        publishedAt: published.publishedAt ?? null,
+        deadlinePassed: false,
+      }
+    }
+
+    assertBuyerPublicationAccess(options.role)
+    const payload = mapPublishTenderRequest(expectedRuleVersion)
+    const dto = await tenderApi.publishTender(tenderId, payload, signal)
+    return mapPublicationStatusDtoToDomain(dto)
   },
 
   async duplicateDraftTender(id: string): Promise<Tender> {

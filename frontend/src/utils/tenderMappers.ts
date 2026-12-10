@@ -1,3 +1,4 @@
+import type { UserRole } from '../types/common'
 import type { ProcurementCategory, TenderStatus } from '../types/procurement'
 import { PROCUREMENT_CATEGORIES } from '../types/procurement'
 import type {
@@ -14,6 +15,7 @@ import type {
   TenderCriterionRequestDto,
   TenderDetailResponseDto,
   TenderItemRequestDto,
+  TenderPublishRequestDto,
   TenderSummaryResponseDto,
   TenderUpdateRequestDto,
 } from '../types/tenderApi'
@@ -526,5 +528,111 @@ export function mapPublicationStatusDtoToDomain(
     submissionDeadline: dto.submission_deadline,
     publishedAt: dto.published_at,
     deadlinePassed: Boolean(dto.deadline_passed),
+  }
+}
+
+export const PUBLISH_REQUEST_TIMEOUT_MS = 120_000
+
+export function mapPublishTenderRequest(
+  expectedRuleVersion: number,
+): TenderPublishRequestDto {
+  if (
+    typeof expectedRuleVersion !== 'number' ||
+    !Number.isInteger(expectedRuleVersion) ||
+    expectedRuleVersion < 1 ||
+    expectedRuleVersion > 2147483647
+  ) {
+    throw new Error(
+      'Latest backend tender revision (rule_version) is required before publishing.',
+    )
+  }
+
+  return {
+    expected_rule_version: expectedRuleVersion,
+  }
+}
+
+export interface TenderPublishEligibility {
+  canPublish: boolean
+  isResumableState: boolean
+  reason: string | null
+}
+
+const RESUMABLE_OR_INITIAL_PUBLICATION_STATES = new Set([
+  'NOT_STARTED',
+  'PENDING',
+  'RECONCILIATION_REQUIRED',
+  'CONFIRMED_AWAITING_PUBLICATION',
+])
+
+export function getTenderPublishEligibility(params: {
+  tender: Tender | null | undefined
+  publicationStatus: TenderPublicationStatus | null | undefined
+  isLoadingStatus?: boolean
+  activeRole?: UserRole | null
+  activeOrganizationId?: string | null
+}): TenderPublishEligibility {
+  if (params.activeRole !== 'buyer' || !params.activeOrganizationId) {
+    return {
+      canPublish: false,
+      isResumableState: false,
+      reason: 'Only authorized buyer organizations may publish tenders.',
+    }
+  }
+
+  if (!params.tender) {
+    return {
+      canPublish: false,
+      isResumableState: false,
+      reason: 'Tender record is unavailable.',
+    }
+  }
+
+  if (params.isLoadingStatus) {
+    return {
+      canPublish: false,
+      isResumableState: false,
+      reason: 'Loading latest publication state from backend...',
+    }
+  }
+
+  if (!params.publicationStatus) {
+    return {
+      canPublish: false,
+      isResumableState: false,
+      reason:
+        'Refresh latest publication status before initiating tender publication.',
+    }
+  }
+
+  const pub = params.publicationStatus
+  if (pub.publicationState === 'PUBLISHED') {
+    return {
+      canPublish: false,
+      isResumableState: false,
+      reason: 'Tender is already published.',
+    }
+  }
+
+  if (pub.deadlinePassed) {
+    return {
+      canPublish: false,
+      isResumableState: false,
+      reason: 'Submission deadline has passed; draft can no longer be published.',
+    }
+  }
+
+  if (!RESUMABLE_OR_INITIAL_PUBLICATION_STATES.has(pub.publicationState)) {
+    return {
+      canPublish: false,
+      isResumableState: false,
+      reason: `Publication state "${pub.publicationState}" cannot be published and requires review.`,
+    }
+  }
+
+  return {
+    canPublish: true,
+    isResumableState: pub.publicationState !== 'NOT_STARTED',
+    reason: null,
   }
 }
