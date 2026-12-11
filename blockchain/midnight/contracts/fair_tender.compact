@@ -1,0 +1,39 @@
+pragma language_version 0.28.0;
+
+import CompactStandardLibrary;
+
+/**
+ * FairTender AI - Member 04
+ *
+ * PHASE 1 PROOF PRIMITIVE ONLY.
+ *
+ * This circuit proves a private pairwise condition:
+ *   - the proposed winner is eligible; and
+ *   - if the competitor is eligible, the proposed winner's price
+ *     is strictly lower.
+ *
+ * Circuit arguments are private by default. This contract deliberately
+ * publishes no bid prices and writes no bid prices to the ledger.
+ *
+ * IMPORTANT LIMITATIONS:
+ * - This is not yet the complete FairTender selection proof.
+ * - It does not yet bind the inputs to a tender ID, rule commitment,
+ *   registered supplier IDs, or a frozen bid-set commitment.
+ * - Equal-price tie-breaking is intentionally not handled in this
+ *   first primitive; equal eligible prices fail closed.
+ * - The full contract must prove the relation against every registered
+ *   bid and bind the proof to the canonical frozen snapshot.
+ */
+export circuit proveStrictlyCheaperEligibleWinner(
+  winnerPrice: Uint<64>,
+  competitorPrice: Uint<64>,
+  winnerEligible: Boolean,
+  competitorEligible: Boolean
+): [] {
+  assert(winnerEligible, "The proposed winner must be eligible");
+
+  assert(
+    !competitorEligible || winnerPrice < competitorPrice,
+    "The proposed winner must be strictly cheaper than every eligible competitor"
+  );
+}

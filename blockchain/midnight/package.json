@@ -1,0 +1,20 @@
+{
+  "name": "fairtender-midnight-member04",
+  "version": "0.1.0",
+  "private": true,
+  "description": "FairTender AI - Member 04 Midnight ZK verification starter",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit",
+    "compile:compact": "compact compile contracts/fair_tender.compact contracts/managed/fair_tender"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.3",
+    "vitest": "^3.2.4"
+  }
+}
