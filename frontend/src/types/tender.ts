@@ -71,11 +71,31 @@ export interface TenderProgressStages {
 }
 
 export type TenderClosureUiState =
-  | 'waiting'
-  | 'processing'
-  | 'reconciliation_required'
-  | 'closed'
-  | 'failed'
+  | 'NOT_READY'
+  | 'READY'
+  | 'PENDING'
+  | 'RECONCILIATION_REQUIRED'
+  | 'CLOSED'
+  | 'NO_BIDS'
+  | 'INCONSISTENT'
+
+export interface TenderClosureStatus {
+  tenderId: string
+  tenderStatus: string
+  ruleVersion: number
+  closureState: TenderClosureUiState
+  ruleCommitment: string | null
+  frozenBidSet: string | null
+  acceptedBidCount: number | null
+  cardanoTxId: string | null
+  confirmations: number | null
+  network: string | null
+  explorerUrl: string | null
+  submissionDeadline: string
+  closedAt: string | null
+  deadlinePassed: boolean
+  isSimulated?: boolean
+}
 
 export interface TenderClosureChecklistItem {
   key:
@@ -93,14 +113,23 @@ export interface TenderClosureChecklistItem {
 export interface TenderClosureSummary {
   state: TenderClosureUiState
   isSimulated: boolean
-  isIntegrationApiConfirmed: boolean
+  isEndpointEnabled: boolean
   deadlinePassed: boolean
   isEmptyTender: boolean
+  ruleVersion: number | null
+  ruleCommitment: string | null
   acceptedBidCount: number | null
   excludedDraftCount: number | null
   orderedSubmissionRefs: string[]
   frozenBidSetCommitment: string | null
-  canCloseInDemo: boolean
+  cardanoTxId: string | null
+  confirmations: number | null
+  network: string | null
+  explorerUrl: string | null
+  closedAt: string | null
+  canClose: boolean
+  isResumableState: boolean
+  isRecoveryRequired: boolean
   canEvaluate: boolean
   closureBlockReason: string | null
   evaluationBlockReason: string | null

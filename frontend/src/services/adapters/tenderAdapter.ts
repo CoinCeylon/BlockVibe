@@ -1,11 +1,16 @@
-import { isIntegrationMode } from '../../config/featureFlags'
+import { FEATURE_FLAGS, isIntegrationMode } from '../../config/featureFlags'
 import type { UserRole } from '../../types/common'
 import type {
   Tender,
+  TenderClosureStatus,
   TenderFormValues,
   TenderPublicationStatus,
 } from '../../types/tender'
 import type { TenderListQueryParams } from '../../types/tenderApi'
+import {
+  mapCloseTenderRequest,
+  mapClosureStatusDtoToDomain,
+} from '../../utils/tenderClosure'
 import {
   mapCancelTenderRequest,
   mapFormValuesToCreateRequest,
@@ -38,6 +43,18 @@ export interface PaginatedTenderResult {
   limit: number
   offset: number
   hasMore: boolean
+}
+
+function assertTenderClosureEndpointEnabled(): void {
+  if (
+    !FEATURE_FLAGS.enableBackendApi ||
+    !FEATURE_FLAGS.enableTenderClosureIntegration
+  ) {
+    throw createModuleNotConfiguredError(
+      'backend',
+      'Proposed tender closure endpoints (POST /tenders/{tender_id}/close, GET /tenders/{tender_id}/closure) remain disabled by default (VITE_ENABLE_TENDER_CLOSURE=false) until backend confirmation.',
+    )
+  }
 }
 
 function assertActiveOrganizationContext(): string {
@@ -307,5 +324,40 @@ export const tenderAdapter = {
     assertBuyerPublicationAccess(options.role)
     const dto = await tenderApi.getPublicationStatus(tenderId, signal)
     return mapPublicationStatusDtoToDomain(dto)
+  },
+
+  async getTenderClosureStatus(
+    tenderId: string,
+    options: { role?: UserRole | null } = {},
+    signal?: AbortSignal,
+  ): Promise<TenderClosureStatus | null> {
+    if (!isIntegrationMode()) {
+      return null
+    }
+
+    assertTenderClosureEndpointEnabled()
+    assertBuyerPublicationAccess(options.role)
+    const dto = await tenderApi.getClosureStatus(tenderId, signal)
+    return mapClosureStatusDtoToDomain(dto)
+  },
+
+  async closeTenderOperation(
+    tenderId: string,
+    expectedRuleVersion: number,
+    options: { role?: UserRole | null } = {},
+    signal?: AbortSignal,
+  ): Promise<TenderClosureStatus> {
+    if (!isIntegrationMode()) {
+      throw createModuleNotConfiguredError(
+        'backend',
+        'Demo Mode uses simulated local closure rather than the backend /close endpoint.',
+      )
+    }
+
+    assertTenderClosureEndpointEnabled()
+    assertBuyerPublicationAccess(options.role)
+    const payload = mapCloseTenderRequest(expectedRuleVersion)
+    const dto = await tenderApi.closeTender(tenderId, payload, signal)
+    return mapClosureStatusDtoToDomain(dto)
   },
 }

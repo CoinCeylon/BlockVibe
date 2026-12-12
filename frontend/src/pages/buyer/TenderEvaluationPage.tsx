@@ -52,8 +52,12 @@ export function TenderEvaluationPage() {
   const selectedTender = tenders.find((t) => t.id === activeTenderId) ?? null
   const {
     summary: closureSummary,
+    isLoadingStatus: closureLoading,
+    statusError: closureStatusError,
     isProcessing: isClosingDemo,
     actionError: closureActionError,
+    closeNotice: closureNotice,
+    reloadStatus: reloadClosureStatus,
     closeTender,
     resetDemoClosure,
   } = useTenderClosure(selectedTender, {
@@ -203,9 +207,13 @@ export function TenderEvaluationPage() {
                 tender={selectedTender}
                 summary={closureSummary}
                 isIntegrationMode={isIntegrationMode}
+                isLoadingStatus={closureLoading}
+                statusError={closureStatusError}
                 isProcessing={isClosingDemo}
                 actionError={closureActionError}
+                closeNotice={closureNotice}
                 showEvaluateShortcut={false}
+                onRefreshStatus={() => void reloadClosureStatus()}
               />
             )}
           </div>
@@ -247,9 +255,13 @@ export function TenderEvaluationPage() {
                 tender={selectedTender}
                 summary={closureSummary}
                 isIntegrationMode={isIntegrationMode}
+                isLoadingStatus={closureLoading}
+                statusError={closureStatusError}
                 isProcessing={isClosingDemo}
                 actionError={closureActionError}
+                closeNotice={closureNotice}
                 showEvaluateShortcut={false}
+                onRefreshStatus={() => void reloadClosureStatus()}
                 onCloseDemo={(outcome) => void closeTender(outcome)}
                 onResetDemo={() => void resetDemoClosure()}
               />
@@ -274,9 +286,13 @@ export function TenderEvaluationPage() {
                 tender={selectedTender}
                 summary={closureSummary}
                 isIntegrationMode={isIntegrationMode}
+                isLoadingStatus={closureLoading}
+                statusError={closureStatusError}
                 isProcessing={isClosingDemo}
                 actionError={closureActionError}
+                closeNotice={closureNotice}
                 showEvaluateShortcut={false}
+                onRefreshStatus={() => void reloadClosureStatus()}
                 onCloseDemo={(outcome) => void closeTender(outcome)}
                 onResetDemo={() => void resetDemoClosure()}
               />

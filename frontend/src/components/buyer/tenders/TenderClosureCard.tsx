@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   ArrowRight,
   CheckCircle2,
+  ExternalLink,
   Inbox,
   Lock,
   RefreshCw,
@@ -16,6 +17,10 @@ import type {
   TenderClosureUiState,
 } from '../../../types/tender'
 import { formatDateTime } from '../../../utils/tenderFormatters'
+import {
+  isSafeHttpUrl,
+  isValidCardanoTxHash,
+} from '../../../utils/tenderMappers'
 import { Badge, Button, Card, CardHeader, CardTitle, Spinner } from '../../ui'
 import { TenderClosureChecklist } from './TenderClosureChecklist'
 
@@ -23,11 +28,15 @@ export interface TenderClosureCardProps {
   tender: Tender
   summary: TenderClosureSummary
   isIntegrationMode: boolean
+  isLoadingStatus?: boolean
+  statusError?: string | null
   isProcessing: boolean
   actionError: string | null
+  closeNotice?: { type: 'success' | 'warning'; message: string } | null
   showEvaluateShortcut?: boolean
+  onRefreshStatus?: () => void
   onCloseDemo?: (
-    outcome?: 'closed' | 'reconciliation_required' | 'failed',
+    outcome?: 'CLOSED' | 'RECONCILIATION_REQUIRED' | 'INCONSISTENT',
   ) => void
   onResetDemo?: () => void
 }
@@ -40,35 +49,47 @@ const CLOSURE_STATE_META: Record<
     description: string
   }
 > = {
-  waiting: {
-    label: 'Waiting for Closure',
+  NOT_READY: {
+    label: 'Not Ready',
     variant: 'neutral',
     description:
-      'Closure collects all accepted bids after the submission deadline and excludes unsubmitted drafts.',
+      'Tender is awaiting the submission deadline or remaining preconditions before closure can start.',
   },
-  processing: {
-    label: 'Processing Closure',
+  READY: {
+    label: 'Ready for Closure',
     variant: 'blue',
     description:
-      'Collecting accepted submissions ordered by submission sequence and preparing the frozen bid-set snapshot.',
+      'Submission deadline has passed and preconditions are satisfied. All accepted bids will be included prior to eligibility filtering.',
   },
-  reconciliation_required: {
+  PENDING: {
+    label: 'Pending Confirmation',
+    variant: 'amber',
+    description:
+      'Closure operation is in progress and awaiting frozen bid-set anchor confirmation.',
+  },
+  RECONCILIATION_REQUIRED: {
     label: 'Reconciliation Required',
     variant: 'red',
     description:
-      'An unresolved blockchain or transaction state must be reconciled before tender closure can complete.',
+      'An unresolved blockchain transaction outcome requires explicit reconciliation before closure can finalize.',
   },
-  closed: {
-    label: 'Closed & Snapshot Ready',
+  CLOSED: {
+    label: 'Closed & Snapshot Finalized',
     variant: 'emerald',
     description:
-      'Tender submission window closed and accepted quotations were ordered into the bid-set snapshot.',
+      'Tender closed cleanly with frozen bid-set commitment. Evaluation is now permitted.',
   },
-  failed: {
-    label: 'Closure Failed',
+  NO_BIDS: {
+    label: 'No Bids (Terminal)',
+    variant: 'amber',
+    description:
+      'Terminal outcome with zero accepted bids. No winner, contract award, or escrow applies.',
+  },
+  INCONSISTENT: {
+    label: 'Inconsistent State',
     variant: 'red',
     description:
-      'Tender closure validation or execution failed. Resolve outstanding prerequisites before retrying.',
+      'Closure records require inspection or resolution before evaluation or retry can proceed.',
   },
 }
 
@@ -76,13 +97,19 @@ export function TenderClosureCard({
   tender,
   summary,
   isIntegrationMode,
+  isLoadingStatus = false,
+  statusError = null,
   isProcessing,
   actionError,
+  closeNotice = null,
   showEvaluateShortcut = true,
+  onRefreshStatus,
   onCloseDemo,
   onResetDemo,
 }: TenderClosureCardProps) {
   const meta = CLOSURE_STATE_META[summary.state]
+  const hasValidTx = isValidCardanoTxHash(summary.cardanoTxId)
+  const hasSafeExplorer = isSafeHttpUrl(summary.explorerUrl)
 
   return (
     <Card variant="default" padding="md">
@@ -93,24 +120,44 @@ export function TenderClosureCard({
             aria-hidden="true"
           />
           <CardHeader className="mb-0">
-            <CardTitle>Tender Closure &amp; Frozen Bid-Set Readiness</CardTitle>
+            <CardTitle>Tender Closure &amp; Frozen Bid-Set Snapshot</CardTitle>
           </CardHeader>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant={meta.variant} size="md">
-            {summary.state === 'closed' && summary.isEmptyTender
-              ? 'Closed — Empty Tender (0 Bids)'
-              : meta.label}
+            {meta.label}
           </Badge>
+          <Badge variant="neutral" size="sm">
+            State: {summary.state}
+          </Badge>
+          {summary.ruleVersion !== null && (
+            <Badge variant="blue" size="sm">
+              Rule v{summary.ruleVersion}
+            </Badge>
+          )}
           {summary.isSimulated ? (
             <Badge variant="amber" size="sm">
-              Simulated Demo Closure
+              Simulated Mock Closure
             </Badge>
           ) : (
-            <Badge variant="blue" size="sm">
-              Integration API Pending Confirmation
+            <Badge variant={summary.isEndpointEnabled ? 'blue' : 'neutral'} size="sm">
+              {summary.isEndpointEnabled
+                ? 'Integration Flag Enabled'
+                : 'Flag Disabled (VITE_ENABLE_TENDER_CLOSURE=false)'}
             </Badge>
+          )}
+          {isIntegrationMode && summary.isEndpointEnabled && onRefreshStatus && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={isLoadingStatus || isProcessing}
+              onClick={onRefreshStatus}
+              leftIcon={<RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />}
+            >
+              Refresh Status
+            </Button>
           )}
         </div>
       </div>
@@ -124,12 +171,73 @@ export function TenderClosureCard({
           ({summary.deadlinePassed ? 'Deadline Passed' : 'Open Window'}).
         </p>
 
-        {summary.state === 'processing' && (
+        {(summary.state === 'PENDING' || isProcessing) && (
           <div className="flex items-center gap-2.5 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-xs text-blue-900">
             <Spinner size="sm" label="Processing tender closure" />
             <span>
-              Preparing closure snapshot in Demo Mode (excluding drafts, sorting accepted bids)...
+              {isIntegrationMode
+                ? 'Executing closure and checking Cardano anchor progress... Do not duplicate request.'
+                : 'Preparing simulated Demo closure snapshot (excluding drafts, including all accepted bids)...'}
             </span>
+          </div>
+        )}
+
+        {isLoadingStatus && isIntegrationMode && summary.isEndpointEnabled && (
+          <div className="flex items-center gap-2.5 py-2 text-xs text-[#64748B]">
+            <Spinner size="sm" label="Loading closure status" />
+            <span>
+              Retrieving closure status from{' '}
+              <span className="font-mono">
+                GET /tenders/{tender.id}/closure
+              </span>
+              ...
+            </span>
+          </div>
+        )}
+
+        {statusError && (
+          <div
+            role="alert"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900"
+          >
+            <div className="flex items-center gap-2">
+              <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>Closure status unavailable: {statusError}</span>
+            </div>
+            {onRefreshStatus && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={onRefreshStatus}
+              >
+                Retry Status Check
+              </Button>
+            )}
+          </div>
+        )}
+
+        {closeNotice && (
+          <div
+            role={closeNotice.type === 'success' ? 'status' : 'alert'}
+            className={
+              closeNotice.type === 'success'
+                ? 'flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-900'
+                : 'flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900'
+            }
+          >
+            {closeNotice.type === 'success' ? (
+              <CheckCircle2
+                className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600"
+                aria-hidden="true"
+              />
+            ) : (
+              <AlertTriangle
+                className="mt-0.5 h-4 w-4 shrink-0 text-amber-600"
+                aria-hidden="true"
+              />
+            )}
+            <span>{closeNotice.message}</span>
           </div>
         )}
 
@@ -143,33 +251,38 @@ export function TenderClosureCard({
           </div>
         )}
 
-        {summary.state === 'closed' && summary.isEmptyTender && (
+        {summary.state === 'NO_BIDS' && (
           <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
             <Inbox className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" aria-hidden="true" />
             <div className="space-y-0.5">
-              <p className="font-semibold">Empty Tender Outcome (0 Accepted Bids)</p>
+              <p className="font-semibold">
+                Terminal Empty Tender Outcome (NO_BIDS — 0 Accepted Bids)
+              </p>
               <p>
-                This tender closed after its deadline with zero accepted bids (
-                {summary.excludedDraftCount ?? 0} draft(s) excluded). No winner evaluation can run.
+                This tender closed after its deadline with zero accepted bids
+                {summary.excludedDraftCount !== null
+                  ? ` (${summary.excludedDraftCount} unsubmitted draft(s) excluded)`
+                  : ''}
+                . No winner evaluation, contract award, or escrow funding can proceed.
               </p>
             </div>
           </div>
         )}
 
-        {summary.state === 'reconciliation_required' && !actionError && (
+        {summary.state === 'RECONCILIATION_REQUIRED' && !actionError && (
           <div
             role="alert"
             className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700"
           >
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
             <span>
-              Unresolved blockchain or anchor operation detected. Reconcile before finalizing tender closure or unlocking evaluation.
+              Unresolved blockchain transaction outcome requires reconciliation before closure can reach CLOSED or unlock evaluation.
             </span>
           </div>
         )}
 
-        {/* Accepted Bid Count & Frozen Bid-Set Commitment Summary */}
-        <dl className="grid gap-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 text-xs sm:grid-cols-3">
+        {/* Closure Snapshot, Accepted Count & Transaction Evidence */}
+        <dl className="grid gap-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 text-xs sm:grid-cols-2 lg:grid-cols-4">
           <div>
             <dt className="text-[#64748B]">Accepted Bid Count</dt>
             <dd className="mt-0.5 font-semibold text-[#0F172A]">
@@ -181,7 +294,29 @@ export function TenderClosureCard({
                       ? ` · ${summary.excludedDraftCount} draft excluded`
                       : ''
                   }`
-                : 'Pending Closure API'}
+                : 'Not recorded (Null)'}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-[#64748B]">Closed Timestamp</dt>
+            <dd className="mt-0.5 font-semibold text-[#0F172A]">
+              {summary.closedAt
+                ? formatDateTime(summary.closedAt)
+                : 'Not closed yet'}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-[#64748B]">Cardano Confirmations</dt>
+            <dd className="mt-0.5 font-semibold text-[#0F172A]">
+              {summary.confirmations !== null
+                ? `${summary.confirmations}${summary.network ? ` (${summary.network})` : ''}`
+                : summary.network ?? 'Not recorded'}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-[#64748B]">Rule Revision</dt>
+            <dd className="mt-0.5 font-semibold text-[#0F172A]">
+              {summary.ruleVersion !== null ? `v${summary.ruleVersion}` : 'Not recorded'}
             </dd>
           </div>
           <div className="sm:col-span-2">
@@ -195,10 +330,41 @@ export function TenderClosureCard({
               {summary.frozenBidSetCommitment ?? 'Not frozen yet (Null)'}
             </dd>
           </div>
+          <div className="sm:col-span-2">
+            <dt className="text-[#64748B]">Cardano Closure Transaction ID</dt>
+            <dd className="mt-0.5 font-mono text-[11px] font-semibold text-[#0F172A] break-all">
+              {summary.cardanoTxId
+                ? hasValidTx
+                  ? summary.cardanoTxId
+                  : 'Withheld (unrecognized tx hash format)'
+                : 'Not recorded'}
+            </dd>
+          </div>
+          {summary.ruleCommitment && (
+            <div className="sm:col-span-2">
+              <dt className="text-[#64748B]">Rule Commitment</dt>
+              <dd className="mt-0.5 font-mono text-[11px] text-[#0F172A] break-all">
+                {summary.ruleCommitment}
+              </dd>
+            </div>
+          )}
+          {hasSafeExplorer && summary.explorerUrl && (
+            <div className="sm:col-span-2 flex items-end">
+              <a
+                href={summary.explorerUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 font-semibold text-[#059669] hover:underline"
+              >
+                Open Blockchain Explorer
+                <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+              </a>
+            </div>
+          )}
           {summary.orderedSubmissionRefs.length > 0 && (
-            <div className="sm:col-span-3 border-t border-[#E2E8F0] pt-2.5">
+            <div className="sm:col-span-2 lg:col-span-4 border-t border-[#E2E8F0] pt-2.5">
               <dt className="text-[#64748B]">
-                Submission Sequence Order (Before Eligibility Filtering)
+                All Accepted Bids Included by Sequence (Before Eligibility Filtering)
               </dt>
               <dd className="mt-1 flex flex-wrap gap-1.5">
                 {summary.orderedSubmissionRefs.map((ref) => (
@@ -228,27 +394,41 @@ export function TenderClosureCard({
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E2E8F0] pt-3">
           <p className="text-[11px] text-[#64748B]">
             {isIntegrationMode
-              ? summary.closureBlockReason
-              : summary.isSimulated
-                ? 'Demo Mode: closure snapshot, count, and frozen reference are simulated locally; no real blockchain anchor or backend endpoint is invoked.'
-                : ''}
+              ? summary.isEndpointEnabled
+                ? `Endpoint: POST /tenders/${tender.id}/close ({ expected_rule_version }); timeout, 409, or 503 refreshes GET status without retrying POST.`
+                : summary.closureBlockReason
+              : 'Demo Mode: closure snapshot, count, and frozen reference are simulated locally; real /close and /closure endpoints remain disabled.'}
           </p>
 
           <div className="flex flex-wrap items-center gap-2">
             {isIntegrationMode ? (
               <Button
                 type="button"
-                variant="outline"
+                variant={summary.canClose ? 'primary' : 'outline'}
                 size="sm"
-                disabled
+                isLoading={isProcessing}
+                disabled={!summary.canClose || isProcessing || isLoadingStatus}
                 title={summary.closureBlockReason ?? undefined}
-                leftIcon={<Lock className="h-3.5 w-3.5" aria-hidden="true" />}
+                onClick={() => onCloseDemo?.('CLOSED')}
+                leftIcon={
+                  summary.isEndpointEnabled ? (
+                    <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  ) : (
+                    <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                  )
+                }
               >
-                Close Tender (Pending Backend API)
+                {!summary.isEndpointEnabled
+                  ? 'Close Tender (Flag Disabled)'
+                  : summary.isRecoveryRequired
+                    ? 'Recover & Reconcile Closure'
+                    : summary.isResumableState
+                      ? 'Resume Closure'
+                      : 'Close Tender'}
               </Button>
             ) : (
               <>
-                {summary.state === 'reconciliation_required' && onResetDemo && (
+                {summary.state === 'RECONCILIATION_REQUIRED' && onResetDemo && (
                   <Button
                     type="button"
                     variant="secondary"
@@ -266,12 +446,12 @@ export function TenderClosureCard({
                 {tender.status === 'Open' && (
                   <Button
                     type="button"
-                    variant={summary.canCloseInDemo ? 'primary' : 'outline'}
+                    variant={summary.canClose ? 'primary' : 'outline'}
                     size="sm"
                     isLoading={isProcessing}
-                    disabled={!summary.canCloseInDemo || isProcessing}
+                    disabled={!summary.canClose || isProcessing}
                     title={summary.closureBlockReason ?? undefined}
-                    onClick={() => onCloseDemo?.('closed')}
+                    onClick={() => onCloseDemo?.('CLOSED')}
                     leftIcon={
                       <CheckCircle2
                         className="h-3.5 w-3.5"
@@ -279,29 +459,28 @@ export function TenderClosureCard({
                       />
                     }
                   >
-                    {summary.state === 'failed'
+                    {summary.state === 'INCONSISTENT'
                       ? 'Retry Closure (Demo)'
                       : 'Close Tender (Demo Simulation)'}
                   </Button>
                 )}
 
-                {showEvaluateShortcut &&
-                  summary.canEvaluate && (
-                    <Link to={getBuyerTenderEvaluationRoute(tender.id)}>
-                      <Button
-                        variant="primary"
-                        size="sm"
-                        rightIcon={
-                          <ArrowRight
-                            className="h-3.5 w-3.5"
-                            aria-hidden="true"
-                          />
-                        }
-                      >
-                        Proceed to Evaluation
-                      </Button>
-                    </Link>
-                  )}
+                {showEvaluateShortcut && summary.canEvaluate && (
+                  <Link to={getBuyerTenderEvaluationRoute(tender.id)}>
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      rightIcon={
+                        <ArrowRight
+                          className="h-3.5 w-3.5"
+                          aria-hidden="true"
+                        />
+                      }
+                    >
+                      Proceed to Evaluation
+                    </Button>
+                  </Link>
+                )}
               </>
             )}
           </div>

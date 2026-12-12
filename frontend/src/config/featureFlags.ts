@@ -17,4 +17,6 @@ export const FEATURE_FLAGS = {
   enableCardanoIntegration: isIntegrationMode() && ENV_CONFIG.enableCardano,
   enableBidSubmissionIntegration:
     isIntegrationMode() && ENV_CONFIG.enableBidSubmission,
+  enableTenderClosureIntegration:
+    isIntegrationMode() && ENV_CONFIG.enableTenderClosure,
 } as const

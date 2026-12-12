@@ -22,7 +22,7 @@ export const MODULE_CONTRACTS: Record<
     confirmedHealthPath: '/auth/me',
     contractConfirmed: true,
     missingContractNote:
-      'Auth, Tender Drafts, Publication Status (GET/POST /tenders/{id}/publication|publish), Quotation Draft create/read/edit/PDF documents/AI extraction/confirmation, and Sealed Bid Submission (POST /quotations/{id}/submit, GET /quotations/{id}/submission — confirmed contract, gated behind VITE_ENABLE_BID_SUBMISSION=false until the coordinated integration session) are confirmed; Tender Closure, Evaluation Engine persistence, Midnight ZK, and Cardano Escrow APIs remain pending.',
+      'Auth, Tender Drafts, Publication Status (GET/POST /tenders/{id}/publication|publish), Quotation Draft create/read/edit/PDF documents/AI extraction/confirmation, and Sealed Bid Submission (POST /quotations/{id}/submit, GET /quotations/{id}/submission — confirmed contract, gated behind VITE_ENABLE_BID_SUBMISSION=false until the coordinated integration session) are confirmed; proposed Tender Closure (POST /tenders/{id}/close, GET /tenders/{id}/closure — gated behind VITE_ENABLE_TENDER_CLOSURE=false), Evaluation Engine persistence, Midnight ZK, and Cardano Escrow APIs remain pending backend confirmation.',
   },
   ai: {
     key: 'ai',
