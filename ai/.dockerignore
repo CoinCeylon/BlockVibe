@@ -1,0 +1,6 @@
+# Whitelist only the runtime build context. Do not send PDFs or secrets.
+**
+!Dockerfile
+!requirements-runtime.txt
+!src/
+!src/*.py

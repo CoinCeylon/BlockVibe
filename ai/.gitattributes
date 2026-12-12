@@ -1,0 +1,5 @@
+# Preserve binary files without line-ending conversion
+*.pdf binary
+*.png binary
+*.jpg binary
+*.jpeg binary
