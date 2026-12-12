@@ -5,6 +5,7 @@ import { Card } from '../../ui'
 
 export interface EvaluationStatsProps {
   totalSubmissions: number
+  acceptedCount?: number
   rows: SupplierEvaluationRow[]
 }
 
@@ -17,6 +18,7 @@ interface StatCard {
 
 export function EvaluationStats({
   totalSubmissions,
+  acceptedCount,
   rows,
 }: EvaluationStatsProps) {
   const awaitingReview = rows.filter(
@@ -29,28 +31,28 @@ export function EvaluationStats({
 
   const cards: StatCard[] = [
     {
-      label: 'Total Submissions',
-      value: totalSubmissions,
+      label: 'Accepted Bids',
+      value: acceptedCount ?? totalSubmissions,
       icon: FileSpreadsheet,
       toneClass: 'bg-[#0F172A] text-[#10B981]',
     },
     {
-      label: 'Awaiting Review',
-      value: awaitingReview,
-      icon: Clock,
-      toneClass: 'bg-amber-50 text-amber-700 border border-amber-200',
-    },
-    {
-      label: 'Qualified Suppliers',
+      label: 'Eligible Bids',
       value: qualified,
       icon: CheckCircle2,
       toneClass: 'bg-emerald-50 text-[#059669] border border-emerald-200',
     },
     {
-      label: 'Disqualified Suppliers',
+      label: 'Disqualified Bids',
       value: disqualified,
       icon: XCircle,
       toneClass: 'bg-red-50 text-red-700 border border-red-200',
+    },
+    {
+      label: 'Pending Review',
+      value: awaitingReview,
+      icon: Clock,
+      toneClass: 'bg-amber-50 text-amber-700 border border-amber-200',
     },
   ]
 

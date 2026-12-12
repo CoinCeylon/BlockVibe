@@ -69,6 +69,9 @@ export function evaluateTenderSubmissions({
 
   const excludedSubmissions: ExcludedSubmissionSummary[] = []
   const validSubmissions: QuotationRecord[] = []
+  const seenQuotationIds = new Set<string>()
+  const seenSupplierIds = new Set<string>()
+  const seenSubmissionSequences = new Set<number>()
 
   for (const quotation of tenderQuotations) {
     if (quotation.status === 'Draft') {
@@ -83,6 +86,43 @@ export function evaluateTenderSubmissions({
       })
       continue
     }
+    if (seenQuotationIds.has(quotation.id)) {
+      excludedSubmissions.push({
+        quotationId: quotation.id,
+        quotationReference: quotation.quotationReference,
+        submissionReference: quotation.submissionReference,
+        reason: 'Rejected: duplicate quotation identity detected',
+      })
+      continue
+    }
+    if (seenSupplierIds.has(quotation.supplierId)) {
+      excludedSubmissions.push({
+        quotationId: quotation.id,
+        quotationReference: quotation.quotationReference,
+        submissionReference: quotation.submissionReference,
+        reason: 'Rejected: duplicate supplier quotation on the same tender',
+      })
+      continue
+    }
+    if (
+      typeof quotation.submissionSequence === 'number' &&
+      Number.isInteger(quotation.submissionSequence) &&
+      quotation.submissionSequence >= 1
+    ) {
+      if (seenSubmissionSequences.has(quotation.submissionSequence)) {
+        excludedSubmissions.push({
+          quotationId: quotation.id,
+          quotationReference: quotation.quotationReference,
+          submissionReference: quotation.submissionReference,
+          reason: 'Rejected: duplicate accepted submission sequence',
+        })
+        continue
+      }
+      seenSubmissionSequences.add(quotation.submissionSequence)
+    }
+
+    seenQuotationIds.add(quotation.id)
+    seenSupplierIds.add(quotation.supplierId)
     validSubmissions.push(quotation)
   }
 
@@ -188,6 +228,15 @@ export function evaluateTenderSubmissions({
         ? 'Failed'
         : 'Passed'
 
+    const deadlineMs = Date.parse(tender.submissionDeadline)
+    const validUntilMs = quotation.validUntil
+      ? Date.parse(quotation.validUntil)
+      : Number.NaN
+    const validityCompliance: ComplianceCheckOutcome =
+      !Number.isNaN(deadlineMs) && !Number.isNaN(validUntilMs) && validUntilMs < deadlineMs
+        ? 'Failed'
+        : 'Passed'
+
     const detailsBreakdown: CriterionEvaluationDetail[] = [
       {
         criterion: 'Requested Quantity',
@@ -265,6 +314,17 @@ export function evaluateTenderSubmissions({
               ? 'Tampering detected: modified copy differs from original quotation.'
               : 'Integrity check pending.',
       },
+      ...(validityCompliance === 'Failed'
+        ? [
+            {
+              criterion: 'Validity at Submission Deadline',
+              required: `Valid until >= ${tender.submissionDeadline}`,
+              offered: quotation.validUntil ?? 'Not specified',
+              outcome: 'Failed' as const,
+              note: 'Quotation validity expired before the tender submission deadline.',
+            },
+          ]
+        : []),
     ]
 
     const reasons = detailsBreakdown
@@ -294,29 +354,58 @@ export function evaluateTenderSubmissions({
       eligibilityVerificationStatus,
       quotationIntegrityStatus,
       finalStatus,
+      submissionSequence: quotation.submissionSequence ?? null,
       reasons,
       detailsBreakdown,
     }
   })
 
-  // Rank ONLY Qualified suppliers by ascending quotedAmountLkr
+  // Rank ONLY Qualified suppliers by ascending quotedAmountLkr;
+  // break price ties by earliest accepted submission_sequence when available.
+  const hasValidSequence = (value: number | null | undefined): value is number =>
+    typeof value === 'number' && Number.isInteger(value) && value >= 1
+
   const qualifiedSorted = rawRows
     .filter((r) => r.finalStatus === 'Qualified')
-    .sort((a, b) => a.quotedAmountLkr - b.quotedAmountLkr)
+    .sort((a, b) => {
+      if (a.quotedAmountLkr !== b.quotedAmountLkr) {
+        return a.quotedAmountLkr - b.quotedAmountLkr
+      }
+      if (
+        hasValidSequence(a.submissionSequence) &&
+        hasValidSequence(b.submissionSequence)
+      ) {
+        return a.submissionSequence - b.submissionSequence
+      }
+      return 0
+    })
 
   const rankById = new Map<string, number>()
   qualifiedSorted.forEach((row, index) => {
     rankById.set(row.quotationId, index + 1)
   })
 
-  const hasTieRequiringResolution =
+  const topTwoTiedOnPrice =
     qualifiedSorted.length >= 2 &&
     qualifiedSorted[0].quotedAmountLkr === qualifiedSorted[1].quotedAmountLkr
+  const canBreakTopTieBySequence =
+    topTwoTiedOnPrice &&
+    hasValidSequence(qualifiedSorted[0].submissionSequence) &&
+    hasValidSequence(qualifiedSorted[1].submissionSequence) &&
+    qualifiedSorted[0].submissionSequence !== qualifiedSorted[1].submissionSequence
+
+  const hasTieRequiringResolution =
+    topTwoTiedOnPrice && !canBreakTopTieBySequence
+  const tieResolutionNote = canBreakTopTieBySequence
+    ? `Equal lowest total price (${formatLkr(qualifiedSorted[0].quotedAmountLkr)}) resolved using earliest accepted submission_sequence (#${qualifiedSorted[0].submissionSequence}).`
+    : null
 
   const rows: SupplierEvaluationRow[] = rawRows
     .map((row) => ({
       ...row,
       rank: rankById.get(row.quotationId),
+      tieBreakApplied:
+        canBreakTopTieBySequence && row.quotationId === qualifiedSorted[0].quotationId,
     }))
     .sort((a, b) => {
       if (a.rank && b.rank) return a.rank - b.rank
@@ -362,17 +451,27 @@ export function evaluateTenderSubmissions({
     !hasTieRequiringResolution &&
     Boolean(recommended)
 
+  const noEligibleBids =
+    !isPreDeadlineLocked &&
+    validSubmissions.length > 0 &&
+    qualifiedSorted.length === 0
+
   return {
     tenderId: tender.id,
     tenderReference: tender.reference,
     tenderTitle: tender.title,
     evaluationMethod: tender.evaluationCriteria.primaryMethod,
+    algorithmVersion: 'draft-1',
     ruleCommitmentLabel: tender.evaluationCriteria.rulesLockedInDemo
-      ? 'Published rules locked in demo workflow (Frontend rule lock)'
+      ? 'Published rules locked in demo workflow (Simulated rule lock)'
       : 'Draft rules',
+    isSimulated: true,
+    midnightVerificationStatus: 'Not Verified (Pending Midnight)',
     isPreDeadlineLocked,
     readiness,
     isReadyToAward,
+    noEligibleBids,
+    tieResolutionNote,
     totalSubmissionsCount: validSubmissions.length + excludedSubmissions.length,
     consideredCount: validSubmissions.length,
     excludedSubmissions,

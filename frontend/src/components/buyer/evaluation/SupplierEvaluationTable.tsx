@@ -53,10 +53,9 @@ export function SupplierEvaluationTable({
     <Card variant="default" padding="none" className="overflow-hidden">
       <div className="border-b border-[#E2E8F0] px-5 py-4">
         <CardHeader className="mb-0">
-          <CardTitle>Deterministic Supplier Evaluation Matrix</CardTitle>
+          <CardTitle>Deterministic Bid Evaluation Matrix</CardTitle>
           <CardDescription>
-            Calculated dynamically from tender rules, reviewed quotations,
-            eligibility verifications and integrity checks (Frontend Demo Engine)
+            Simulated evaluation (provisional policy draft-1) across closed accepted bids. Evaluation outcomes remain separate from Midnight ZK verification.
           </CardDescription>
         </CardHeader>
       </div>
@@ -98,6 +97,9 @@ export function SupplierEvaluationTable({
                       </p>
                       <p className="mt-0.5 font-mono text-[11px] text-[#64748B]">
                         {row.quotationReference} · {row.submissionReference}
+                        {typeof row.submissionSequence === 'number'
+                          ? ` · Seq #${row.submissionSequence}`
+                          : ''}
                       </p>
                     </td>
                     <td className="px-3 py-4 font-bold whitespace-nowrap text-[#0F172A]">
@@ -133,7 +135,7 @@ export function SupplierEvaluationTable({
                             />
                           }
                         >
-                          Qualified
+                          Eligible
                         </Badge>
                       ) : row.finalStatus === 'Disqualified' ? (
                         <Badge

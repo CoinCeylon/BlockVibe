@@ -31,20 +31,24 @@ export function TenderEvaluationPage() {
   const navigate = useNavigate()
 
   const reviewerIdentity = `${user?.fullName ?? 'Buyer Demo Officer'} (Demo Mode)`
-  const activeTenderId = tenderId ?? 'tender-ft-2026-001'
+  const requestedTenderId = isIntegrationMode
+    ? tenderId
+    : (tenderId ?? 'tender-ft-2026-001')
 
   const {
     tenders,
     quotations,
     evaluation,
+    isIntegrationEvaluationDisabled,
     isLoading,
     isMutating,
     error,
     refresh,
     runEvaluationLog,
     finalizeDemoReviews,
-  } = useTenderEvaluation(activeTenderId, reviewerIdentity)
+  } = useTenderEvaluation(requestedTenderId, reviewerIdentity)
 
+  const activeTenderId = requestedTenderId ?? tenders[0]?.id ?? ''
   const selectedTender = tenders.find((t) => t.id === activeTenderId) ?? null
   const {
     summary: closureSummary,
@@ -133,7 +137,9 @@ export function TenderEvaluationPage() {
               />
             </div>
             <Badge variant="amber" size="md">
-              Deterministic Demo Evaluation (Not Midnight ZK Proven)
+              {isIntegrationMode
+                ? 'Provisional Evaluation Policy (draft-1 · Pending API)'
+                : 'Simulated Demo Evaluation (Not Midnight ZK Proven)'}
             </Badge>
           </div>
         </Card>
@@ -157,6 +163,52 @@ export function TenderEvaluationPage() {
               </p>
             </div>
           </Card>
+        ) : isIntegrationEvaluationDisabled ? (
+          <div className="space-y-6">
+            <Card variant="default" padding="lg">
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <Badge variant="blue" size="md">
+                    Integration Mode · Authoritative Evaluation API Pending
+                  </Badge>
+                  <Badge variant="amber" size="sm">
+                    Midnight Verification Separate &amp; Pending
+                  </Badge>
+                </div>
+                <h2 className="text-lg font-bold text-[#0F172A]">
+                  Real Evaluation, Award &amp; Escrow Actions Disabled
+                </h2>
+                <p className="text-xs leading-relaxed text-[#64748B]">
+                  Per the backend evaluation specification (<span className="font-mono">draft-1</span> ·{' '}
+                  <span className="font-mono">lowest_price_eligible</span>), eligible bids rank by ascending{' '}
+                  <span className="font-mono">total_price_minor</span> with equal prices resolved by earliest accepted{' '}
+                  <span className="font-mono">submission_sequence</span>. Authoritative evaluation persistence, frozen bid-set closure verification, Midnight ZK proof verification, contract award, and Cardano escrow APIs remain disabled until backend contracts are confirmed.
+                </p>
+                <div className="flex flex-wrap gap-2 pt-1">
+                  <Button type="button" variant="outline" size="sm" disabled>
+                    Run Backend Evaluation (Pending API)
+                  </Button>
+                  <Button type="button" variant="outline" size="sm" disabled>
+                    Confirm Contract Award (Pending API)
+                  </Button>
+                  <Button type="button" variant="outline" size="sm" disabled>
+                    Initialize Cardano Escrow (Pending API)
+                  </Button>
+                </div>
+              </div>
+            </Card>
+
+            {selectedTender && closureSummary && (
+              <TenderClosureCard
+                tender={selectedTender}
+                summary={closureSummary}
+                isIntegrationMode={isIntegrationMode}
+                isProcessing={isClosingDemo}
+                actionError={closureActionError}
+                showEvaluateShortcut={false}
+              />
+            )}
+          </div>
         ) : !evaluation ? (
           <EmptyState
             icon={Scale}
@@ -248,14 +300,37 @@ export function TenderEvaluationPage() {
 
             <EvaluationStats
               totalSubmissions={evaluation.totalSubmissionsCount}
+              acceptedCount={evaluation.consideredCount}
               rows={evaluation.rows}
             />
 
-            {evaluation.recommendedQuotationId && (
-              <RecommendedSupplierCard
-                evaluation={evaluation}
-                onReviewAward={() => setAwardModalOpen(true)}
-              />
+            {evaluation.noEligibleBids ? (
+              <Card variant="default" padding="md" className="border-red-200 bg-red-50/70">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="space-y-1">
+                    <Badge variant="red" size="sm">
+                      No Eligible Bids · No Winner Selected
+                    </Badge>
+                    <p className="text-sm font-bold text-[#0F172A]">
+                      Zero accepted bids met all eligibility &amp; compliance requirements
+                    </p>
+                    <p className="text-xs text-[#64748B]">
+                      All accepted bids failed mandatory evaluation checks or remain disqualified. Contract award and escrow funding remain disabled because no eligible winner exists.
+                    </p>
+                  </div>
+                  <Button type="button" variant="outline" size="sm" disabled>
+                    No Winner to Award
+                  </Button>
+                </div>
+              </Card>
+            ) : (
+              evaluation.recommendedQuotationId && (
+                <RecommendedSupplierCard
+                  evaluation={evaluation}
+                  isIntegrationMode={isIntegrationMode}
+                  onReviewAward={() => setAwardModalOpen(true)}
+                />
+              )
             )}
 
             <SupplierEvaluationTable rows={evaluation.rows} />
@@ -265,6 +340,7 @@ export function TenderEvaluationPage() {
                 <SupplierRanking
                   rows={evaluation.rows}
                   hasTie={evaluation.hasTieRequiringResolution}
+                  tieResolutionNote={evaluation.tieResolutionNote}
                 />
               </div>
               <div className="lg:col-span-6">

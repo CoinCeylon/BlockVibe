@@ -1,4 +1,4 @@
-import { ArrowRight, Award, CheckCircle2, Vault } from 'lucide-react'
+import { ArrowRight, Award, CheckCircle2, ShieldAlert, Vault } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { ROUTES } from '../../../constants/routes'
 import type { TenderEvaluationResult } from '../../../types/evaluation'
@@ -7,11 +7,13 @@ import { Badge, Button, Card } from '../../ui'
 
 export interface RecommendedSupplierCardProps {
   evaluation: TenderEvaluationResult
+  isIntegrationMode?: boolean
   onReviewAward: () => void
 }
 
 export function RecommendedSupplierCard({
   evaluation,
+  isIntegrationMode = false,
   onReviewAward,
 }: RecommendedSupplierCardProps) {
   const recommendedRow = evaluation.rows.find(
@@ -21,6 +23,9 @@ export function RecommendedSupplierCard({
   if (!recommendedRow) {
     return null
   }
+
+  const midnightStatus =
+    evaluation.midnightVerificationStatus ?? 'Not Verified (Pending Midnight)'
 
   return (
     <Card
@@ -37,12 +42,21 @@ export function RecommendedSupplierCard({
               icon={<Award className="h-3.5 w-3.5" aria-hidden="true" />}
             >
               {evaluation.isAwarded
-                ? 'Contract Awarded (Demo)'
-                : 'Recommended Supplier · Rank #1'}
+                ? 'Contract Awarded (Demo Simulation)'
+                : 'Recommended Winner (Unverified · Rank #1)'}
+            </Badge>
+            <Badge variant="amber" size="sm">
+              Midnight ZK: {midnightStatus}
             </Badge>
             <Badge variant="navy" size="sm" className="border-slate-700">
               {evaluation.evaluationMethod}
+              {evaluation.algorithmVersion ? ` · ${evaluation.algorithmVersion}` : ''}
             </Badge>
+            {evaluation.isSimulated !== false && (
+              <Badge variant="amber" size="sm">
+                Simulated Demo Result
+              </Badge>
+            )}
           </div>
 
           <h2 className="text-2xl font-bold text-white">
@@ -57,6 +71,9 @@ export function RecommendedSupplierCard({
             <span className="font-mono font-semibold text-white">
               {recommendedRow.quotationReference}
             </span>
+            {typeof recommendedRow.submissionSequence === 'number'
+              ? ` · Accepted Sequence #${recommendedRow.submissionSequence}`
+              : ''}
           </p>
         </div>
 
@@ -77,48 +94,67 @@ export function RecommendedSupplierCard({
             aria-hidden="true"
           />
           <span>
-            <strong>Qualification Summary:</strong> Satisfied quantity, budget,
-            warranty, delivery, document review, eligibility verification and
-            local integrity checks.
+            <strong>Deterministic Evaluation Outcome:</strong> Lowest total price among all eligible bids
+            {recommendedRow.tieBreakApplied &&
+            typeof recommendedRow.submissionSequence === 'number'
+              ? ` (equal-price tie broken by earliest accepted sequence #${recommendedRow.submissionSequence})`
+              : ''}
+            .
           </span>
         </div>
         <div className="flex items-start gap-2">
-          <CheckCircle2
-            className="mt-0.5 h-4 w-4 shrink-0 text-[#10B981]"
+          <ShieldAlert
+            className="mt-0.5 h-4 w-4 shrink-0 text-amber-400"
             aria-hidden="true"
           />
           <span>
-            <strong>Selection Reason:</strong> Lowest total price among all
-            qualified suppliers under the committed {evaluation.evaluationMethod}{' '}
-            rule.
+            <strong>Midnight Verification Status:</strong> {midnightStatus}. Evaluation ranking does not imply cryptographic proof or verified winner status until genuine Midnight verification succeeds.
           </span>
         </div>
       </div>
 
-      <div className="mt-6 flex flex-wrap items-center justify-end gap-3 border-t border-slate-800 pt-4">
-        {evaluation.isAwarded ? (
-          <Link to={ROUTES.BUYER_ESCROW}>
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-slate-800 pt-4">
+        <p className="text-[11px] text-slate-400">
+          {isIntegrationMode
+            ? 'Contract award and Cardano escrow mutations remain disabled until backend & blockchain APIs are confirmed.'
+            : 'Demo Mode: award and escrow transitions update local demo state only; no real Midnight proof or Cardano transaction is executed.'}
+        </p>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          {isIntegrationMode ? (
             <Button
+              type="button"
+              variant="outline"
+              size="md"
+              disabled
+              title="Contract award and escrow APIs are disabled until backend contracts are confirmed."
+            >
+              Award &amp; Escrow (Pending API)
+            </Button>
+          ) : evaluation.isAwarded ? (
+            <Link to={ROUTES.BUYER_ESCROW}>
+              <Button
+                variant="primary"
+                size="md"
+                leftIcon={<Vault className="h-4 w-4" aria-hidden="true" />}
+                rightIcon={<ArrowRight className="h-4 w-4" aria-hidden="true" />}
+              >
+                Open Payment Escrow (Demo Simulation)
+              </Button>
+            </Link>
+          ) : (
+            <Button
+              type="button"
               variant="primary"
               size="md"
-              leftIcon={<Vault className="h-4 w-4" aria-hidden="true" />}
+              disabled={!evaluation.isReadyToAward}
+              onClick={onReviewAward}
               rightIcon={<ArrowRight className="h-4 w-4" aria-hidden="true" />}
             >
-              Proceed to Payment Escrow (Phase 8)
+              Review Award (Demo Simulation)
             </Button>
-          </Link>
-        ) : (
-          <Button
-            type="button"
-            variant="primary"
-            size="md"
-            disabled={!evaluation.isReadyToAward}
-            onClick={onReviewAward}
-            rightIcon={<ArrowRight className="h-4 w-4" aria-hidden="true" />}
-          >
-            Review Award
-          </Button>
-        )}
+          )}
+        </div>
       </div>
     </Card>
   )
