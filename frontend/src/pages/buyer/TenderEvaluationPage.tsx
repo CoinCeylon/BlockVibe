@@ -11,6 +11,7 @@ import { RecommendedSupplierCard } from '../../components/buyer/evaluation/Recom
 import { SupplierEvaluationTable } from '../../components/buyer/evaluation/SupplierEvaluationTable'
 import { SupplierRanking } from '../../components/buyer/evaluation/SupplierRanking'
 import { TenderClosureCard } from '../../components/buyer/tenders/TenderClosureCard'
+import { TenderVerificationCard } from '../../components/buyer/verification/TenderVerificationCard'
 import { DashboardLayout } from '../../components/layout'
 import { Badge, Button, Card, EmptyState, Select, Spinner } from '../../components/ui'
 import {
@@ -24,6 +25,7 @@ import { useContractAward } from '../../hooks/useContractAward'
 import { useIntegrationMode } from '../../hooks/useIntegrationMode'
 import { useTenderClosure } from '../../hooks/useTenderClosure'
 import { useTenderEvaluation } from '../../hooks/useTenderEvaluation'
+import { useTenderVerification } from '../../hooks/useTenderVerification'
 
 export function TenderEvaluationPage() {
   const { tenderId } = useParams<{ tenderId: string }>()
@@ -72,6 +74,29 @@ export function TenderEvaluationPage() {
   } = useTenderClosure(selectedTender, {
     quotations,
     onClosureChanged: refresh,
+  })
+
+  const {
+    summary: verificationSummary,
+    isVerificationEndpointEnabled,
+    isLoadingStatus: verificationLoading,
+    statusError: verificationStatusError,
+    isMutating: isRunningVerification,
+    actionError: verificationActionError,
+    verificationNotice,
+    reloadStatus: reloadVerificationStatus,
+    triggerVerification,
+    simulateDemoStep: simulateVerificationDemoStep,
+  } = useTenderVerification({
+    tender: selectedTender,
+    evaluation,
+    expectedEvaluationId:
+      backendEvaluation?.evaluationId ?? evaluation?.evaluationId ?? null,
+    expectedFrozenBidSet:
+      backendEvaluation?.frozenBidSet ??
+      closureSummary?.frozenBidSetCommitment ??
+      selectedTender?.frozenBidSet ??
+      null,
   })
 
   const { isAwarding, awardError, confirmAward } = useContractAward()
@@ -185,6 +210,7 @@ export function TenderEvaluationPage() {
             <BackendEvaluationPanel
               tender={selectedTender}
               summary={backendEvaluation}
+              midnightStatusLabel={verificationSummary?.statusSummaryLabel}
               frozenBidSetCommitment={
                 closureSummary?.frozenBidSetCommitment ??
                 selectedTender?.frozenBidSet ??
@@ -199,6 +225,31 @@ export function TenderEvaluationPage() {
               onRefreshStatus={() => void reloadBackendEvaluation(selectedTender)}
               onRunEvaluation={(frozenBidSet) =>
                 void runBackendEvaluation(frozenBidSet)
+              }
+            />
+
+            <TenderVerificationCard
+              tender={selectedTender}
+              summary={verificationSummary}
+              expectedEvaluationId={
+                backendEvaluation?.evaluationId ?? evaluation?.evaluationId ?? null
+              }
+              expectedFrozenBidSet={
+                backendEvaluation?.frozenBidSet ??
+                closureSummary?.frozenBidSetCommitment ??
+                selectedTender?.frozenBidSet ??
+                null
+              }
+              isIntegrationMode={isIntegrationMode}
+              isEndpointEnabled={isVerificationEndpointEnabled}
+              isLoadingStatus={verificationLoading}
+              isRunningVerification={isRunningVerification}
+              statusError={verificationStatusError}
+              actionError={verificationActionError}
+              notice={verificationNotice}
+              onRefreshStatus={() => void reloadVerificationStatus()}
+              onTriggerVerification={(expected) =>
+                void triggerVerification(expected)
               }
             />
 
@@ -233,6 +284,7 @@ export function TenderEvaluationPage() {
                   evaluation.recommendedQuotationId && (
                     <RecommendedSupplierCard
                       evaluation={evaluation}
+                      midnightStatusLabel={verificationSummary?.statusSummaryLabel}
                       isIntegrationMode
                       onReviewAward={() => {}}
                     />
@@ -393,11 +445,33 @@ export function TenderEvaluationPage() {
               evaluation.recommendedQuotationId && (
                 <RecommendedSupplierCard
                   evaluation={evaluation}
+                  midnightStatusLabel={verificationSummary?.statusSummaryLabel}
                   isIntegrationMode={isIntegrationMode}
                   onReviewAward={() => setAwardModalOpen(true)}
                 />
               )
             )}
+
+            <TenderVerificationCard
+              tender={selectedTender}
+              summary={verificationSummary}
+              expectedEvaluationId={evaluation.evaluationId ?? null}
+              expectedFrozenBidSet={
+                evaluation.frozenBidSet ?? selectedTender?.frozenBidSet ?? null
+              }
+              isIntegrationMode={isIntegrationMode}
+              isEndpointEnabled={isVerificationEndpointEnabled}
+              isLoadingStatus={verificationLoading}
+              isRunningVerification={isRunningVerification}
+              statusError={verificationStatusError}
+              actionError={verificationActionError}
+              notice={verificationNotice}
+              onRefreshStatus={() => void reloadVerificationStatus()}
+              onTriggerVerification={(expected) =>
+                void triggerVerification(expected)
+              }
+              onSimulateDemoStep={simulateVerificationDemoStep}
+            />
 
             <SupplierEvaluationTable rows={evaluation.rows} />
 

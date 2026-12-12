@@ -19,6 +19,7 @@ import { Badge, Button, Card, CardHeader, CardTitle, Spinner } from '../../ui'
 export interface BackendEvaluationPanelProps {
   tender: Tender | null
   summary: BackendEvaluationStateSummary | null
+  midnightStatusLabel?: string | null
   frozenBidSetCommitment: string | null
   isEndpointEnabled: boolean
   isLoadingStatus: boolean
@@ -79,6 +80,7 @@ const EVALUATION_STATUS_META: Record<
 export function BackendEvaluationPanel({
   tender,
   summary,
+  midnightStatusLabel,
   frozenBidSetCommitment,
   isEndpointEnabled,
   isLoadingStatus,
@@ -128,7 +130,10 @@ export function BackendEvaluationPanel({
                 : 'Flag Disabled (VITE_ENABLE_TENDER_EVALUATION=false)'}
             </Badge>
             <Badge variant="amber" size="sm">
-              Midnight ZK: Separate &amp; Pending
+              Midnight ZK:{' '}
+              {midnightStatusLabel ??
+                summary?.midnightVerificationStatus ??
+                'Not Verified (Pending Midnight)'}
             </Badge>
             {isEndpointEnabled && tender && (
               <Button
@@ -319,7 +324,8 @@ export function BackendEvaluationPanel({
             does not establish Midnight zero-knowledge proof verification.
             Midnight status:{' '}
             <strong>
-              {summary?.midnightVerificationStatus ??
+              {midnightStatusLabel ??
+                summary?.midnightVerificationStatus ??
                 'Not Verified (Pending Midnight)'}
             </strong>
             .

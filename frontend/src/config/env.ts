@@ -46,6 +46,10 @@ export const ENV_CONFIG = {
     import.meta.env.VITE_ENABLE_TENDER_EVALUATION as string | undefined,
     false,
   ),
+  enableMidnightVerification: parseBooleanEnv(
+    import.meta.env.VITE_ENABLE_MIDNIGHT_VERIFICATION as string | undefined,
+    false,
+  ),
   cardanoNetwork: parseCardanoNetwork(
     import.meta.env.VITE_CARDANO_NETWORK as string | undefined,
   ),

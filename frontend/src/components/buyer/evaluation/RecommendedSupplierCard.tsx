@@ -7,12 +7,14 @@ import { Badge, Button, Card } from '../../ui'
 
 export interface RecommendedSupplierCardProps {
   evaluation: TenderEvaluationResult
+  midnightStatusLabel?: string | null
   isIntegrationMode?: boolean
   onReviewAward: () => void
 }
 
 export function RecommendedSupplierCard({
   evaluation,
+  midnightStatusLabel,
   isIntegrationMode = false,
   onReviewAward,
 }: RecommendedSupplierCardProps) {
@@ -32,7 +34,9 @@ export function RecommendedSupplierCard({
   }
 
   const midnightStatus =
-    evaluation.midnightVerificationStatus ?? 'Not Verified (Pending Midnight)'
+    midnightStatusLabel ??
+    evaluation.midnightVerificationStatus ??
+    'Not Verified (Pending Midnight)'
 
   return (
     <Card

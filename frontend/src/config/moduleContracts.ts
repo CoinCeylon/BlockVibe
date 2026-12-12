@@ -38,7 +38,7 @@ export const MODULE_CONTRACTS: Record<
     confirmedHealthPath: null,
     contractConfirmed: false,
     missingContractNote:
-      'Awaiting Compact contract deployment, commitment serialization, and proof submission flow in blockchain/midnight/.',
+      'Proposed tender-level verification endpoints (POST /tenders/{id}/verification, GET /tenders/{id}/verification — gated behind VITE_ENABLE_MIDNIGHT_VERIFICATION=false) await backend & Compact contract confirmation; proof commitment serialization and Midnight network verification remain pending blockchain/midnight/.',
   },
   cardano: {
     key: 'cardano',

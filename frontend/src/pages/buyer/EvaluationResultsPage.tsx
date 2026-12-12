@@ -6,6 +6,7 @@ import { EvaluationAuditTimeline } from '../../components/buyer/evaluation/Evalu
 import { RecommendedSupplierCard } from '../../components/buyer/evaluation/RecommendedSupplierCard'
 import { SupplierEvaluationTable } from '../../components/buyer/evaluation/SupplierEvaluationTable'
 import { SupplierRanking } from '../../components/buyer/evaluation/SupplierRanking'
+import { TenderVerificationCard } from '../../components/buyer/verification/TenderVerificationCard'
 import { DashboardLayout } from '../../components/layout'
 import { Badge, Button, Card, CardHeader, CardTitle, EmptyState, Spinner } from '../../components/ui'
 import { getBuyerTenderEvaluationRoute, ROUTES } from '../../constants/routes'
@@ -13,6 +14,7 @@ import { useAuth } from '../../hooks/useAuth'
 import { useContractAward } from '../../hooks/useContractAward'
 import { useIntegrationMode } from '../../hooks/useIntegrationMode'
 import { useTenderEvaluation } from '../../hooks/useTenderEvaluation'
+import { useTenderVerification } from '../../hooks/useTenderVerification'
 import { formatDateTime } from '../../utils/tenderFormatters'
 
 export function EvaluationResultsPage() {
@@ -24,11 +26,36 @@ export function EvaluationResultsPage() {
     : `${user?.fullName ?? 'Buyer Demo Officer'} (Demo Mode)`
 
   const {
+    tenders,
     evaluation,
+    backendEvaluation,
     isIntegrationEvaluationDisabled,
     isLoading,
     refresh,
   } = useTenderEvaluation(tenderId, reviewerIdentity)
+  const selectedTender = tenders.find((t) => t.id === tenderId) ?? null
+  const {
+    summary: verificationSummary,
+    isVerificationEndpointEnabled,
+    isLoadingStatus: verificationLoading,
+    statusError: verificationStatusError,
+    isMutating: isRunningVerification,
+    actionError: verificationActionError,
+    verificationNotice,
+    reloadStatus: reloadVerificationStatus,
+    triggerVerification,
+    simulateDemoStep: simulateVerificationDemoStep,
+  } = useTenderVerification({
+    tender: selectedTender,
+    evaluation,
+    expectedEvaluationId:
+      backendEvaluation?.evaluationId ?? evaluation?.evaluationId ?? null,
+    expectedFrozenBidSet:
+      backendEvaluation?.frozenBidSet ??
+      evaluation?.frozenBidSet ??
+      selectedTender?.frozenBidSet ??
+      null,
+  })
   const { isAwarding, awardError, confirmAward } = useContractAward()
   const [awardModalOpen, setAwardModalOpen] = useState(false)
 
@@ -204,11 +231,38 @@ export function EvaluationResultsPage() {
             evaluation.recommendedQuotationId && (
               <RecommendedSupplierCard
                 evaluation={evaluation}
+                midnightStatusLabel={verificationSummary?.statusSummaryLabel}
                 isIntegrationMode={isIntegrationMode}
                 onReviewAward={() => setAwardModalOpen(true)}
               />
             )
           )}
+
+          <TenderVerificationCard
+            tender={selectedTender}
+            summary={verificationSummary}
+            expectedEvaluationId={
+              backendEvaluation?.evaluationId ?? evaluation.evaluationId ?? null
+            }
+            expectedFrozenBidSet={
+              backendEvaluation?.frozenBidSet ??
+              evaluation.frozenBidSet ??
+              selectedTender?.frozenBidSet ??
+              null
+            }
+            isIntegrationMode={isIntegrationMode}
+            isEndpointEnabled={isVerificationEndpointEnabled}
+            isLoadingStatus={verificationLoading}
+            isRunningVerification={isRunningVerification}
+            statusError={verificationStatusError}
+            actionError={verificationActionError}
+            notice={verificationNotice}
+            onRefreshStatus={() => void reloadVerificationStatus()}
+            onTriggerVerification={(expected) =>
+              void triggerVerification(expected)
+            }
+            onSimulateDemoStep={simulateVerificationDemoStep}
+          />
 
           <SupplierEvaluationTable
             rows={evaluation.rows}
