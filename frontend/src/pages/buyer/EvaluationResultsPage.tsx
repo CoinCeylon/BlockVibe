@@ -2,6 +2,7 @@ import { ArrowLeft, Scale, ShieldAlert } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { AwardConfirmationModal } from '../../components/buyer/evaluation/AwardConfirmationModal'
+import { BackendContractAwardCard } from '../../components/buyer/evaluation/BackendContractAwardCard'
 import { EvaluationAuditTimeline } from '../../components/buyer/evaluation/EvaluationAuditTimeline'
 import { RecommendedSupplierCard } from '../../components/buyer/evaluation/RecommendedSupplierCard'
 import { SupplierEvaluationTable } from '../../components/buyer/evaluation/SupplierEvaluationTable'
@@ -56,7 +57,23 @@ export function EvaluationResultsPage() {
       selectedTender?.frozenBidSet ??
       null,
   })
-  const { isAwarding, awardError, confirmAward } = useContractAward()
+  const {
+    isAwardEndpointEnabled,
+    isLoadingContract,
+    contractStatusError,
+    backendContract,
+    awardReadiness,
+    isAwarding,
+    awardError,
+    awardNotice,
+    reloadTenderContract,
+    confirmBackendAward,
+    confirmAward,
+  } = useContractAward({
+    tenderId,
+    evaluation: backendEvaluation,
+    verification: verificationSummary,
+  })
   const [awardModalOpen, setAwardModalOpen] = useState(false)
 
   const handleConfirmAward = async () => {
@@ -68,6 +85,13 @@ export function EvaluationResultsPage() {
     )
     setAwardModalOpen(false)
     await refresh()
+  }
+
+  const handleConfirmBackendAward = async (terms?: string | null) => {
+    const created = await confirmBackendAward(terms)
+    if (created) {
+      setAwardModalOpen(false)
+    }
   }
 
   return (
@@ -233,9 +257,33 @@ export function EvaluationResultsPage() {
                 evaluation={evaluation}
                 midnightStatusLabel={verificationSummary?.statusSummaryLabel}
                 isIntegrationMode={isIntegrationMode}
+                canConfirmIntegrationAward={awardReadiness.canAward}
+                integrationAwardLabel={
+                  awardReadiness.alreadyAwarded
+                    ? `Awarded (${backendContract?.reference ?? 'Recorded'})`
+                    : awardReadiness.canAward
+                      ? 'Review & Confirm Contract Award'
+                      : 'Award & Escrow (Pending Verification / Flag)'
+                }
                 onReviewAward={() => setAwardModalOpen(true)}
               />
             )
+          )}
+
+          {isIntegrationMode && (
+            <BackendContractAwardCard
+              tenderId={tenderId ?? null}
+              contract={backendContract}
+              readiness={awardReadiness}
+              isEndpointEnabled={isAwardEndpointEnabled}
+              isLoading={isLoadingContract}
+              isAwarding={isAwarding}
+              statusError={contractStatusError}
+              actionError={awardError}
+              notice={awardNotice}
+              onRefreshContract={() => void reloadTenderContract()}
+              onOpenAwardConfirm={() => setAwardModalOpen(true)}
+            />
           )}
 
           <TenderVerificationCard
@@ -285,10 +333,13 @@ export function EvaluationResultsPage() {
           <AwardConfirmationModal
             isOpen={awardModalOpen}
             evaluation={evaluation}
+            isIntegrationMode={isIntegrationMode}
+            readiness={awardReadiness}
             isAwarding={isAwarding}
             error={awardError}
             onClose={() => setAwardModalOpen(false)}
             onConfirmAward={handleConfirmAward}
+            onConfirmBackendAward={handleConfirmBackendAward}
           />
         </div>
       )}

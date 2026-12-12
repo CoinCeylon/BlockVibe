@@ -50,6 +50,10 @@ export const ENV_CONFIG = {
     import.meta.env.VITE_ENABLE_MIDNIGHT_VERIFICATION as string | undefined,
     false,
   ),
+  enableContractAward: parseBooleanEnv(
+    import.meta.env.VITE_ENABLE_CONTRACT_AWARD as string | undefined,
+    false,
+  ),
   cardanoNetwork: parseCardanoNetwork(
     import.meta.env.VITE_CARDANO_NETWORK as string | undefined,
   ),

@@ -9,6 +9,8 @@ export interface RecommendedSupplierCardProps {
   evaluation: TenderEvaluationResult
   midnightStatusLabel?: string | null
   isIntegrationMode?: boolean
+  canConfirmIntegrationAward?: boolean
+  integrationAwardLabel?: string | null
   onReviewAward: () => void
 }
 
@@ -16,6 +18,8 @@ export function RecommendedSupplierCard({
   evaluation,
   midnightStatusLabel,
   isIntegrationMode = false,
+  canConfirmIntegrationAward = false,
+  integrationAwardLabel,
   onReviewAward,
 }: RecommendedSupplierCardProps) {
   const recommendedRow = evaluation.rows.find(
@@ -135,12 +139,17 @@ export function RecommendedSupplierCard({
           {isIntegrationMode ? (
             <Button
               type="button"
-              variant="outline"
+              variant={canConfirmIntegrationAward ? 'primary' : 'outline'}
               size="md"
-              disabled
-              title="Contract award and escrow APIs are disabled until backend contracts are confirmed."
+              disabled={!canConfirmIntegrationAward}
+              onClick={canConfirmIntegrationAward ? onReviewAward : undefined}
+              title={
+                canConfirmIntegrationAward
+                  ? 'Open explicit contract award confirmation dialog'
+                  : 'Contract award and escrow APIs remain disabled until flag and verification prerequisites are satisfied.'
+              }
             >
-              Award &amp; Escrow (Pending API)
+              {integrationAwardLabel ?? 'Award & Escrow (Pending API)'}
             </Button>
           ) : evaluation.isAwarded ? (
             <Link to={ROUTES.BUYER_ESCROW}>
