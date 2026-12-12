@@ -6,6 +6,7 @@ import { DeliveryRejectionModal } from '../../components/buyer/deliveries/Delive
 import { InspectionChecklist } from '../../components/buyer/deliveries/InspectionChecklist'
 import { InspectionSummary } from '../../components/buyer/deliveries/InspectionSummary'
 import { PaymentAuthorizationCard } from '../../components/buyer/deliveries/PaymentAuthorizationCard'
+import { BackendDeliveryInspectionPanel } from '../../components/delivery/BackendDeliveryInspectionPanel'
 import { DeliveryDetailsCard } from '../../components/delivery/DeliveryDetailsCard'
 import { DeliveryEvidencePanel } from '../../components/delivery/DeliveryEvidencePanel'
 import { DashboardLayout } from '../../components/layout/DashboardLayout'
@@ -17,12 +18,15 @@ import {
   getBuyerDeliveryDetailsRoute,
   ROUTES,
 } from '../../constants/routes'
+import { useContractDeliveries } from '../../hooks/useContractDeliveries'
 import { useDeliveryInspection } from '../../hooks/useDeliveryInspection'
+import { useIntegrationMode } from '../../hooks/useIntegrationMode'
 import { canStartInspection } from '../../utils/deliveryStateMachine'
 import { evaluateInspectionCompletion } from '../../utils/inspectionValidator'
 
 export function DeliveryInspectionPage() {
   const { id } = useParams<{ id: string }>()
+  const { isIntegrationMode } = useIntegrationMode()
   const {
     delivery,
     escrow,
@@ -37,6 +41,9 @@ export function DeliveryInspectionPage() {
     confirmAcceptance,
     confirmRejection,
   } = useDeliveryInspection(id)
+  const contractDelivery = useContractDeliveries({
+    deliveryId: isIntegrationMode ? (id ?? null) : null,
+  })
 
   const [acceptOpen, setAcceptOpen] = useState(false)
   const [rejectOpen, setRejectOpen] = useState(false)
@@ -116,7 +123,31 @@ export function DeliveryInspectionPage() {
           </div>
         ) : null}
 
-        {isLoading ? (
+        {isIntegrationMode ? (
+          <BackendDeliveryInspectionPanel
+            mode="buyer"
+            contractId={contractDelivery.inspection?.contractId ?? null}
+            deliveries={contractDelivery.deliveries}
+            inspection={contractDelivery.inspection}
+            selectedDeliveryId={contractDelivery.selectedDeliveryId}
+            isEndpointEnabled={contractDelivery.isDeliveryEndpointEnabled}
+            hasActiveOrAcceptedDelivery={
+              contractDelivery.hasActiveOrAcceptedDelivery
+            }
+            isLoadingStatus={contractDelivery.isLoadingStatus}
+            isMutating={contractDelivery.isMutating}
+            statusError={contractDelivery.statusError}
+            actionError={contractDelivery.actionError}
+            notice={contractDelivery.deliveryNotice}
+            onRefresh={() => void contractDelivery.reload()}
+            onSelectDelivery={(delId) =>
+              void contractDelivery.loadInspectionForDelivery(delId)
+            }
+            onSubmitInspection={(delId, payload) =>
+              contractDelivery.submitInspection(delId, payload)
+            }
+          />
+        ) : isLoading ? (
           <div className="flex items-center justify-center py-12">
             <Spinner />
           </div>

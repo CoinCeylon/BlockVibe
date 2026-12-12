@@ -1,5 +1,6 @@
 import { ArrowLeft, ShieldAlert, Truck } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
+import { BackendDeliveryInspectionPanel } from '../../components/delivery/BackendDeliveryInspectionPanel'
 import { DeliveryDetailsCard } from '../../components/delivery/DeliveryDetailsCard'
 import { DeliveryEvidencePanel } from '../../components/delivery/DeliveryEvidencePanel'
 import { DeliveryProgressTimeline } from '../../components/delivery/DeliveryProgressTimeline'
@@ -14,13 +15,19 @@ import {
   getSupplierPaymentDetailsRoute,
   ROUTES,
 } from '../../constants/routes'
+import { useContractDeliveries } from '../../hooks/useContractDeliveries'
 import { useSupplierDeliveryDetails } from '../../hooks/useDeliveries'
+import { useIntegrationMode } from '../../hooks/useIntegrationMode'
 import { canSubmitDelivery } from '../../utils/deliveryStateMachine'
 
 export function DeliveryDetailsPage() {
   const { id } = useParams<{ id: string }>()
+  const { isIntegrationMode } = useIntegrationMode()
   const { delivery, escrow, accessDenied, isLoading, error } =
     useSupplierDeliveryDetails(id)
+  const contractDelivery = useContractDeliveries({
+    deliveryId: isIntegrationMode ? (id ?? null) : null,
+  })
 
   const canResubmit = delivery ? canSubmitDelivery(delivery).allowed : false
 
@@ -70,7 +77,31 @@ export function DeliveryDetailsPage() {
           </div>
         ) : null}
 
-        {isLoading ? (
+        {isIntegrationMode ? (
+          <BackendDeliveryInspectionPanel
+            mode="supplier"
+            contractId={contractDelivery.inspection?.contractId ?? null}
+            deliveries={contractDelivery.deliveries}
+            inspection={contractDelivery.inspection}
+            selectedDeliveryId={contractDelivery.selectedDeliveryId}
+            isEndpointEnabled={contractDelivery.isDeliveryEndpointEnabled}
+            hasActiveOrAcceptedDelivery={
+              contractDelivery.hasActiveOrAcceptedDelivery
+            }
+            isLoadingStatus={contractDelivery.isLoadingStatus}
+            isMutating={contractDelivery.isMutating}
+            statusError={contractDelivery.statusError}
+            actionError={contractDelivery.actionError}
+            notice={contractDelivery.deliveryNotice}
+            onRefresh={() => void contractDelivery.reload()}
+            onSelectDelivery={(delId) =>
+              void contractDelivery.loadInspectionForDelivery(delId)
+            }
+            onSubmitDelivery={(payload) =>
+              contractDelivery.submitDelivery(payload)
+            }
+          />
+        ) : isLoading ? (
           <div className="flex items-center justify-center py-12">
             <Spinner />
           </div>

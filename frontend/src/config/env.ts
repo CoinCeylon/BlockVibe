@@ -58,6 +58,10 @@ export const ENV_CONFIG = {
     import.meta.env.VITE_ENABLE_ESCROW_INTEGRATION as string | undefined,
     false,
   ),
+  enableDeliveryIntegration: parseBooleanEnv(
+    import.meta.env.VITE_ENABLE_DELIVERY_INTEGRATION as string | undefined,
+    false,
+  ),
   cardanoNetwork: parseCardanoNetwork(
     import.meta.env.VITE_CARDANO_NETWORK as string | undefined,
   ),
