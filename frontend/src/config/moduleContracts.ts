@@ -22,7 +22,7 @@ export const MODULE_CONTRACTS: Record<
     confirmedHealthPath: '/auth/me',
     contractConfirmed: true,
     missingContractNote:
-      'Auth, Tender Drafts, read-only Publication Status (GET /tenders/{id}/publication), and Supplier Quotation Draft create/read/edit/PDF documents/AI extraction/confirmation (POST/GET/PATCH /quotations, /documents, /extract, /confirm) confirmed; proposed sealed bid submission (POST /quotations/{id}/submit, GET /quotations/{id}/submission) remains disabled by default (VITE_ENABLE_BID_SUBMISSION=false) pending backend confirmation, alongside publication execution, Midnight, and Cardano APIs.',
+      'Auth, Tender Drafts, Publication Status (GET/POST /tenders/{id}/publication|publish), Quotation Draft create/read/edit/PDF documents/AI extraction/confirmation, and Sealed Bid Submission (POST /quotations/{id}/submit, GET /quotations/{id}/submission — confirmed contract, gated behind VITE_ENABLE_BID_SUBMISSION=false until the coordinated integration session) are confirmed; Tender Closure, Evaluation Engine persistence, Midnight ZK, and Cardano Escrow APIs remain pending.',
   },
   ai: {
     key: 'ai',

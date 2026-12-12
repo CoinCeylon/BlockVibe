@@ -123,8 +123,8 @@ export function IntegrationQuotationSubmissionPanel({
 
         <div className="flex flex-wrap items-center gap-2">
           {!isEndpointEnabled ? (
-            <Badge variant="amber" size="sm">
-              Flag Disabled (Pending Confirmation)
+            <Badge variant="blue" size="sm">
+              Contract Confirmed · Flag Disabled
             </Badge>
           ) : (
             <Button
@@ -149,9 +149,10 @@ export function IntegrationQuotationSubmissionPanel({
             <Lock className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
             <div className="space-y-1">
               <p className="font-semibold">
-                Proposed Bid Submission Endpoints Disabled by Default
+                Bid Submission Contract Confirmed (Disabled Until Coordinated Session)
               </p>
               <p>
+                Confirmed endpoints{' '}
                 <span className="font-mono">
                   POST /quotations/{quotation.id}/submit
                 </span>{' '}
@@ -159,9 +160,9 @@ export function IntegrationQuotationSubmissionPanel({
                 <span className="font-mono">
                   GET /quotations/{quotation.id}/submission
                 </span>{' '}
-                are gated behind{' '}
+                remain gated behind{' '}
                 <span className="font-mono">VITE_ENABLE_BID_SUBMISSION=false</span>{' '}
-                until backend confirmation.
+                until the coordinated backend/blockchain integration session.
               </p>
             </div>
           </div>
@@ -174,11 +175,11 @@ export function IntegrationQuotationSubmissionPanel({
               disabled
               title={
                 eligibility.reason ??
-                'Proposed bid submission endpoints are disabled until backend confirmation.'
+                'Bid submission contract is confirmed and gated behind VITE_ENABLE_BID_SUBMISSION=false until the coordinated session.'
               }
               leftIcon={<Send className="h-4 w-4" aria-hidden="true" />}
             >
-              Submit Bid (Pending Flag)
+              Submit Bid (Flag Disabled)
             </Button>
           </div>
         </div>
@@ -292,7 +293,43 @@ export function IntegrationQuotationSubmissionPanel({
 
               <p className="text-xs text-[#64748B]">{stateMeta.description}</p>
 
+              {submissionStatus.submissionState === 'RECONCILIATION_REQUIRED' && (
+                <div
+                  role="alert"
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-900"
+                >
+                  <div className="flex items-start gap-2">
+                    <AlertTriangle
+                      className="mt-0.5 h-4 w-4 shrink-0 text-red-600"
+                      aria-hidden="true"
+                    />
+                    <div className="space-y-0.5">
+                      <p className="font-semibold">
+                        Explicit Recovery Required (RECONCILIATION_REQUIRED)
+                      </p>
+                      <p>
+                        A prior bid submission transaction outcome could not be finalized automatically. Refresh status or trigger explicit user-initiated recovery against the exact server revision ({submissionStatus.quotationUpdatedAt}).
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              )}
+
               <dl className="grid gap-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 text-xs sm:grid-cols-2 lg:grid-cols-4">
+                <div>
+                  <dt className="text-[#64748B]">Confirmation Gate</dt>
+                  <dd className="mt-0.5 font-semibold text-[#0F172A]">
+                    {submissionStatus.isConfirmed ? 'Confirmed' : 'Not Confirmed'}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-[#64748B]">Submission Window</dt>
+                  <dd className="mt-0.5 font-semibold text-[#0F172A]">
+                    {submissionStatus.deadlinePassed
+                      ? 'Deadline Passed'
+                      : 'Within Deadline'}
+                  </dd>
+                </div>
                 <div>
                   <dt className="text-[#64748B]">Submitted At</dt>
                   <dd className="mt-0.5 font-semibold text-[#0F172A]">
@@ -316,6 +353,12 @@ export function IntegrationQuotationSubmissionPanel({
                     {submissionStatus.confirmations !== null
                       ? String(submissionStatus.confirmations)
                       : 'Not recorded'}
+                  </dd>
+                </div>
+                <div className="sm:col-span-2">
+                  <dt className="text-[#64748B]">Quotation Revision (quotation_updated_at)</dt>
+                  <dd className="mt-0.5 font-mono text-[11px] font-semibold text-[#0F172A] break-all">
+                    {submissionStatus.quotationUpdatedAt}
                   </dd>
                 </div>
                 <div>
@@ -389,9 +432,11 @@ export function IntegrationQuotationSubmissionPanel({
             >
               {isAccepted
                 ? 'Bid Accepted'
-                : eligibility.isResumableState
-                  ? 'Resume Bid Submission'
-                  : 'Submit Bid'}
+                : eligibility.isRecoveryRequired
+                  ? 'Recover & Reconcile Submission'
+                  : eligibility.isResumableState
+                    ? 'Resume Bid Submission'
+                    : 'Submit Bid'}
             </Button>
           </div>
         </div>

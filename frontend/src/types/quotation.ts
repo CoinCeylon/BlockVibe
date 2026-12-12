@@ -327,6 +327,9 @@ export interface QuotationBidSubmissionStatus {
   tenderId: string
   status: string
   submissionState: QuotationBidSubmissionState
+  isConfirmed: boolean
+  deadlinePassed: boolean
+  quotationUpdatedAt: string
   bidCommitment: string | null
   submissionSequence: number | null
   submittedAt: string | null

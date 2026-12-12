@@ -213,10 +213,10 @@ export function SupplierQuotationDetailsPage() {
               <span className="font-mono">
                 POST /api/v1/quotations/{quotation.id}/confirm
               </span>
-              . Proposed sealed bid submission (
-              <span className="font-mono">/submit</span> and{' '}
-              <span className="font-mono">/submission</span>) is disabled by default behind{' '}
-              <span className="font-mono">VITE_ENABLE_BID_SUBMISSION=false</span> until backend confirmation.
+              . Sealed bid submission (
+              <span className="font-mono">POST /submit</span> and{' '}
+              <span className="font-mono">GET /submission</span>) contract is confirmed and kept disabled by default behind{' '}
+              <span className="font-mono">VITE_ENABLE_BID_SUBMISSION=false</span> until the coordinated integration session.
             </div>
           )}
 
@@ -547,7 +547,7 @@ export function SupplierQuotationDetailsPage() {
                   </div>
                 </dl>
                 <p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
-                  Sealed quotation submission (behind <span className="font-mono">VITE_ENABLE_BID_SUBMISSION</span>) and Midnight ZK proof verification await backend confirmation.
+                  Sealed quotation submission (confirmed contract gated by <span className="font-mono">VITE_ENABLE_BID_SUBMISSION=false</span>) and Midnight ZK proof verification await the coordinated integration session.
                 </p>
               </Card>
             </div>

@@ -192,6 +192,9 @@ export interface QuotationSubmissionStatusResponseDto {
   tender_id: string
   status: BackendQuotationStatus | string
   submission_state: BackendSubmissionState
+  is_confirmed: boolean
+  deadline_passed: boolean
+  quotation_updated_at: string
   bid_commitment: string | null
   submission_sequence: number | null
   submitted_at: string | null

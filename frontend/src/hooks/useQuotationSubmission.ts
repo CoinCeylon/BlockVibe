@@ -179,10 +179,10 @@ export function useQuotationSubmission(
       return null
     }
 
-    const revisionToken = quotation.rawUpdatedAt ?? quotation.updatedAt
-    if (!revisionToken || !revisionToken.trim()) {
+    const revisionToken = eligibility.effectiveUpdatedAt
+    if (!revisionToken) {
       setSubmitError(
-        'Exact server revision timestamp (updated_at) is required. Reload quotation details before submitting.',
+        'Exact server revision timestamp (quotation_updated_at) is required. Reload submission status before submitting.',
       )
       return null
     }
@@ -237,6 +237,7 @@ export function useQuotationSubmission(
     activeRole,
     canQuerySubmission,
     eligibility.canSubmit,
+    eligibility.effectiveUpdatedAt,
     eligibility.reason,
     isSubmitting,
     options,

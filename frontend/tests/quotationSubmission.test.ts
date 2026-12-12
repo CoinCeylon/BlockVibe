@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict'
 import { afterEach, describe, it } from 'node:test'
 import type { AxiosAdapter, InternalAxiosRequestConfig } from 'axios'
+import {
+  DEFAULT_DEMO_SETTLEMENT_TADA,
+  getConfiguredSettlementTadaForTender,
+  INITIAL_MOCK_ESCROWS,
+} from '../src/data/mockEscrows'
 import { AppApiError, isAppApiError } from '../src/services/api/apiErrors'
 import { authSession } from '../src/services/api/authSession'
 import { createApiClient } from '../src/services/api/httpClientCore'
@@ -19,8 +24,10 @@ import {
   isValidCardanoTxHash,
   mapSubmissionStatusDtoToDomain,
   mapSubmitQuotationRequest,
+  resolveEffectiveSubmissionRevisionToken,
   shouldRefreshSubmissionAfterError,
 } from '../src/utils/quotationSubmission'
+import { formatCardanoPreprodDeposit } from '../src/utils/transactionFormatters'
 
 interface RecordedSubmitRequest {
   method: string
@@ -239,11 +246,14 @@ function buildSubmissionStatusDto(
     tender_id: 'tender-uuid-sub-001',
     status: 'draft',
     submission_state: 'NOT_STARTED',
+    is_confirmed: true,
+    deadline_passed: false,
+    quotation_updated_at: '2026-12-05T02:45:30.654321+05:30',
     bid_commitment: null,
     submission_sequence: null,
     submitted_at: null,
     cardano_tx_id: null,
-    confirmations: null,
+    confirmations: 0,
     explorer_url: null,
     ...overrides,
   }
@@ -293,6 +303,12 @@ describe('Quotation Bid Submission Mapping & Eligibility', () => {
         }),
       )
       assert.equal(mapped.submissionState, submission_state)
+      assert.equal(mapped.isConfirmed, true)
+      assert.equal(mapped.deadlinePassed, false)
+      assert.equal(
+        mapped.quotationUpdatedAt,
+        '2026-12-05T02:45:30.654321+05:30',
+      )
       if (submission_state === 'ACCEPTED') {
         assert.equal(mapped.submissionSequence, 3)
         assert.equal(mapped.confirmations, 4)
@@ -300,6 +316,12 @@ describe('Quotation Bid Submission Mapping & Eligibility', () => {
         assert.equal(isSafeHttpUrl(mapped.explorerUrl), true)
       }
     }
+
+    assert.throws(() =>
+      mapSubmissionStatusDtoToDomain(
+        buildSubmissionStatusDto({ quotation_updated_at: '   ' }),
+      ),
+    )
 
     assert.equal(isValidCardanoTxHash('mock-tx-hash'), false)
     assert.equal(isSafeHttpUrl('javascript:alert(1)'), false)
@@ -401,7 +423,66 @@ describe('Quotation Bid Submission Mapping & Eligibility', () => {
       })
       assert.equal(check.canSubmit, true)
       assert.equal(check.isResumableState, state !== 'NOT_STARTED')
+      assert.equal(
+        check.isRecoveryRequired,
+        state === 'RECONCILIATION_REQUIRED',
+      )
+      assert.equal(
+        check.effectiveUpdatedAt,
+        '2026-12-05T02:45:30.654321+05:30',
+      )
     }
+
+    // 5b. Authoritative backend flags: isConfirmed=false blocks submission, and deadlinePassed blocks NOT_STARTED/PENDING
+    assert.equal(
+      getQuotationBidSubmissionEligibility({
+        featureEnabled: true,
+        quotation: confirmedRecord,
+        linkedTender: tender,
+        submissionStatus: { ...notStartedStatus, isConfirmed: false },
+        activeRole: 'supplier',
+        activeOrganizationId: 'supplier-org-001',
+      }).canSubmit,
+      false,
+    )
+    assert.equal(
+      getQuotationBidSubmissionEligibility({
+        featureEnabled: true,
+        quotation: confirmedRecord,
+        linkedTender: tender,
+        submissionStatus: { ...notStartedStatus, deadlinePassed: true },
+        activeRole: 'supplier',
+        activeOrganizationId: 'supplier-org-001',
+      }).canSubmit,
+      false,
+    )
+
+    // 5c. RECONCILIATION_REQUIRED permits explicit user-initiated recovery when isConfirmed=true
+    const reconAfterDeadline = getQuotationBidSubmissionEligibility({
+      featureEnabled: true,
+      quotation: confirmedRecord,
+      linkedTender: tender,
+      submissionStatus: {
+        ...notStartedStatus,
+        submissionState: 'RECONCILIATION_REQUIRED',
+        deadlinePassed: true,
+        quotationUpdatedAt: '2026-12-10T04:15:00.999999+00:00',
+      },
+      activeRole: 'supplier',
+      activeOrganizationId: 'supplier-org-001',
+    })
+    assert.equal(reconAfterDeadline.canSubmit, true)
+    assert.equal(reconAfterDeadline.isRecoveryRequired, true)
+    assert.equal(
+      resolveEffectiveSubmissionRevisionToken(
+        {
+          ...notStartedStatus,
+          quotationUpdatedAt: '2026-12-10T04:15:00.999999+00:00',
+        },
+        confirmedRecord,
+      ),
+      '2026-12-10T04:15:00.999999+00:00',
+    )
 
     // 6. Terminal/blocked states prevent duplicate or invalid submission
     for (const blockedState of [
@@ -591,6 +672,20 @@ describe('Quotation Bid Submission Mocked API Transport & Recovery', () => {
         }),
       ),
       false,
+    )
+  })
+})
+
+describe('Demo Escrow 5 ADA Cardano Preprod Separation', () => {
+  it('sets demo escrow deposits to 5 ADA on Cardano Preprod strictly separate from LKR procurement value', () => {
+    assert.equal(DEFAULT_DEMO_SETTLEMENT_TADA, 5)
+    assert.equal(getConfiguredSettlementTadaForTender('FT-2026-001'), 5)
+    assert.equal(getConfiguredSettlementTadaForTender('FT-2026-004'), 5)
+    assert.equal(INITIAL_MOCK_ESCROWS[0].settlementAmountTada, 5)
+    assert.equal(INITIAL_MOCK_ESCROWS[0].contractAmountLkr, 910_000)
+    assert.equal(
+      formatCardanoPreprodDeposit(INITIAL_MOCK_ESCROWS[0].settlementAmountTada),
+      '5 ADA on Cardano Preprod',
     )
   })
 })
