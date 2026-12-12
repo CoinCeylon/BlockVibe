@@ -313,3 +313,24 @@ export interface QuotationConfirmationResult {
   status: string
   isConfirmed: boolean
 }
+
+export type QuotationBidSubmissionState =
+  | 'NOT_STARTED'
+  | 'PENDING'
+  | 'RECONCILIATION_REQUIRED'
+  | 'ACCEPTED'
+  | 'EXPIRED'
+  | 'INCONSISTENT'
+
+export interface QuotationBidSubmissionStatus {
+  quotationId: string
+  tenderId: string
+  status: string
+  submissionState: QuotationBidSubmissionState
+  bidCommitment: string | null
+  submissionSequence: number | null
+  submittedAt: string | null
+  cardanoTxId: string | null
+  confirmations: number | null
+  explorerUrl: string | null
+}

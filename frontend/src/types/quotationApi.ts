@@ -174,3 +174,28 @@ export interface QuotationConfirmationResponseDto {
   status: string
   is_confirmed: boolean
 }
+
+export type BackendSubmissionState =
+  | 'NOT_STARTED'
+  | 'PENDING'
+  | 'RECONCILIATION_REQUIRED'
+  | 'ACCEPTED'
+  | 'EXPIRED'
+  | 'INCONSISTENT'
+
+export interface QuotationSubmitRequestDto {
+  expected_updated_at: string
+}
+
+export interface QuotationSubmissionStatusResponseDto {
+  quotation_id: string
+  tender_id: string
+  status: BackendQuotationStatus | string
+  submission_state: BackendSubmissionState
+  bid_commitment: string | null
+  submission_sequence: number | null
+  submitted_at: string | null
+  cardano_tx_id: string | null
+  confirmations: number | null
+  explorer_url: string | null
+}

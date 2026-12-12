@@ -10,10 +10,13 @@ import type {
   QuotationDocumentUploadResponseDto,
   QuotationEditRequestDto,
   QuotationListQueryParams,
+  QuotationSubmissionStatusResponseDto,
+  QuotationSubmitRequestDto,
   QuotationSummaryResponseDto,
 } from '../../types/quotationApi'
 import { buildQuotationDocumentUploadFormData } from '../../utils/quotationDocumentValidation'
 import { EXTRACTION_REQUEST_TIMEOUT_MS } from '../../utils/quotationExtraction'
+import { BID_SUBMISSION_REQUEST_TIMEOUT_MS } from '../../utils/quotationSubmission'
 import { AppApiError } from './apiErrors'
 import { authSession } from './authSession'
 import type { HttpClientInstance } from './httpClientCore'
@@ -206,6 +209,40 @@ export function createQuotationApi(
         {
           signal,
           includeOrganizationHeader: true,
+        },
+        MODULE_NAME,
+      )
+    },
+
+    getSubmissionStatus(
+      quotationId: string,
+      signal?: AbortSignal,
+    ): Promise<QuotationSubmissionStatusResponseDto> {
+      return client.get<QuotationSubmissionStatusResponseDto>(
+        `/quotations/${encodeURIComponent(quotationId)}/submission`,
+        {
+          signal,
+          includeOrganizationHeader: true,
+        },
+        MODULE_NAME,
+      )
+    },
+
+    submitBid(
+      quotationId: string,
+      payload: QuotationSubmitRequestDto,
+      signal?: AbortSignal,
+    ): Promise<QuotationSubmissionStatusResponseDto> {
+      return client.post<
+        QuotationSubmissionStatusResponseDto,
+        QuotationSubmitRequestDto
+      >(
+        `/quotations/${encodeURIComponent(quotationId)}/submit`,
+        payload,
+        {
+          signal,
+          includeOrganizationHeader: true,
+          timeoutMs: BID_SUBMISSION_REQUEST_TIMEOUT_MS,
         },
         MODULE_NAME,
       )

@@ -11,6 +11,7 @@ import { Link, useParams } from 'react-router-dom'
 import { QuotationStatusBadge } from '../../components/buyer/quotations/QuotationStatusBadge'
 import { DashboardLayout } from '../../components/layout'
 import { IntegrationQuotationDocumentsPanel } from '../../components/supplier/quotations/IntegrationQuotationDocumentsPanel'
+import { IntegrationQuotationSubmissionPanel } from '../../components/supplier/quotations/IntegrationQuotationSubmissionPanel'
 import { QuotationProgressTimeline } from '../../components/supplier/quotations/QuotationProgressTimeline'
 import {
   Badge,
@@ -212,7 +213,10 @@ export function SupplierQuotationDetailsPage() {
               <span className="font-mono">
                 POST /api/v1/quotations/{quotation.id}/confirm
               </span>
-              . Cancellation and final sealed bid submission await subsequent backend stages.
+              . Proposed sealed bid submission (
+              <span className="font-mono">/submit</span> and{' '}
+              <span className="font-mono">/submission</span>) is disabled by default behind{' '}
+              <span className="font-mono">VITE_ENABLE_BID_SUBMISSION=false</span> until backend confirmation.
             </div>
           )}
 
@@ -543,7 +547,7 @@ export function SupplierQuotationDetailsPage() {
                   </div>
                 </dl>
                 <p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
-                  Sealed quotation submission and Midnight ZK proof verification are pending future backend integration stages.
+                  Sealed quotation submission (behind <span className="font-mono">VITE_ENABLE_BID_SUBMISSION</span>) and Midnight ZK proof verification await backend confirmation.
                 </p>
               </Card>
             </div>
@@ -552,13 +556,24 @@ export function SupplierQuotationDetailsPage() {
               quotation={quotation}
               linkedTender={linkedTender}
               onRevisionUpdated={() => {
-                void refresh()
+                void refresh({ silent: true })
               }}
               onQuotationRefreshedAfterConflict={() => {
-                void refresh()
+                void refresh({ silent: true })
               }}
               onConfirmed={() => {
-                void refresh()
+                void refresh({ silent: true })
+              }}
+            />
+
+            <IntegrationQuotationSubmissionPanel
+              quotation={quotation}
+              linkedTender={linkedTender}
+              onAccepted={() => {
+                void refresh({ silent: true })
+              }}
+              onAfterStatusRefresh={() => {
+                void refresh({ silent: true })
               }}
             />
             </>

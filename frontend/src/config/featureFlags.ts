@@ -15,4 +15,6 @@ export const FEATURE_FLAGS = {
   enableAiIntegration: isIntegrationMode() && ENV_CONFIG.enableAi,
   enableMidnightIntegration: isIntegrationMode() && ENV_CONFIG.enableMidnight,
   enableCardanoIntegration: isIntegrationMode() && ENV_CONFIG.enableCardano,
+  enableBidSubmissionIntegration:
+    isIntegrationMode() && ENV_CONFIG.enableBidSubmission,
 } as const

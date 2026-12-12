@@ -128,7 +128,7 @@ export function IntegrationQuotationConfirmationPanel({
                 {CONFIRMED_AWAITING_SUBMISSION_LABEL}
               </p>
               <p>
-                This quotation draft has been explicitly confirmed by the supplier and locked against further edits, PDF uploads, or AI extraction. Final bid submission and blockchain commitment remain disabled pending backend submission support.
+                This quotation draft has been explicitly confirmed by the supplier and locked against further edits, PDF uploads, or AI extraction. Proceed to the Sealed Bid Submission panel below once bid submission is enabled.
               </p>
             </div>
           </div>
@@ -155,18 +155,6 @@ export function IntegrationQuotationConfirmationPanel({
               </dd>
             </div>
           </dl>
-
-          <div className="flex justify-end">
-            <Button
-              type="button"
-              variant="outline"
-              size="md"
-              disabled
-              title="Bid commitment generation and final sealed bid submission await future backend integration."
-            >
-              Submit Sealed Bid (Pending API)
-            </Button>
-          </div>
         </div>
       ) : (
         <div className="space-y-4">
@@ -301,15 +289,6 @@ export function IntegrationQuotationConfirmationPanel({
           </label>
 
           <div className="flex flex-wrap items-center justify-end gap-2.5">
-            <Button
-              type="button"
-              variant="outline"
-              size="md"
-              disabled
-              title="Bid commitment generation and final sealed bid submission await future backend integration."
-            >
-              Submit Sealed Bid (Pending API)
-            </Button>
             <Button
               type="button"
               variant="primary"
