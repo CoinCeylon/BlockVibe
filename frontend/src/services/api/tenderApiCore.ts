@@ -2,6 +2,8 @@ import type { UserRole } from '../../types/common'
 import type {
   PublicationStatusResponseDto,
   TenderCancelRequestDto,
+  TenderCloseRequestDto,
+  TenderClosureStatusResponseDto,
   TenderCreateRequestDto,
   TenderDetailResponseDto,
   TenderListQueryParams,
@@ -9,6 +11,7 @@ import type {
   TenderSummaryResponseDto,
   TenderUpdateRequestDto,
 } from '../../types/tenderApi'
+import { CLOSURE_REQUEST_TIMEOUT_MS } from '../../utils/tenderClosure'
 import { PUBLISH_REQUEST_TIMEOUT_MS } from '../../utils/tenderMappers'
 import { AppApiError } from './apiErrors'
 import { authSession } from './authSession'
@@ -153,6 +156,37 @@ export function createTenderApi(
           signal,
           includeOrganizationHeader: true,
           timeoutMs: PUBLISH_REQUEST_TIMEOUT_MS,
+        },
+        MODULE_NAME,
+      )
+    },
+
+    getClosureStatus(
+      tenderId: string,
+      signal?: AbortSignal,
+    ): Promise<TenderClosureStatusResponseDto> {
+      return client.get<TenderClosureStatusResponseDto>(
+        `/tenders/${encodeURIComponent(tenderId)}/closure`,
+        {
+          signal,
+          includeOrganizationHeader: true,
+        },
+        MODULE_NAME,
+      )
+    },
+
+    closeTender(
+      tenderId: string,
+      payload: TenderCloseRequestDto,
+      signal?: AbortSignal,
+    ): Promise<TenderClosureStatusResponseDto> {
+      return client.post<TenderClosureStatusResponseDto, TenderCloseRequestDto>(
+        `/tenders/${encodeURIComponent(tenderId)}/close`,
+        payload,
+        {
+          signal,
+          includeOrganizationHeader: true,
+          timeoutMs: CLOSURE_REQUEST_TIMEOUT_MS,
         },
         MODULE_NAME,
       )

@@ -1,5 +1,6 @@
 import type { DocumentAnalysisRecord } from '../types/analysis'
 import type {
+  BackendEvaluationStatus,
   ComplianceCheckOutcome,
   CriterionEvaluationDetail,
   EvaluationAuditEvent,
@@ -56,7 +57,7 @@ export function evaluateTenderSubmissions({
 }: EvaluationEngineInput): TenderEvaluationResult {
   const tenderQuotations = quotations.filter((q) => q.tenderId === tender.id)
   const isClosureIncomplete =
-    Boolean(tender.closureState && tender.closureState !== 'closed') ||
+    Boolean(tender.closureState && tender.closureState !== 'CLOSED') ||
     !tender.progress.submissionClosed
   const isPreDeadlineLocked =
     tender.status === 'Open' ||
@@ -456,8 +457,24 @@ export function evaluateTenderSubmissions({
     validSubmissions.length > 0 &&
     qualifiedSorted.length === 0
 
+  const backendEquivalentStatus: BackendEvaluationStatus = isPreDeadlineLocked
+    ? 'NOT_STARTED'
+    : validSubmissions.length === 0
+      ? 'NO_BIDS'
+      : noEligibleBids
+        ? 'NO_ELIGIBLE_BID'
+        : isReadyToAward ||
+            tender.status === 'Awarded' ||
+            tender.status === 'Completed'
+          ? 'COMPLETED'
+          : 'PENDING'
+
   return {
     tenderId: tender.id,
+    evaluationId: null,
+    status: backendEquivalentStatus,
+    frozenBidSet: tender.frozenBidSet ?? null,
+    winnerSupplierOrganizationId: recommended?.supplierId ?? null,
     tenderReference: tender.reference,
     tenderTitle: tender.title,
     evaluationMethod: tender.evaluationCriteria.primaryMethod,

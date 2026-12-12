@@ -135,7 +135,7 @@ export function useAuditorOverview() {
     isLoading,
     error,
     pendingModulesNotice: isIntegrationMode()
-      ? 'Authorized published tenders load via GET /tenders. Audit event history, Midnight verification, delivery, and Cardano escrow APIs await backend integration.'
+      ? 'Authorized published tenders load via GET /tenders. Proposed auditor oversight endpoints (GET /auditor/tenders/{id}/records, GET /auditor/tenders/{id}/events) remain disabled behind VITE_ENABLE_AUDITOR_INTEGRATION=false until backend confirmation.'
       : null,
     reload,
   }

@@ -1,4 +1,10 @@
+import type {
+  BackendEscrowOperationState,
+  BackendEscrowStatus,
+} from './escrowApi'
 import type { CardanoNetwork, WalletProviderId } from './wallet'
+
+export type { BackendEscrowOperationState, BackendEscrowStatus }
 
 export type EscrowStatus =
   | 'Awaiting Funding'
@@ -103,4 +109,45 @@ export interface EscrowFilterState {
   status: EscrowStatus | 'All'
   supplierId: string
   sortBy: 'updated_desc' | 'updated_asc' | 'amount_desc' | 'amount_asc'
+}
+
+export interface ContractEscrowSummary {
+  escrowId: string | null
+  contractId: string
+  tenderId: string | null
+  status: BackendEscrowStatus
+  operationState: BackendEscrowOperationState
+  amountLovelace: number
+  amountAdaDisplay: string
+  contractValueMinor: number | null
+  contractValueLkr: number | null
+  currency: string
+  network: string
+  scriptAddress: string | null
+  escrowCommitment: string | null
+  ruleCommitment: string | null
+  datumHash: string | null
+  authorizationMode: string | null
+  isDemoAuthorized: boolean
+  isGenuineMidnightAuthorized: boolean
+  deadlineAt: string | null
+  lockTxId: string | null
+  releaseTxId: string | null
+  refundTxId: string | null
+  activeTxId: string | null
+  explorerUrl: string | null
+  confirmations: number | null
+  canLock: boolean
+  canRelease: boolean
+  canRefund: boolean
+  lockedAt: string | null
+  releasedAt: string | null
+  refundedAt: string | null
+  updatedAt: string | null
+  errorCode: string | null
+  isReconciliationRequired: boolean
+  isSpentUnverified: boolean
+  isSettlementSuccess: boolean
+  isEndpointEnabled: boolean
+  isSimulated: boolean
 }

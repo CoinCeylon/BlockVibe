@@ -22,7 +22,7 @@ export const MODULE_CONTRACTS: Record<
     confirmedHealthPath: '/auth/me',
     contractConfirmed: true,
     missingContractNote:
-      'Auth, Tender Drafts, Publication Status (GET/POST /tenders/{id}/publication|publish), Quotation Draft create/read/edit/PDF documents/AI extraction/confirmation, and Sealed Bid Submission (POST /quotations/{id}/submit, GET /quotations/{id}/submission — confirmed contract, gated behind VITE_ENABLE_BID_SUBMISSION=false until the coordinated integration session) are confirmed; Tender Closure, Evaluation Engine persistence, Midnight ZK, and Cardano Escrow APIs remain pending.',
+      'Auth, Tender Drafts, Publication Status (GET/POST /tenders/{id}/publication|publish), Quotation Draft create/read/edit/PDF documents/AI extraction/confirmation, and Sealed Bid Submission (POST /quotations/{id}/submit, GET /quotations/{id}/submission — confirmed contract, gated behind VITE_ENABLE_BID_SUBMISSION=false until the coordinated integration session) are confirmed; proposed Tender Closure (POST /tenders/{id}/close, GET /tenders/{id}/closure — gated behind VITE_ENABLE_TENDER_CLOSURE=false), proposed Tender Evaluation (POST /tenders/{id}/evaluate, GET /tenders/{id}/evaluation — gated behind VITE_ENABLE_TENDER_EVALUATION=false), proposed Contract Award (POST /tenders/{id}/award, GET /tenders/{id}/contract, GET /contracts/{id} — gated behind VITE_ENABLE_CONTRACT_AWARD=false), proposed Delivery & Inspection (POST/GET /contracts/{id}/deliveries, POST /deliveries/{id}/inspect, GET /deliveries/{id}/inspection — gated behind VITE_ENABLE_DELIVERY_INTEGRATION=false), proposed Auditor Oversight (GET /auditor/tenders/{id}/records, GET /auditor/tenders/{id}/events — gated behind VITE_ENABLE_AUDITOR_INTEGRATION=false), Midnight ZK, and Cardano Escrow APIs remain pending backend confirmation.',
   },
   ai: {
     key: 'ai',
@@ -38,7 +38,7 @@ export const MODULE_CONTRACTS: Record<
     confirmedHealthPath: null,
     contractConfirmed: false,
     missingContractNote:
-      'Awaiting Compact contract deployment, commitment serialization, and proof submission flow in blockchain/midnight/.',
+      'Proposed tender-level verification endpoints (POST /tenders/{id}/verification, GET /tenders/{id}/verification — gated behind VITE_ENABLE_MIDNIGHT_VERIFICATION=false) await backend & Compact contract confirmation; proof commitment serialization and Midnight network verification remain pending blockchain/midnight/.',
   },
   cardano: {
     key: 'cardano',
@@ -46,7 +46,7 @@ export const MODULE_CONTRACTS: Record<
     confirmedHealthPath: null,
     contractConfirmed: false,
     missingContractNote:
-      'Awaiting Aiken validator address, datum/redeemer schema, and transaction builder endpoints in blockchain/cardano/.',
+      'Proposed Cardano escrow endpoints (POST /contracts/{id}/escrow/lock|release|refund, GET /contracts/{id}/escrow — gated behind VITE_ENABLE_ESCROW_INTEGRATION=false) await backend & Aiken validator confirmation in blockchain/cardano/.',
   },
 }
 

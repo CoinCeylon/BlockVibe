@@ -1,4 +1,10 @@
+import type {
+  BackendDeliveryStatus,
+  BackendInspectionDecision,
+} from './deliveryApi'
 import type { EscrowStatus } from './escrow'
+
+export type { BackendDeliveryStatus, BackendInspectionDecision }
 
 export const DELIVERY_STATUSES = [
   'Awaiting Preparation',
@@ -116,4 +122,53 @@ export interface DeliveryLifecycleStage {
   completed: boolean
   isWarning?: boolean
   timestamp: string | null
+}
+
+export interface BackendDeliveryItemSummary {
+  tenderItemId: string
+  quantity: number
+  requiredQuantity: number | null
+}
+
+export interface BackendDeliverySummary {
+  deliveryId: string
+  contractId: string
+  tenderId: string | null
+  supplierOrganizationId: string | null
+  deliveryReference: string
+  deliveryDate: string
+  deliveredItems: BackendDeliveryItemSummary[]
+  notes: string | null
+  status: BackendDeliveryStatus
+  contractStatus: string | null
+  escrowReleaseEligible: boolean
+  submittedAt: string | null
+  updatedAt: string | null
+  isEndpointEnabled: boolean
+  canSubmitAnother: boolean
+  canInspect: boolean
+  isSimulated: boolean
+}
+
+export interface BackendInspectionItemResult {
+  tenderItemId: string
+  quantityAccepted: number
+  passed: boolean
+}
+
+export interface BackendInspectionSummary {
+  inspectionId: string | null
+  deliveryId: string
+  contractId: string
+  decision: BackendInspectionDecision | null
+  status: BackendDeliveryStatus
+  inspectionResults: BackendInspectionItemResult[]
+  notes: string | null
+  contractStatus: string | null
+  escrowReleaseEligible: boolean
+  autoReleasesEscrow: false
+  inspectedAt: string | null
+  inspectedBy: string | null
+  isEndpointEnabled: boolean
+  isSimulated: boolean
 }

@@ -19,21 +19,25 @@ import type {
   InspectionFindingFlag,
 } from '../types/inspection'
 import { useAuth } from './useAuth'
+import { useIntegrationMode } from './useIntegrationMode'
 
 export function useDeliveryInspection(deliveryId: string | undefined) {
   const { user } = useAuth()
+  const { isIntegrationMode } = useIntegrationMode()
   const inspectorName = user?.fullName || 'Nadia Perera'
 
   const [delivery, setDelivery] = useState<DeliveryRecord | null>(null)
   const [escrow, setEscrow] = useState<EscrowRecord | null>(null)
   const [inspection, setInspection] =
     useState<DeliveryInspectionRecord | null>(null)
-  const [isLoading, setIsLoading] = useState<boolean>(Boolean(deliveryId))
+  const [isLoading, setIsLoading] = useState<boolean>(
+    !isIntegrationMode && Boolean(deliveryId),
+  )
   const [isMutating, setIsMutating] = useState<boolean>(false)
   const [error, setError] = useState<string | null>(null)
 
   const reload = useCallback(async () => {
-    if (!deliveryId) return
+    if (isIntegrationMode || !deliveryId) return
     setIsLoading(true)
     setError(null)
     try {
@@ -51,10 +55,10 @@ export function useDeliveryInspection(deliveryId: string | undefined) {
     } finally {
       setIsLoading(false)
     }
-  }, [deliveryId])
+  }, [deliveryId, isIntegrationMode])
 
   useEffect(() => {
-    if (!deliveryId) return
+    if (isIntegrationMode || !deliveryId) return
     let active = true
     Promise.all([
       getDeliveryById(deliveryId),
@@ -81,10 +85,10 @@ export function useDeliveryInspection(deliveryId: string | undefined) {
     return () => {
       active = false
     }
-  }, [deliveryId])
+  }, [deliveryId, isIntegrationMode])
 
   const beginInspection = useCallback(async () => {
-    if (!deliveryId) return null
+    if (isIntegrationMode || !deliveryId) return null
     setIsMutating(true)
     setError(null)
     try {
@@ -100,7 +104,7 @@ export function useDeliveryInspection(deliveryId: string | undefined) {
     } finally {
       setIsMutating(false)
     }
-  }, [deliveryId, inspectorName])
+  }, [deliveryId, inspectorName, isIntegrationMode])
 
   const updateCheck = useCallback(
     async (
@@ -108,7 +112,7 @@ export function useDeliveryInspection(deliveryId: string | undefined) {
       status: InspectionCheckStatus,
       notes: string,
     ) => {
-      if (!deliveryId) return null
+      if (isIntegrationMode || !deliveryId) return null
       setError(null)
       try {
         const next = await updateInspectionResult({
@@ -129,7 +133,7 @@ export function useDeliveryInspection(deliveryId: string | undefined) {
         return null
       }
     },
-    [deliveryId, inspectorName],
+    [deliveryId, inspectorName, isIntegrationMode],
   )
 
   const saveFindings = useCallback(
@@ -138,7 +142,7 @@ export function useDeliveryInspection(deliveryId: string | undefined) {
       overallSummary: string,
       clarificationNote: string | null,
     ) => {
-      if (!deliveryId) return null
+      if (isIntegrationMode || !deliveryId) return null
       setError(null)
       try {
         const next = await updateInspectionFlagsAndSummary({
@@ -156,11 +160,11 @@ export function useDeliveryInspection(deliveryId: string | undefined) {
         return null
       }
     },
-    [deliveryId],
+    [deliveryId, isIntegrationMode],
   )
 
   const finalizeChecklist = useCallback(async () => {
-    if (!deliveryId) return null
+    if (isIntegrationMode || !deliveryId) return null
     setIsMutating(true)
     setError(null)
     try {
@@ -175,11 +179,11 @@ export function useDeliveryInspection(deliveryId: string | undefined) {
     } finally {
       setIsMutating(false)
     }
-  }, [deliveryId, inspectorName])
+  }, [deliveryId, inspectorName, isIntegrationMode])
 
   const confirmAcceptance = useCallback(
     async (acceptanceSummary: string) => {
-      if (!deliveryId) return null
+      if (isIntegrationMode || !deliveryId) return null
       setIsMutating(true)
       setError(null)
       try {
@@ -201,7 +205,7 @@ export function useDeliveryInspection(deliveryId: string | undefined) {
         setIsMutating(false)
       }
     },
-    [deliveryId, inspectorName, reload],
+    [deliveryId, inspectorName, isIntegrationMode, reload],
   )
 
   const confirmRejection = useCallback(
@@ -210,7 +214,7 @@ export function useDeliveryInspection(deliveryId: string | undefined) {
       correctiveActionRequest: string,
       mode: 'Rejected' | 'Correction Required',
     ) => {
-      if (!deliveryId) return null
+      if (isIntegrationMode || !deliveryId) return null
       setIsMutating(true)
       setError(null)
       try {
@@ -240,16 +244,16 @@ export function useDeliveryInspection(deliveryId: string | undefined) {
         setIsMutating(false)
       }
     },
-    [deliveryId, inspectorName, reload],
+    [deliveryId, inspectorName, isIntegrationMode, reload],
   )
 
   return {
-    delivery,
-    escrow,
-    inspection,
-    isLoading,
-    isMutating,
-    error,
+    delivery: isIntegrationMode ? null : delivery,
+    escrow: isIntegrationMode ? null : escrow,
+    inspection: isIntegrationMode ? null : inspection,
+    isLoading: isIntegrationMode ? false : isLoading,
+    isMutating: isIntegrationMode ? false : isMutating,
+    error: isIntegrationMode ? null : error,
     reload,
     beginInspection,
     updateCheck,

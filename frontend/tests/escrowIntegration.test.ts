@@ -1,0 +1,404 @@
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
+import { afterEach, describe, it } from 'node:test'
+import type { AxiosAdapter, InternalAxiosRequestConfig } from 'axios'
+import { MODULE_CONTRACTS } from '../src/config/moduleContracts'
+import { isAppApiError } from '../src/services/api/apiErrors'
+import { authSession } from '../src/services/api/authSession'
+import {
+  assertBuyerEscrowActionAccess,
+  assertEscrowReadAccess,
+  createEscrowApi,
+} from '../src/services/api/escrowApiCore'
+import { createApiClient } from '../src/services/api/httpClientCore'
+import type {
+  BackendEscrowOperationState,
+  BackendEscrowStatus,
+  ContractEscrowResponseDto,
+} from '../src/types/escrowApi'
+import {
+  DEMO_ESCROW_LOVELACE,
+  ESCROW_ACTION_TIMEOUT_MS,
+  formatEscrowIntegrationError,
+  formatLovelaceAsTestAda,
+  mapEscrowActionRequest,
+  mapEscrowDtoToSummary,
+  shouldRefreshEscrowAfterError,
+} from '../src/utils/contractEscrow'
+
+interface RecordedEscrowRequest {
+  method: string
+  url: string
+  headers: Record<string, string>
+  data: unknown
+  timeout?: number
+}
+
+function createMockEscrowTransport() {
+  const recorded: RecordedEscrowRequest[] = []
+  let nextHandler: (
+    req: RecordedEscrowRequest,
+    rawConfig: InternalAxiosRequestConfig,
+  ) => Promise<{ status: number; data: unknown }> = async () => ({
+    status: 200,
+    data: {},
+  })
+
+  const adapter: AxiosAdapter = async (config) => {
+    const headersRecord: Record<string, string> = {}
+    const rawHeaders = config.headers?.toJSON?.() ?? {}
+    for (const [k, v] of Object.entries(rawHeaders)) {
+      if (v !== undefined && v !== null) {
+        headersRecord[k.toLowerCase()] = String(v)
+      }
+    }
+
+    let parsedData: unknown = config.data
+    if (typeof config.data === 'string') {
+      try {
+        parsedData = JSON.parse(config.data)
+      } catch {
+        parsedData = config.data
+      }
+    }
+
+    const req: RecordedEscrowRequest = {
+      method: (config.method ?? 'get').toUpperCase(),
+      url: config.url ?? '',
+      headers: headersRecord,
+      data: parsedData,
+      timeout: config.timeout,
+    }
+    recorded.push(req)
+
+    const res = await nextHandler(req, config)
+    if (res.status >= 400) {
+      const { AxiosError } = await import('axios')
+      throw new AxiosError(
+        `HTTP ${res.status}`,
+        'ERR_BAD_REQUEST',
+        config,
+        null,
+        {
+          status: res.status,
+          statusText: 'Error',
+          headers: {},
+          config,
+          data: res.data,
+        },
+      )
+    }
+
+    return {
+      status: res.status,
+      statusText: 'OK',
+      headers: {},
+      config,
+      data: res.data,
+    }
+  }
+
+  const client = createApiClient({
+    getBaseUrl: () => 'http://127.0.0.1:8000/api/v1',
+    defaultTimeoutMs: 15_000,
+    adapter,
+  })
+
+  return {
+    api: createEscrowApi(client),
+    recorded,
+    setHandler(fn: typeof nextHandler) {
+      nextHandler = fn
+    },
+  }
+}
+
+function buildEscrowDto(
+  overrides: Partial<ContractEscrowResponseDto> = {},
+): ContractEscrowResponseDto {
+  return {
+    escrow_id: 'escrow-uuid-001',
+    contract_id: 'contract-uuid-001',
+    tender_id: 'tender-uuid-001',
+    status: 'LOCKED',
+    operation_state: 'COMPLETED',
+    amount_lovelace: 5_000_000,
+    contract_value_minor: 210_000_000,
+    currency: 'LKR',
+    network: 'preprod',
+    script_address: 'addr_test1wp000000000000000000000000000000000000000000',
+    escrow_commitment: 'escrow_commit_abc123',
+    rule_commitment: 'rule_commit_001',
+    datum_hash: 'datum_hash_0123456789',
+    authorization_mode: 'MIDNIGHT',
+    deadline_at: '2026-12-26T07:00:00+00:00',
+    lock_tx_id: 'a1b2c3d4e5f60718293a4b5c6d7e8f90123456789abcdef0123456789abcdef01',
+    release_tx_id: null,
+    refund_tx_id: null,
+    explorer_url:
+      'https://preprod.cardanoscan.io/transaction/a1b2c3d4e5f60718293a4b5c6d7e8f90123456789abcdef0123456789abcdef01',
+    confirmations: 4,
+    can_lock: false,
+    can_release: true,
+    can_refund: false,
+    locked_at: '2026-12-12T08:00:00+00:00',
+    released_at: null,
+    refunded_at: null,
+    updated_at: '2026-12-12T08:02:00+00:00',
+    error_code: null,
+    ...overrides,
+  }
+}
+
+afterEach(() => {
+  authSession.clearSession()
+})
+
+describe('Cardano Escrow Request Mapping, Statuses, Permissions & Lovelace Separation', () => {
+  it('sends strictly { acknowledged: true }, rejects unacknowledged requests, and documents VITE_ENABLE_ESCROW_INTEGRATION=false', () => {
+    const ack = mapEscrowActionRequest(true)
+    assert.deepEqual(ack, { acknowledged: true })
+    assert.deepEqual(Object.keys(ack), ['acknowledged'])
+
+    assert.throws(
+      () => mapEscrowActionRequest(false),
+      /Explicit buyer acknowledgement/i,
+    )
+
+    assert.equal(
+      formatLovelaceAsTestAda(DEMO_ESCROW_LOVELACE),
+      '5 test ADA (5,000,000 lovelace)',
+    )
+
+    const envExamplePath = path.resolve(process.cwd(), '.env.example')
+    const envExampleContent = fs.readFileSync(envExamplePath, 'utf8')
+    assert.match(envExampleContent, /^VITE_ENABLE_ESCROW_INTEGRATION=false$/m)
+    assert.match(
+      MODULE_CONTRACTS.cardano.missingContractNote,
+      /VITE_ENABLE_ESCROW_INTEGRATION=false/,
+    )
+    assert.match(
+      MODULE_CONTRACTS.cardano.missingContractNote,
+      /GET \/contracts\/\{id\}\/escrow/,
+    )
+  })
+
+  it('supports all 6 escrow statuses, all 5 operation states, settlement gating, and backend permissions', () => {
+    const statuses: BackendEscrowStatus[] = [
+      'NOT_FOUND',
+      'PENDING',
+      'LOCKED',
+      'RELEASED',
+      'REFUNDED',
+      'SPENT_UNVERIFIED',
+    ]
+    const opStates: BackendEscrowOperationState[] = [
+      'NOT_STARTED',
+      'PENDING',
+      'RECONCILIATION_REQUIRED',
+      'COMPLETED',
+      'FAILED',
+    ]
+
+    for (const status of statuses) {
+      for (const operation_state of opStates) {
+        const mapped = mapEscrowDtoToSummary(
+          buildEscrowDto({
+            status,
+            operation_state,
+            can_lock: true,
+            can_release: true,
+            can_refund: true,
+            authorization_mode: 'DEMO',
+          }),
+          { isEndpointEnabled: true, activeRole: 'buyer' },
+        )
+
+        assert.equal(mapped.status, status)
+        assert.equal(mapped.operationState, operation_state)
+        assert.equal(mapped.amountLovelace, 5_000_000)
+        assert.equal(mapped.contractValueLkr, 2_100_000)
+        assert.equal(mapped.isDemoAuthorized, true)
+
+        const expectedSettlement =
+          (status === 'RELEASED' || status === 'REFUNDED') &&
+          operation_state === 'COMPLETED'
+        assert.equal(mapped.isSettlementSuccess, expectedSettlement)
+        assert.equal(mapped.isSpentUnverified, status === 'SPENT_UNVERIFIED')
+
+        if (
+          operation_state === 'PENDING' ||
+          operation_state === 'RECONCILIATION_REQUIRED'
+        ) {
+          assert.equal(mapped.canLock, false)
+          assert.equal(mapped.canRelease, false)
+          assert.equal(mapped.canRefund, false)
+        } else {
+          assert.equal(mapped.canLock, true)
+          assert.equal(mapped.canRelease, true)
+          assert.equal(mapped.canRefund, true)
+        }
+      }
+    }
+
+    const restrictedPermissions = mapEscrowDtoToSummary(
+      buildEscrowDto({
+        status: 'LOCKED',
+        operation_state: 'COMPLETED',
+        can_lock: false,
+        can_release: false,
+        can_refund: true,
+      }),
+      { isEndpointEnabled: true, activeRole: 'buyer' },
+    )
+    assert.equal(restrictedPermissions.canLock, false)
+    assert.equal(restrictedPermissions.canRelease, false)
+    assert.equal(restrictedPermissions.canRefund, true)
+
+    const disabledFlag = mapEscrowDtoToSummary(
+      buildEscrowDto({ can_lock: true, can_release: true, can_refund: true }),
+      { isEndpointEnabled: false, activeRole: 'buyer' },
+    )
+    assert.equal(disabledFlag.canLock, false)
+    assert.equal(disabledFlag.canRelease, false)
+    assert.equal(disabledFlag.canRefund, false)
+
+    const unsafeUrlBlocked = mapEscrowDtoToSummary(
+      buildEscrowDto({
+        explorer_url: 'javascript:alert(1)',
+      }),
+      { isEndpointEnabled: true, activeRole: 'buyer' },
+    )
+    assert.equal(unsafeUrlBlocked.explorerUrl, null)
+  })
+})
+
+describe('Cardano Escrow Mocked API Transport & 409/503/Timeout Recovery', () => {
+  it('calls GET /escrow and POST /lock|/release|/refund strictly with { acknowledged: true }, auth headers, and 120s timeout', async () => {
+    authSession.setTokens({
+      access_token: 'buyer-token-escrow',
+      refresh_token: 'buyer-refresh-escrow',
+      token_type: 'bearer',
+      expires_in: 3600,
+    })
+    authSession.setActiveOrganizationId('buyer-org-001')
+
+    assert.equal(
+      assertBuyerEscrowActionAccess('buyer', 'buyer-org-001'),
+      'buyer-org-001',
+    )
+    assert.equal(assertEscrowReadAccess('buyer-org-001'), 'buyer-org-001')
+    assert.throws(
+      () => assertBuyerEscrowActionAccess('supplier', 'supplier-org-001'),
+      /Only authorized owning buyer accounts/,
+    )
+
+    const { api, recorded, setHandler } = createMockEscrowTransport()
+    setHandler(async (req) => {
+      if (req.url.endsWith('/lock')) {
+        return {
+          status: 200,
+          data: buildEscrowDto({ status: 'LOCKED', operation_state: 'COMPLETED' }),
+        }
+      }
+      if (req.url.endsWith('/release')) {
+        return {
+          status: 200,
+          data: buildEscrowDto({
+            status: 'RELEASED',
+            operation_state: 'COMPLETED',
+            release_tx_id: 'b'.repeat(64),
+          }),
+        }
+      }
+      if (req.url.endsWith('/refund')) {
+        return {
+          status: 200,
+          data: buildEscrowDto({
+            status: 'REFUNDED',
+            operation_state: 'COMPLETED',
+            refund_tx_id: 'c'.repeat(64),
+          }),
+        }
+      }
+      return {
+        status: 200,
+        data: buildEscrowDto({ status: 'NOT_FOUND', can_lock: true }),
+      }
+    })
+
+    const initial = await api.getContractEscrow('contract-uuid-001')
+    assert.equal(initial.status, 'NOT_FOUND')
+    assert.equal(recorded[0].method, 'GET')
+    assert.equal(recorded[0].url, '/contracts/contract-uuid-001/escrow')
+    assert.equal(recorded[0].headers.authorization, 'Bearer buyer-token-escrow')
+    assert.equal(recorded[0].headers['x-organization-id'], 'buyer-org-001')
+
+    const locked = await api.lockContractEscrow('contract-uuid-001', {
+      acknowledged: true,
+    })
+    assert.equal(locked.status, 'LOCKED')
+    assert.equal(recorded[1].method, 'POST')
+    assert.equal(recorded[1].url, '/contracts/contract-uuid-001/escrow/lock')
+    assert.deepEqual(recorded[1].data, { acknowledged: true })
+    assert.equal(recorded[1].timeout, ESCROW_ACTION_TIMEOUT_MS)
+
+    const released = await api.releaseContractEscrow('contract-uuid-001', {
+      acknowledged: true,
+    })
+    assert.equal(released.status, 'RELEASED')
+    assert.equal(recorded[2].url, '/contracts/contract-uuid-001/escrow/release')
+    assert.deepEqual(recorded[2].data, { acknowledged: true })
+
+    const refunded = await api.refundContractEscrow('contract-uuid-001', {
+      acknowledged: true,
+    })
+    assert.equal(refunded.status, 'REFUNDED')
+    assert.equal(recorded[3].url, '/contracts/contract-uuid-001/escrow/refund')
+    assert.deepEqual(recorded[3].data, { acknowledged: true })
+  })
+
+  it('refreshes GET /escrow after 409/503 without auto-retrying POST mutations', async () => {
+    authSession.setTokens({
+      access_token: 'buyer-token-escrow',
+      refresh_token: 'buyer-refresh-escrow',
+      token_type: 'bearer',
+      expires_in: 3600,
+    })
+    authSession.setActiveOrganizationId('buyer-org-001')
+
+    const { api, recorded, setHandler } = createMockEscrowTransport()
+    setHandler(async (req) => {
+      if (req.method === 'POST') {
+        return {
+          status: 503,
+          data: { detail: 'Cardano submit API temporarily unavailable.' },
+        }
+      }
+      return {
+        status: 200,
+        data: buildEscrowDto({
+          status: 'PENDING',
+          operation_state: 'RECONCILIATION_REQUIRED',
+        }),
+      }
+    })
+
+    let caught: unknown
+    try {
+      await api.lockContractEscrow('contract-uuid-001', { acknowledged: true })
+    } catch (err) {
+      caught = err
+    }
+
+    assert.ok(isAppApiError(caught))
+    assert.equal(shouldRefreshEscrowAfterError(caught), true)
+    assert.match(formatEscrowIntegrationError(caught, 'Fallback'), /HTTP 503/)
+    assert.equal(recorded.length, 1)
+
+    const refreshed = await api.getContractEscrow('contract-uuid-001')
+    assert.equal(refreshed.operation_state, 'RECONCILIATION_REQUIRED')
+    assert.equal(recorded.length, 2)
+  })
+})

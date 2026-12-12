@@ -1,9 +1,22 @@
-import { isIntegrationMode } from '../../config/featureFlags'
+import { FEATURE_FLAGS, isIntegrationMode } from '../../config/featureFlags'
 import type {
   AuditorProcurementRecordSummary,
+  AuditorTenderEventsPage,
+  AuditorTenderRecordsSummary,
   ProcurementAuditDetailData,
   SharedAuditEventRecord,
 } from '../../types/audit'
+import type {
+  AuditorTenderEventsResponseDto,
+  AuditorTenderRecordsResponseDto,
+} from '../../types/auditApi'
+import type { UserRole } from '../../types/common'
+import {
+  mapAuditorEventsDtoToPage,
+  mapAuditorRecordsDtoToSummary,
+} from '../../utils/auditorIntegration'
+import { createModuleNotConfiguredError } from '../api/apiErrors'
+import { assertAuditorAccess, auditorApi } from '../api/auditorApi'
 import {
   getAuditorEscrowTransactions as getDemoEscrowTransactions,
   getAuditorProcurementSummaries as getDemoSummaries,
@@ -13,7 +26,92 @@ import {
 } from '../auditService'
 import { tenderAdapter } from './tenderAdapter'
 
+export function assertAuditorIntegrationEnabled(): void {
+  if (!FEATURE_FLAGS.enableAuditorIntegration) {
+    throw createModuleNotConfiguredError(
+      'backend',
+      'Proposed auditor oversight endpoints (GET /auditor/tenders/{id}/records, GET /auditor/tenders/{id}/events) are disabled by default (VITE_ENABLE_AUDITOR_INTEGRATION=false) until backend confirmation.',
+    )
+  }
+}
+
 export const auditAdapter = {
+  isAuditorEndpointEnabled(): boolean {
+    return FEATURE_FLAGS.enableAuditorIntegration
+  },
+
+  async getAuditorTenderOversightRecords(
+    tenderId: string,
+    options: { role?: UserRole | null; activeOrgId?: string | null } = {},
+    signal?: AbortSignal,
+  ): Promise<AuditorTenderRecordsSummary | null> {
+    if (!isIntegrationMode()) {
+      return null
+    }
+
+    assertAuditorIntegrationEnabled()
+    assertAuditorAccess(options.role, options.activeOrgId)
+
+    const dto = await auditorApi.getTenderAuditRecords(tenderId, signal)
+    return mapAuditorRecordsDtoToSummary(dto, {
+      isEndpointEnabled: true,
+      isSimulated: false,
+    })
+  },
+
+  async getAuditorTenderOversightEvents(
+    tenderId: string,
+    params?: { limit?: number; offset?: number },
+    options: { role?: UserRole | null; activeOrgId?: string | null } = {},
+    signal?: AbortSignal,
+  ): Promise<AuditorTenderEventsPage | null> {
+    if (!isIntegrationMode()) {
+      return null
+    }
+
+    assertAuditorIntegrationEnabled()
+    assertAuditorAccess(options.role, options.activeOrgId)
+
+    const dto = await auditorApi.getTenderAuditEvents(tenderId, params, signal)
+    return mapAuditorEventsDtoToPage(dto, { isSimulated: false })
+  },
+
+  buildDemoAuditorOversightRecords(input: {
+    tenderId: string
+    reference: string
+    tenderStatus: string
+  }): AuditorTenderRecordsSummary {
+    const demoDto: AuditorTenderRecordsResponseDto = {
+      tender_id: input.tenderId,
+      reference: input.reference,
+      tender_status: input.tenderStatus,
+      rule_commitment: null,
+      frozen_bid_set: null,
+      accepted_bid_count: null,
+      anchors: [],
+      evaluation: null,
+      verification: null,
+      contract: null,
+      escrow: null,
+    }
+    return mapAuditorRecordsDtoToSummary(demoDto, {
+      isEndpointEnabled: false,
+      isSimulated: true,
+    })
+  },
+
+  buildDemoAuditorOversightEvents(input: {
+    limit?: number
+    offset?: number
+  } = {}): AuditorTenderEventsPage {
+    const demoDto: AuditorTenderEventsResponseDto = {
+      items: [],
+      limit: input.limit ?? 50,
+      offset: input.offset ?? 0,
+    }
+    return mapAuditorEventsDtoToPage(demoDto, { isSimulated: true })
+  },
+
   async getAuditRecords(tenderId?: string): Promise<SharedAuditEventRecord[]> {
     if (isIntegrationMode()) {
       // Dedicated backend audit trail endpoint is not implemented yet in Stage 2.

@@ -15,12 +15,14 @@ import {
   validateDeliveredItemsStep,
   validateDeliveryInfoStep,
 } from '../utils/deliveryValidation'
+import { isIntegrationMode } from '../config/featureFlags'
 import { useAuth } from './useAuth'
 
 export type DeliveryFormStep = 1 | 2 | 3 | 4 | 5
 
 export function useDeliveryForm(contractId: string | undefined) {
   const { user } = useAuth()
+  const integrationMode = isIntegrationMode()
   const supplierId = user?.id
   const actorName = user?.fullName || 'Supplier Representative'
 
@@ -39,7 +41,7 @@ export function useDeliveryForm(contractId: string | undefined) {
   const [evidence, setEvidence] = useState<DeliveryEvidenceMetadata[]>([])
 
   const [isLoading, setIsLoading] = useState<boolean>(
-    Boolean(contractId && supplierId),
+    !integrationMode && Boolean(contractId && supplierId),
   )
   const [isSaving, setIsSaving] = useState<boolean>(false)
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
@@ -49,7 +51,7 @@ export function useDeliveryForm(contractId: string | undefined) {
   )
 
   useEffect(() => {
-    if (!contractId || !supplierId) return
+    if (integrationMode || !contractId || !supplierId) return
     let active = true
     getContractDeliveryPrepContext(contractId, supplierId)
       .then((ctx) => {
@@ -95,7 +97,7 @@ export function useDeliveryForm(contractId: string | undefined) {
     return () => {
       active = false
     }
-  }, [contractId, supplierId])
+  }, [contractId, integrationMode, supplierId])
 
   const goToStep = useCallback(
     (nextStep: DeliveryFormStep) => {

@@ -79,8 +79,12 @@ export function TenderDetailsPage() {
   } = useTenderPublicationStatus(id)
   const {
     summary: closureSummary,
+    isLoadingStatus: closureLoading,
+    statusError: closureStatusError,
     isProcessing: isClosingDemo,
     actionError: closureActionError,
+    closeNotice: closureNotice,
+    reloadStatus: reloadClosureStatus,
     closeTender,
     resetDemoClosure,
   } = useTenderClosure(tender, {
@@ -323,8 +327,12 @@ export function TenderDetailsPage() {
                 tender={tender}
                 summary={closureSummary}
                 isIntegrationMode={isIntegrationMode}
+                isLoadingStatus={closureLoading}
+                statusError={closureStatusError}
                 isProcessing={isClosingDemo}
                 actionError={closureActionError}
+                closeNotice={closureNotice}
+                onRefreshStatus={() => void reloadClosureStatus()}
                 onCloseDemo={(outcome) => void closeTender(outcome)}
                 onResetDemo={() => void resetDemoClosure()}
               />

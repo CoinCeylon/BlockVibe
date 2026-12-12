@@ -521,7 +521,7 @@ export async function closeTenderForDemoEvaluation(
 export async function executeDemoTenderClosure(
   id: string,
   options: {
-    simulateOutcome?: 'closed' | 'reconciliation_required' | 'failed'
+    simulateOutcome?: 'CLOSED' | 'RECONCILIATION_REQUIRED' | 'INCONSISTENT'
     nowMs?: number
   } = {},
 ): Promise<Tender> {
@@ -546,13 +546,16 @@ export async function executeDemoTenderClosure(
     )
   }
 
-  if (existing.frozenBidSet && existing.closureState === 'closed') {
+  if (
+    existing.closureState === 'NO_BIDS' ||
+    (existing.frozenBidSet && existing.closureState === 'CLOSED')
+  ) {
     throw new Error(
-      'A frozen bid-set snapshot is already recorded for this tender.',
+      'Tender closure is already finalized for this tender.',
     )
   }
 
-  const outcome = options.simulateOutcome ?? 'closed'
+  const outcome = options.simulateOutcome ?? 'CLOSED'
   const nowIso = new Date(nowMs).toISOString()
 
   const tenderQuotes = state.quotations.filter((q) => q.tenderId === id)
@@ -570,16 +573,19 @@ export async function executeDemoTenderClosure(
     (q) => q.status === 'Draft',
   ).length
 
+  const terminalOutcome =
+    outcome === 'CLOSED' && acceptedQuotes.length === 0 ? 'NO_BIDS' : outcome
+
   let updatedTender: Tender | null = null
 
   updateProcurementStoreState((prev) => {
     const nextTenders = prev.tenders.map((tender) => {
       if (tender.id !== id) return tender
 
-      if (outcome === 'reconciliation_required') {
+      if (terminalOutcome === 'RECONCILIATION_REQUIRED') {
         updatedTender = {
           ...tender,
-          closureState: 'reconciliation_required',
+          closureState: 'RECONCILIATION_REQUIRED',
           closureUpdatedAt: nowIso,
           closureError:
             'Simulated unresolved anchor operation requires reconciliation before frozen bid set can finalize.',
@@ -590,13 +596,13 @@ export async function executeDemoTenderClosure(
         return updatedTender
       }
 
-      if (outcome === 'failed') {
+      if (terminalOutcome === 'INCONSISTENT') {
         updatedTender = {
           ...tender,
-          closureState: 'failed',
+          closureState: 'INCONSISTENT',
           closureUpdatedAt: nowIso,
           closureError:
-            'Simulated closure verification check failed. Review readiness prerequisites and retry.',
+            'Simulated closure verification check failed (INCONSISTENT). Review readiness prerequisites and retry.',
           acceptedBidCount: acceptedQuotes.length,
           excludedDraftCount,
           updatedAt: nowIso,
@@ -604,10 +610,29 @@ export async function executeDemoTenderClosure(
         return updatedTender
       }
 
+      if (terminalOutcome === 'NO_BIDS') {
+        updatedTender = {
+          ...tender,
+          status: 'Closed',
+          closureState: 'NO_BIDS',
+          closureUpdatedAt: nowIso,
+          closureError: null,
+          acceptedBidCount: 0,
+          excludedDraftCount,
+          frozenBidSet: null,
+          updatedAt: nowIso,
+          progress: {
+            ...tender.progress,
+            submissionClosed: true,
+          },
+        }
+        return updatedTender
+      }
+
       updatedTender = {
         ...tender,
         status: 'Closed',
-        closureState: 'closed',
+        closureState: 'CLOSED',
         closureUpdatedAt: nowIso,
         closureError: null,
         acceptedBidCount: acceptedQuotes.length,
@@ -623,33 +648,36 @@ export async function executeDemoTenderClosure(
     })
 
     const nextQuotations =
-      outcome === 'closed'
+      terminalOutcome === 'CLOSED' || terminalOutcome === 'NO_BIDS'
         ? prev.quotations.map((q) => {
-            if (q.tenderId !== id || q.status === 'Draft') {
-              return q
-            }
-            return {
-              ...q,
-              isSealedPreDeadline: false,
-              documentStatus: 'Package Uploaded' as const,
-              status:
-                q.status === 'Sealed' ? ('Awaiting Review' as const) : q.status,
-              progress: {
-                ...q.progress,
-                deadlineReached: true,
-              },
-            }
-          })
+          if (q.tenderId !== id || q.status === 'Draft') {
+            return q
+          }
+          return {
+            ...q,
+            isSealedPreDeadline: false,
+            documentStatus: 'Package Uploaded' as const,
+            status:
+              q.status === 'Sealed' ? ('Awaiting Review' as const) : q.status,
+            progress: {
+              ...q.progress,
+              deadlineReached: true,
+            },
+          }
+        })
         : prev.quotations
 
     const activity =
-      updatedTender && outcome === 'closed'
+      updatedTender &&
+      (terminalOutcome === 'CLOSED' || terminalOutcome === 'NO_BIDS')
         ? createActivity(
             updatedTender,
             'deadline_reached',
-            'Demo tender closure completed',
-            acceptedQuotes.length === 0
-              ? `${existing.reference} closed after deadline with 0 accepted bids (Empty Tender — Demo Simulation).`
+            terminalOutcome === 'NO_BIDS'
+              ? 'Demo tender closed (NO_BIDS)'
+              : 'Demo tender closure completed',
+            terminalOutcome === 'NO_BIDS'
+              ? `${existing.reference} reached terminal NO_BIDS state after deadline with 0 accepted bids (Demo Simulation).`
               : `${existing.reference} closed after deadline with ${acceptedQuotes.length} accepted bid(s) ordered by submission sequence (Demo Simulation).`,
             `${existing.contactPerson} (Demo Simulation)`,
           )
@@ -679,10 +707,12 @@ export async function resetDemoTenderClosureState(id: string): Promise<Tender> {
     ...prev,
     tenders: prev.tenders.map((tender) => {
       if (tender.id !== id) return tender
+      const deadlineMs = Date.parse(tender.submissionDeadline)
+      const isPast = !Number.isNaN(deadlineMs) && deadlineMs <= Date.now()
       updatedTender = {
         ...tender,
         status: 'Open',
-        closureState: 'waiting',
+        closureState: isPast ? 'READY' : 'NOT_READY',
         closureUpdatedAt: nowIso,
         closureError: null,
         frozenBidSet: null,

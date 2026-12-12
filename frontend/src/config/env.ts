@@ -38,6 +38,34 @@ export const ENV_CONFIG = {
     import.meta.env.VITE_ENABLE_BID_SUBMISSION as string | undefined,
     false,
   ),
+  enableTenderClosure: parseBooleanEnv(
+    import.meta.env.VITE_ENABLE_TENDER_CLOSURE as string | undefined,
+    false,
+  ),
+  enableTenderEvaluation: parseBooleanEnv(
+    import.meta.env.VITE_ENABLE_TENDER_EVALUATION as string | undefined,
+    false,
+  ),
+  enableMidnightVerification: parseBooleanEnv(
+    import.meta.env.VITE_ENABLE_MIDNIGHT_VERIFICATION as string | undefined,
+    false,
+  ),
+  enableContractAward: parseBooleanEnv(
+    import.meta.env.VITE_ENABLE_CONTRACT_AWARD as string | undefined,
+    false,
+  ),
+  enableEscrowIntegration: parseBooleanEnv(
+    import.meta.env.VITE_ENABLE_ESCROW_INTEGRATION as string | undefined,
+    false,
+  ),
+  enableDeliveryIntegration: parseBooleanEnv(
+    import.meta.env.VITE_ENABLE_DELIVERY_INTEGRATION as string | undefined,
+    false,
+  ),
+  enableAuditorIntegration: parseBooleanEnv(
+    import.meta.env.VITE_ENABLE_AUDITOR_INTEGRATION as string | undefined,
+    false,
+  ),
   cardanoNetwork: parseCardanoNetwork(
     import.meta.env.VITE_CARDANO_NETWORK as string | undefined,
   ),

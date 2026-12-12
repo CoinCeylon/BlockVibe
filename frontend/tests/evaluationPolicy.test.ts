@@ -17,7 +17,7 @@ function buildClosedTender() {
   return {
     ...BASE_TENDER,
     status: 'Closed' as const,
-    closureState: 'closed' as const,
+    closureState: 'CLOSED' as const,
     progress: { ...BASE_TENDER.progress, submissionClosed: true },
   }
 }

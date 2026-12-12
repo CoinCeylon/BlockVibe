@@ -2,32 +2,95 @@ import { ArrowLeft, Scale, ShieldAlert } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { AwardConfirmationModal } from '../../components/buyer/evaluation/AwardConfirmationModal'
+import { BackendContractAwardCard } from '../../components/buyer/evaluation/BackendContractAwardCard'
 import { EvaluationAuditTimeline } from '../../components/buyer/evaluation/EvaluationAuditTimeline'
 import { RecommendedSupplierCard } from '../../components/buyer/evaluation/RecommendedSupplierCard'
 import { SupplierEvaluationTable } from '../../components/buyer/evaluation/SupplierEvaluationTable'
 import { SupplierRanking } from '../../components/buyer/evaluation/SupplierRanking'
+import { TenderVerificationCard } from '../../components/buyer/verification/TenderVerificationCard'
+import { BackendEscrowPanel } from '../../components/escrow/BackendEscrowPanel'
 import { DashboardLayout } from '../../components/layout'
 import { Badge, Button, Card, CardHeader, CardTitle, EmptyState, Spinner } from '../../components/ui'
 import { getBuyerTenderEvaluationRoute, ROUTES } from '../../constants/routes'
 import { useAuth } from '../../hooks/useAuth'
 import { useContractAward } from '../../hooks/useContractAward'
+import { useContractEscrow } from '../../hooks/useContractEscrow'
 import { useIntegrationMode } from '../../hooks/useIntegrationMode'
 import { useTenderEvaluation } from '../../hooks/useTenderEvaluation'
+import { useTenderVerification } from '../../hooks/useTenderVerification'
 import { formatDateTime } from '../../utils/tenderFormatters'
 
 export function EvaluationResultsPage() {
   const { tenderId } = useParams<{ tenderId: string }>()
   const { user } = useAuth()
   const { isIntegrationMode } = useIntegrationMode()
-  const reviewerIdentity = `${user?.fullName ?? 'Buyer Demo Officer'} (Demo Mode)`
+  const reviewerIdentity = isIntegrationMode
+    ? `${user?.fullName ?? 'Buyer Officer'} (Integration Mode)`
+    : `${user?.fullName ?? 'Buyer Demo Officer'} (Demo Mode)`
 
   const {
+    tenders,
     evaluation,
+    backendEvaluation,
     isIntegrationEvaluationDisabled,
     isLoading,
     refresh,
   } = useTenderEvaluation(tenderId, reviewerIdentity)
-  const { isAwarding, awardError, confirmAward } = useContractAward()
+  const selectedTender = tenders.find((t) => t.id === tenderId) ?? null
+  const {
+    summary: verificationSummary,
+    isVerificationEndpointEnabled,
+    isLoadingStatus: verificationLoading,
+    statusError: verificationStatusError,
+    isMutating: isRunningVerification,
+    actionError: verificationActionError,
+    verificationNotice,
+    reloadStatus: reloadVerificationStatus,
+    triggerVerification,
+    simulateDemoStep: simulateVerificationDemoStep,
+  } = useTenderVerification({
+    tender: selectedTender,
+    evaluation,
+    expectedEvaluationId:
+      backendEvaluation?.evaluationId ?? evaluation?.evaluationId ?? null,
+    expectedFrozenBidSet:
+      backendEvaluation?.frozenBidSet ??
+      evaluation?.frozenBidSet ??
+      selectedTender?.frozenBidSet ??
+      null,
+  })
+  const {
+    isAwardEndpointEnabled,
+    isLoadingContract,
+    contractStatusError,
+    backendContract,
+    awardReadiness,
+    isAwarding,
+    awardError,
+    awardNotice,
+    reloadTenderContract,
+    confirmBackendAward,
+    confirmAward,
+  } = useContractAward({
+    tenderId,
+    evaluation: backendEvaluation,
+    verification: verificationSummary,
+  })
+  const {
+    summary: backendEscrowSummary,
+    isEscrowEndpointEnabled,
+    isLoadingStatus: escrowStatusLoading,
+    statusError: escrowStatusError,
+    isMutating: isEscrowMutating,
+    actionError: escrowActionError,
+    escrowNotice,
+    reloadEscrowStatus,
+    executeEscrowAction,
+  } = useContractEscrow({
+    contractId: backendContract?.contractId ?? null,
+    tenderId: tenderId ?? null,
+    contractValueMinor: backendContract?.contractValueMinor ?? null,
+  })
   const [awardModalOpen, setAwardModalOpen] = useState(false)
 
   const handleConfirmAward = async () => {
@@ -39,6 +102,13 @@ export function EvaluationResultsPage() {
     )
     setAwardModalOpen(false)
     await refresh()
+  }
+
+  const handleConfirmBackendAward = async (terms?: string | null) => {
+    const created = await confirmBackendAward(terms)
+    if (created) {
+      setAwardModalOpen(false)
+    }
   }
 
   return (
@@ -79,8 +149,8 @@ export function EvaluationResultsPage() {
       ) : isIntegrationEvaluationDisabled ? (
         <EmptyState
           icon={Scale}
-          title="Evaluation Results Pending Backend API"
-          description="Authoritative backend evaluation persistence, Midnight verification proofs, contract award, and Cardano escrow remain disabled in Integration Mode until backend contracts are confirmed."
+          title="Evaluation Results Pending Backend Confirmation"
+          description="Proposed tender evaluation endpoints remain disabled by default (VITE_ENABLE_TENDER_EVALUATION=false), and authoritative award & Cardano escrow APIs await backend confirmation."
           action={
             <Link to={ROUTES.BUYER_EVALUATION}>
               <Button variant="primary" size="sm">
@@ -91,22 +161,27 @@ export function EvaluationResultsPage() {
         />
       ) : !evaluation ||
         evaluation.isPreDeadlineLocked ||
+        evaluation.status === 'FAILED' ||
         evaluation.consideredCount === 0 ? (
         <EmptyState
           icon={Scale}
           title={
             !evaluation
               ? 'Evaluation results not found'
-              : evaluation.consideredCount === 0 && !evaluation.isPreDeadlineLocked
-                ? 'Tender closed with 0 accepted bids'
-                : 'Evaluation locked until tender closure completes'
+              : evaluation.status === 'FAILED'
+                ? 'Backend evaluation failed'
+                : evaluation.consideredCount === 0 && !evaluation.isPreDeadlineLocked
+                  ? 'Tender closed with 0 accepted bids'
+                  : 'Evaluation locked until tender closure completes'
           }
           description={
             !evaluation
               ? 'Select a closed tender from Tender Evaluation.'
-              : evaluation.consideredCount === 0 && !evaluation.isPreDeadlineLocked
-                ? 'Empty tenders closed with zero accepted bids do not produce winner evaluation results.'
-                : 'Complete tender closure after the submission deadline before viewing evaluation results.'
+              : evaluation.status === 'FAILED'
+                ? 'The backend evaluation run entered FAILED status. Return to Tender Evaluation to inspect details or retry.'
+                : evaluation.consideredCount === 0 && !evaluation.isPreDeadlineLocked
+                  ? 'Empty tenders closed with zero accepted bids do not produce winner evaluation results.'
+                  : 'Complete tender closure after the submission deadline before viewing evaluation results.'
           }
           action={
             <Link to={ROUTES.BUYER_EVALUATION}>
@@ -125,7 +200,9 @@ export function EvaluationResultsPage() {
                 <CardTitle>Evaluation Integrity &amp; Record Summary</CardTitle>
               </CardHeader>
               <Badge variant="amber" size="sm">
-                Trusted Demo Evaluator (Not ZK Proven)
+                {evaluation.isSimulated
+                  ? 'Trusted Demo Evaluator (Not ZK Proven)'
+                  : 'Backend Evaluation (Midnight ZK Pending)'}
               </Badge>
             </div>
 
@@ -195,13 +272,85 @@ export function EvaluationResultsPage() {
             evaluation.recommendedQuotationId && (
               <RecommendedSupplierCard
                 evaluation={evaluation}
+                midnightStatusLabel={verificationSummary?.statusSummaryLabel}
                 isIntegrationMode={isIntegrationMode}
+                canConfirmIntegrationAward={awardReadiness.canAward}
+                integrationAwardLabel={
+                  awardReadiness.alreadyAwarded
+                    ? `Awarded (${backendContract?.reference ?? 'Recorded'})`
+                    : awardReadiness.canAward
+                      ? 'Review & Confirm Contract Award'
+                      : 'Award & Escrow (Pending Verification / Flag)'
+                }
                 onReviewAward={() => setAwardModalOpen(true)}
               />
             )
           )}
 
-          <SupplierEvaluationTable rows={evaluation.rows} />
+          {isIntegrationMode && (
+            <>
+              <BackendContractAwardCard
+                tenderId={tenderId ?? null}
+                contract={backendContract}
+                readiness={awardReadiness}
+                isEndpointEnabled={isAwardEndpointEnabled}
+                isLoading={isLoadingContract}
+                isAwarding={isAwarding}
+                statusError={contractStatusError}
+                actionError={awardError}
+                notice={awardNotice}
+                onRefreshContract={() => void reloadTenderContract()}
+                onOpenAwardConfirm={() => setAwardModalOpen(true)}
+              />
+              <BackendEscrowPanel
+                contractId={backendContract?.contractId ?? null}
+                contractValueLkr={backendContract?.contractValueLkr ?? null}
+                summary={backendEscrowSummary}
+                isIntegrationMode={isIntegrationMode}
+                isEndpointEnabled={isEscrowEndpointEnabled}
+                isLoadingStatus={escrowStatusLoading}
+                isMutating={isEscrowMutating}
+                statusError={escrowStatusError}
+                actionError={escrowActionError}
+                notice={escrowNotice}
+                onRefreshStatus={() => void reloadEscrowStatus()}
+                onExecuteAction={(op, ack) =>
+                  void executeEscrowAction(op, ack)
+                }
+              />
+            </>
+          )}
+
+          <TenderVerificationCard
+            tender={selectedTender}
+            summary={verificationSummary}
+            expectedEvaluationId={
+              backendEvaluation?.evaluationId ?? evaluation.evaluationId ?? null
+            }
+            expectedFrozenBidSet={
+              backendEvaluation?.frozenBidSet ??
+              evaluation.frozenBidSet ??
+              selectedTender?.frozenBidSet ??
+              null
+            }
+            isIntegrationMode={isIntegrationMode}
+            isEndpointEnabled={isVerificationEndpointEnabled}
+            isLoadingStatus={verificationLoading}
+            isRunningVerification={isRunningVerification}
+            statusError={verificationStatusError}
+            actionError={verificationActionError}
+            notice={verificationNotice}
+            onRefreshStatus={() => void reloadVerificationStatus()}
+            onTriggerVerification={(expected) =>
+              void triggerVerification(expected)
+            }
+            onSimulateDemoStep={simulateVerificationDemoStep}
+          />
+
+          <SupplierEvaluationTable
+            rows={evaluation.rows}
+            isSimulated={evaluation.isSimulated}
+          />
 
           <div className="grid gap-6 lg:grid-cols-12">
             <div className="lg:col-span-6">
@@ -219,10 +368,13 @@ export function EvaluationResultsPage() {
           <AwardConfirmationModal
             isOpen={awardModalOpen}
             evaluation={evaluation}
+            isIntegrationMode={isIntegrationMode}
+            readiness={awardReadiness}
             isAwarding={isAwarding}
             error={awardError}
             onClose={() => setAwardModalOpen(false)}
             onConfirmAward={handleConfirmAward}
+            onConfirmBackendAward={handleConfirmBackendAward}
           />
         </div>
       )}

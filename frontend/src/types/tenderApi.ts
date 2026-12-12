@@ -120,6 +120,36 @@ export interface PublicationStatusResponseDto {
   deadline_passed: boolean
 }
 
+export type BackendClosureState =
+  | 'NOT_READY'
+  | 'READY'
+  | 'PENDING'
+  | 'RECONCILIATION_REQUIRED'
+  | 'CLOSED'
+  | 'NO_BIDS'
+  | 'INCONSISTENT'
+
+export interface TenderCloseRequestDto {
+  expected_rule_version: number
+}
+
+export interface TenderClosureStatusResponseDto {
+  tender_id: string
+  tender_status: string
+  rule_version: number
+  closure_state: BackendClosureState
+  rule_commitment: string | null
+  frozen_bid_set: string | null
+  accepted_bid_count: number | null
+  cardano_tx_id: string | null
+  confirmations: number | null
+  network: string | null
+  explorer_url: string | null
+  submission_deadline: string
+  closed_at: string | null
+  deadline_passed: boolean
+}
+
 export interface TenderListQueryParams {
   limit?: number
   offset?: number

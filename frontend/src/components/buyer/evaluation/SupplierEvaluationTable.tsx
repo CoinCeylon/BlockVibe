@@ -17,6 +17,7 @@ import { EvaluationResultDetails } from './EvaluationResultDetails'
 
 export interface SupplierEvaluationTableProps {
   rows: SupplierEvaluationRow[]
+  isSimulated?: boolean
 }
 
 function CellOutcome({ outcome }: { outcome: ComplianceCheckOutcome }) {
@@ -46,6 +47,7 @@ function CellOutcome({ outcome }: { outcome: ComplianceCheckOutcome }) {
 
 export function SupplierEvaluationTable({
   rows,
+  isSimulated = true,
 }: SupplierEvaluationTableProps) {
   const [expandedId, setExpandedId] = useState<string | null>(null)
 
@@ -55,7 +57,9 @@ export function SupplierEvaluationTable({
         <CardHeader className="mb-0">
           <CardTitle>Deterministic Bid Evaluation Matrix</CardTitle>
           <CardDescription>
-            Simulated evaluation (provisional policy draft-1) across closed accepted bids. Evaluation outcomes remain separate from Midnight ZK verification.
+            {isSimulated
+              ? 'Simulated evaluation (provisional policy draft-1) across closed accepted bids. Evaluation outcomes remain separate from Midnight ZK verification.'
+              : 'Backend evaluation rankings across closed accepted bids. Evaluation outcomes remain separate from Midnight ZK verification.'}
           </CardDescription>
         </CardHeader>
       </div>
@@ -159,7 +163,10 @@ export function SupplierEvaluationTable({
                       {row.rank ? `#${row.rank}` : '—'}
                     </td>
                     <td className="max-w-xs px-4 py-4">
-                      <DisqualificationReasons reasons={row.reasons} />
+                      <DisqualificationReasons
+                        reasons={row.reasons}
+                        isDisqualified={row.finalStatus === 'Disqualified'}
+                      />
                     </td>
                     <td className="px-5 py-4 text-right whitespace-nowrap">
                       <Button

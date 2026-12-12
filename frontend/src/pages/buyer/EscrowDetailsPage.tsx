@@ -5,6 +5,7 @@ import {
   DisputeNotice,
   ReportDisputeModal,
 } from '../../components/escrow/DisputeNotice'
+import { BackendEscrowPanel } from '../../components/escrow/BackendEscrowPanel'
 import { EscrowConditionsCard } from '../../components/escrow/EscrowConditionsCard'
 import { EscrowDetailsCard } from '../../components/escrow/EscrowDetailsCard'
 import { EscrowProgressTimeline } from '../../components/escrow/EscrowProgressTimeline'
@@ -19,12 +20,26 @@ import { Spinner } from '../../components/ui/Spinner'
 import { WalletAccountSummary } from '../../components/wallet/WalletAccountSummary'
 import { WalletSelectionModal } from '../../components/wallet/WalletSelectionModal'
 import { ROUTES } from '../../constants/routes'
+import { useContractEscrow } from '../../hooks/useContractEscrow'
 import { useEscrowDetails } from '../../hooks/useEscrows'
+import { useIntegrationMode } from '../../hooks/useIntegrationMode'
 import { canFundEscrow, canReleaseEscrow } from '../../utils/escrowStateMachine'
 
 export function EscrowDetailsPage() {
   const { id } = useParams<{ id: string }>()
+  const { isIntegrationMode } = useIntegrationMode()
   const { escrow, transactions, isLoading, error, reload } = useEscrowDetails(id)
+  const {
+    summary: backendEscrowSummary,
+    isEscrowEndpointEnabled,
+    isLoadingStatus: escrowStatusLoading,
+    statusError: escrowStatusError,
+    isMutating: isEscrowMutating,
+    actionError: escrowActionError,
+    escrowNotice,
+    reloadEscrowStatus,
+    executeEscrowAction,
+  } = useContractEscrow({ contractId: isIntegrationMode ? (id ?? null) : null })
 
   const [walletModalOpen, setWalletModalOpen] = useState(false)
   const [fundModalOpen, setFundModalOpen] = useState(false)
@@ -97,7 +112,21 @@ export function EscrowDetailsPage() {
           </div>
         ) : null}
 
-        {isLoading ? (
+        {isIntegrationMode ? (
+          <BackendEscrowPanel
+            contractId={id ?? null}
+            summary={backendEscrowSummary}
+            isIntegrationMode={isIntegrationMode}
+            isEndpointEnabled={isEscrowEndpointEnabled}
+            isLoadingStatus={escrowStatusLoading}
+            isMutating={isEscrowMutating}
+            statusError={escrowStatusError}
+            actionError={escrowActionError}
+            notice={escrowNotice}
+            onRefreshStatus={() => void reloadEscrowStatus()}
+            onExecuteAction={(op, ack) => void executeEscrowAction(op, ack)}
+          />
+        ) : isLoading ? (
           <div className="flex items-center justify-center py-12">
             <Spinner />
           </div>

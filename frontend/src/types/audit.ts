@@ -1,6 +1,13 @@
+import type {
+  BackendAnchorStatus,
+  BackendAnchorType,
+  BackendAuditOutcome,
+} from './auditApi'
 import type { DeliveryStatus } from './delivery'
 import type { EscrowStatus } from './escrow'
 import type { ProcurementCategory, TenderStatus } from './procurement'
+
+export type { BackendAnchorStatus, BackendAnchorType, BackendAuditOutcome }
 
 export type AuditRecordSourceType =
   | 'Application Demo Record'
@@ -107,4 +114,100 @@ export interface AuditFilterState {
   dateFrom: string
   dateTo: string
   sortBy: 'updated_desc' | 'updated_asc' | 'reference_asc'
+}
+
+export interface AuditorAnchorSummary {
+  anchorId: string | null
+  anchorType: BackendAnchorType | string
+  commitment: string | null
+  status: BackendAnchorStatus
+  txHash: string | null
+  confirmations: number | null
+  network: string
+  explorerUrl: string | null
+  createdAt: string | null
+  confirmedAt: string | null
+}
+
+export interface AuditorTenderRecordsSummary {
+  tenderId: string
+  reference: string
+  tenderStatus: string
+  ruleCommitment: string | null
+  frozenBidSet: string | null
+  acceptedBidCount: number | null
+  anchors: AuditorAnchorSummary[]
+  evaluation: {
+    evaluationId: string | null
+    status: string
+    evaluationMethod: string | null
+    algorithmVersion: string | null
+    winnerQuotationId: string | null
+    winnerSupplierOrganizationId: string | null
+    evaluatedAt: string | null
+  } | null
+  verification: {
+    verificationId: string | null
+    status: string
+    verificationSource: string | null
+    isDemoAuthorized: boolean
+    proofRef: string | null
+    selectionStatus: string | null
+    circuitVersion: string | null
+    network: string | null
+    midnightTxId: string | null
+    generatedAt: string | null
+    verifiedAt: string | null
+    errorCode: string | null
+  } | null
+  contract: {
+    contractId: string
+    reference: string
+    status: string
+    contractValueMinor: number | null
+    contractValueLkr: number | null
+    currency: string
+    authorizationMode: string | null
+    isDemoAuthorized: boolean
+    awardedAt: string | null
+    deliveryDueAt: string | null
+  } | null
+  escrow: {
+    escrowId: string | null
+    status: string
+    operationState: string | null
+    amountLovelace: number | null
+    amountAdaDisplay: string
+    network: string
+    lockTxId: string | null
+    releaseTxId: string | null
+    refundTxId: string | null
+    confirmations: number | null
+    explorerUrl: string | null
+    updatedAt: string | null
+  } | null
+  isEndpointEnabled: boolean
+  isSimulated: boolean
+}
+
+export interface AuditorEventSummary {
+  eventId: string
+  tenderId: string
+  eventType: string
+  category: string
+  outcome: BackendAuditOutcome
+  actor: string | null
+  timestamp: string
+  description: string
+  reference: string | null
+  txHash: string | null
+  explorerUrl: string | null
+}
+
+export interface AuditorTenderEventsPage {
+  items: AuditorEventSummary[]
+  limit: number
+  offset: number
+  hasNextPage: boolean
+  hasPrevPage: boolean
 }
