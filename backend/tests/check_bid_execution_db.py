@@ -102,6 +102,8 @@ from app.services.bid_execution import (
     finalize_bid,
 )
 
+from app.services.bid_submission import get_submission_status
+
 def get_demo_context(db, organization_name, role):
 
     rows = db.execute(
@@ -765,6 +767,13 @@ def run_tests():
 
                         assert outer_transaction.is_active
 
+                        verify(
+                            "Prepared bid API status is PENDING",
+                            get_submission_status(
+                                db, supplier, prepared.quotation_id
+                            ).submission_state == "PENDING",
+                        )
+
                         claim_bid(
                             db, supplier, prepared, storage=storage
                         )
@@ -791,6 +800,14 @@ def run_tests():
                         verify(
                             "Duplicate execution claim rejected",
                             outer_transaction.is_active,
+                        )
+
+                        verify(
+                            "Claimed bid API status requires reconciliation",
+                            get_submission_status(
+                                db, supplier, prepared.quotation_id
+                            ).submission_state
+                            == "RECONCILIATION_REQUIRED",
                         )
 
                         tx_id = "b" * 64
@@ -905,6 +922,18 @@ def run_tests():
 
                         assert outer_transaction.is_active
 
+                    api_status = get_submission_status(
+                        db, supplier, prepared.quotation_id
+                    )
+
+                    verify(
+                        "Accepted bid API status includes verified evidence",
+                        api_status.submission_state == "ACCEPTED"
+                        and api_status.cardano_tx_id == tx_id
+                        and api_status.submission_sequence == 1
+                        and api_status.confirmations == 2,
+                    )
+
             finally:
 
                 if outer_transaction.is_active:
@@ -1003,7 +1032,7 @@ def run_tests():
         not root.exists(),
     )
 
-    assert passed == 29
+    assert passed == 32
 
     print()
     print("=" * 70)

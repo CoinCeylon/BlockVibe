@@ -251,3 +251,172 @@ def confirm_quotation_endpoint(
         }
 
         raise
+
+
+# ==================================================
+# SUPPLIER BID SUBMISSION
+# ==================================================
+
+import asyncio
+
+from app.integrations.cardano import (
+    CardanoClient,
+    CardanoConfig,
+    CardanoError,
+)
+
+from app.schemas.bid_submission import (
+    BidSubmitRequest,
+    BidSubmissionStatus,
+)
+
+from app.services.bid_submission import (
+    get_submission_status,
+    dispatch_bid_submission,
+    ensure_submission_enabled,
+)
+
+
+@router.get(
+    "/{quotation_id}/submission",
+    response_model=BidSubmissionStatus,
+)
+def get_bid_submission_endpoint(
+    quotation_id: UUID,
+    response: Response,
+    context: OrganizationContext = Depends(require_supplier),
+    db: Session = Depends(get_db),
+):
+
+    response.headers["Cache-Control"] = "no-store"
+
+    try:
+
+        return get_submission_status(
+            db, context, quotation_id
+        )
+
+    except HTTPException as exc:
+
+        exc.headers = {
+            **(exc.headers or {}),
+            "Cache-Control": "no-store",
+        }
+
+        raise
+
+
+async def execute_submission_request(
+    context,
+    quotation_id,
+    expected_updated_at,
+    config,
+    storage,
+):
+
+    async with CardanoClient(config) as cardano:
+
+        return await dispatch_bid_submission(
+            context,
+            quotation_id,
+            expected_updated_at,
+            cardano=cardano,
+            storage=storage,
+        )
+
+
+@router.post(
+    "/{quotation_id}/submit",
+    response_model=BidSubmissionStatus,
+)
+def submit_bid_endpoint(
+    quotation_id: UUID,
+    request: BidSubmitRequest,
+    response: Response,
+    context: OrganizationContext = Depends(require_supplier),
+    db: Session = Depends(get_db),
+):
+
+    response.headers["Cache-Control"] = "no-store"
+
+    try:
+
+        try:
+
+            current = get_submission_status(
+                db, context, quotation_id
+            )
+
+            if current.submission_state == "ACCEPTED":
+                return current
+
+            if current.quotation_updated_at != (
+                request.expected_updated_at
+            ):
+                raise HTTPException(
+                    409, "Quotation changed. Reload."
+                )
+
+            if not current.is_confirmed:
+                raise HTTPException(
+                    409, "Quotation must be confirmed first."
+                )
+
+            ensure_submission_enabled()
+
+            if current.submission_state not in (
+                "NOT_STARTED",
+                "PENDING",
+                "RECONCILIATION_REQUIRED",
+            ):
+                raise HTTPException(
+                    409, "Submission state requires review."
+                )
+
+            try:
+
+                config = CardanoConfig.from_env()
+
+            except ValueError:
+
+                raise HTTPException(
+                    503, "Cardano service is not configured."
+                ) from None
+
+            storage = PrivatePDFStorage.from_env()
+
+        finally:
+
+            db.close()
+
+        return asyncio.run(
+            execute_submission_request(
+                context,
+                quotation_id,
+                request.expected_updated_at,
+                config,
+                storage,
+            )
+        )
+
+    except DocumentStorageError as exc:
+
+        raise storage_http_error(exc) from None
+
+    except CardanoError as exc:
+
+        raise HTTPException(
+            409 if exc.requires_reconciliation else 503,
+            "Blockchain operation unresolved or unavailable. "
+            "Refresh submission status.",
+            headers={"Cache-Control": "no-store"},
+        ) from None
+
+    except HTTPException as exc:
+
+        exc.headers = {
+            **(exc.headers or {}),
+            "Cache-Control": "no-store",
+        }
+
+        raise

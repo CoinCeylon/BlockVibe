@@ -147,13 +147,13 @@ def load_reported_rule_transaction(
         db.rollback()
 
 
-def select_recovery_candidate(evidence, expected_digest):
+def select_recovery_candidate(evidence, expected_digest, *, kind="rule"):
 
     """Select unambiguous journal evidence without submitting."""
 
     if (
         evidence.network != "preprod"
-        or evidence.kind != "rule"
+        or evidence.kind != kind
         or evidence.commitment != expected_digest
         or evidence.in_progress
     ):
