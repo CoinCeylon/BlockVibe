@@ -1,6 +1,10 @@
 import type { PreparedTransactionSummary } from '../../services/escrowService'
 import { formatLkr } from '../../utils/tenderFormatters'
-import { formatTada, shortenWalletAddress } from '../../utils/transactionFormatters'
+import {
+  formatCardanoPreprodDeposit,
+  formatTada,
+  shortenWalletAddress,
+} from '../../utils/transactionFormatters'
 
 interface FundingReviewProps {
   summary: PreparedTransactionSummary
@@ -33,7 +37,7 @@ export function FundingReview({ summary, mode }: FundingReviewProps) {
           <dd className="font-semibold text-[#0F172A]">{summary.supplierName}</dd>
         </div>
         <div>
-          <dt className="text-[#64748B]">Contract Value (LKR)</dt>
+          <dt className="text-[#64748B]">Procurement Value (LKR)</dt>
           <dd className="font-semibold text-[#0F172A]">
             {formatLkr(summary.contractAmountLkr)}
           </dd>
@@ -41,11 +45,11 @@ export function FundingReview({ summary, mode }: FundingReviewProps) {
         <div>
           <dt className="text-[#64748B]">
             {mode === 'funding'
-              ? 'Escrow Test Settlement'
-              : 'Release Amount to Supplier'}
+              ? 'Cardano Preprod Demo Escrow'
+              : 'Cardano Preprod Release'}
           </dt>
           <dd className="font-semibold text-[#059669]">
-            {formatTada(summary.settlementAmountTada)}
+            {formatCardanoPreprodDeposit(summary.settlementAmountTada)}
           </dd>
         </div>
         <div>
@@ -63,8 +67,7 @@ export function FundingReview({ summary, mode }: FundingReviewProps) {
       </dl>
 
       <div className="rounded-lg border border-blue-200 bg-blue-50/70 px-3 py-2 text-[11px] text-[#0F172A]">
-        LKR contract value and test ADA (tADA) settlement amounts are displayed
-        separately for safety. No live Cardano Mainnet funds are moved.
+        LKR procurement value and Cardano Preprod ADA escrow deposit are displayed strictly separately with no currency conversion. No live Cardano Mainnet funds are moved.
       </div>
     </div>
   )

@@ -18,7 +18,7 @@ const DEMO_STEPS = [
   'Review Supplier Verification (simulated Midnight ZK eligibility) and Quotation Integrity checks.',
   'Run Deterministic Tender Evaluation and verify LankaTech Solutions (QT-2026-002, LKR 2,100,000) ranks #1.',
   'Confirm the Contract Award to LankaTech Solutions (disqualified cheaper bid QT-2026-003 cannot win).',
-  'Open Buyer Payment Escrow (/buyer/escrow), connect Demo Wallet (500 tADA), and simulate 100 tADA escrow funding.',
+  'Open Buyer Payment Escrow (/buyer/escrow), connect Demo Wallet, and simulate 5 ADA on Cardano Preprod escrow funding (kept separate from LKR value).',
   'Logout and login as winning supplier LankaTech Solutions (supplier2@fairtender.demo).',
   'Open Awarded Contracts (/supplier/contracts) and click Prepare Delivery.',
   'Submit all 20 laptops, warranty details, handover details, and evidence metadata.',

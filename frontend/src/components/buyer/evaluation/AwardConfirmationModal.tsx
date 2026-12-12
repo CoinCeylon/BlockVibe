@@ -64,7 +64,7 @@ export function AwardConfirmationModal({
               </dd>
             </div>
             <div>
-              <dt className="text-[#64748B]">Recommended Supplier</dt>
+              <dt className="text-[#64748B]">Recommended Winner (Unverified)</dt>
               <dd className="mt-0.5 font-semibold text-[#0F172A]">
                 {evaluation.recommendedSupplierName}
               </dd>
@@ -87,11 +87,11 @@ export function AwardConfirmationModal({
         </div>
 
         <p className="text-xs leading-relaxed">
-          Confirming sets tender status to <strong>Awarded</strong>, marks the
+          Confirming in Demo Mode sets tender status to <strong>Awarded</strong>, marks the
           winning quotation as <strong>Awarded</strong>, updates competing
-          eligible bids to <strong>Not Selected</strong>, and unlocks the
-          contract in the winning supplier&apos;s workspace. No Cardano payment
-          transaction is initiated in Phase 7.
+          eligible bids to <strong>Not Selected</strong>, and unlocks local
+          demo contract &amp; escrow previews. Midnight ZK proof verification and
+          real Cardano blockchain payments are NOT executed here.
         </p>
       </div>
     </Modal>

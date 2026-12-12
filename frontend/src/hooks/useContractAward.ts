@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react'
-import { awardTenderToRecommendedSupplier } from '../services/contractService'
+import { evaluationAdapter } from '../services/adapters/evaluationAdapter'
 import type { AwardedContractRecord } from '../types/contract'
 
 export function useContractAward() {
@@ -13,7 +13,7 @@ export function useContractAward() {
       setIsAwarding(true)
       setAwardError(null)
       try {
-        const contract = await awardTenderToRecommendedSupplier({
+        const contract = await evaluationAdapter.awardTender({
           tenderId,
           quotationId,
           buyerName,

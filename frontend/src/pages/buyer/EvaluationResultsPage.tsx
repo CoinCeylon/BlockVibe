@@ -11,18 +11,22 @@ import { Badge, Button, Card, CardHeader, CardTitle, EmptyState, Spinner } from 
 import { getBuyerTenderEvaluationRoute, ROUTES } from '../../constants/routes'
 import { useAuth } from '../../hooks/useAuth'
 import { useContractAward } from '../../hooks/useContractAward'
+import { useIntegrationMode } from '../../hooks/useIntegrationMode'
 import { useTenderEvaluation } from '../../hooks/useTenderEvaluation'
 import { formatDateTime } from '../../utils/tenderFormatters'
 
 export function EvaluationResultsPage() {
   const { tenderId } = useParams<{ tenderId: string }>()
   const { user } = useAuth()
+  const { isIntegrationMode } = useIntegrationMode()
   const reviewerIdentity = `${user?.fullName ?? 'Buyer Demo Officer'} (Demo Mode)`
 
-  const { evaluation, isLoading, refresh } = useTenderEvaluation(
-    tenderId,
-    reviewerIdentity,
-  )
+  const {
+    evaluation,
+    isIntegrationEvaluationDisabled,
+    isLoading,
+    refresh,
+  } = useTenderEvaluation(tenderId, reviewerIdentity)
   const { isAwarding, awardError, confirmAward } = useContractAward()
   const [awardModalOpen, setAwardModalOpen] = useState(false)
 
@@ -72,11 +76,38 @@ export function EvaluationResultsPage() {
             </p>
           </div>
         </Card>
-      ) : !evaluation ? (
+      ) : isIntegrationEvaluationDisabled ? (
         <EmptyState
           icon={Scale}
-          title="Evaluation results not found"
-          description="Select a closed tender from Tender Evaluation."
+          title="Evaluation Results Pending Backend API"
+          description="Authoritative backend evaluation persistence, Midnight verification proofs, contract award, and Cardano escrow remain disabled in Integration Mode until backend contracts are confirmed."
+          action={
+            <Link to={ROUTES.BUYER_EVALUATION}>
+              <Button variant="primary" size="sm">
+                Return to Tender Evaluation
+              </Button>
+            </Link>
+          }
+        />
+      ) : !evaluation ||
+        evaluation.isPreDeadlineLocked ||
+        evaluation.consideredCount === 0 ? (
+        <EmptyState
+          icon={Scale}
+          title={
+            !evaluation
+              ? 'Evaluation results not found'
+              : evaluation.consideredCount === 0 && !evaluation.isPreDeadlineLocked
+                ? 'Tender closed with 0 accepted bids'
+                : 'Evaluation locked until tender closure completes'
+          }
+          description={
+            !evaluation
+              ? 'Select a closed tender from Tender Evaluation.'
+              : evaluation.consideredCount === 0 && !evaluation.isPreDeadlineLocked
+                ? 'Empty tenders closed with zero accepted bids do not produce winner evaluation results.'
+                : 'Complete tender closure after the submission deadline before viewing evaluation results.'
+          }
           action={
             <Link to={ROUTES.BUYER_EVALUATION}>
               <Button variant="primary" size="sm">
@@ -151,11 +182,23 @@ export function EvaluationResultsPage() {
             </div>
           </Card>
 
-          {evaluation.recommendedQuotationId && (
-            <RecommendedSupplierCard
-              evaluation={evaluation}
-              onReviewAward={() => setAwardModalOpen(true)}
-            />
+          {evaluation.noEligibleBids ? (
+            <Card variant="default" padding="md" className="border-red-200 bg-red-50/70">
+              <p className="text-sm font-bold text-[#0F172A]">
+                No Eligible Bids — No Winner Selected
+              </p>
+              <p className="mt-1 text-xs text-[#64748B]">
+                All accepted submissions were disqualified against mandatory evaluation criteria. Review disqualification reasons below.
+              </p>
+            </Card>
+          ) : (
+            evaluation.recommendedQuotationId && (
+              <RecommendedSupplierCard
+                evaluation={evaluation}
+                isIntegrationMode={isIntegrationMode}
+                onReviewAward={() => setAwardModalOpen(true)}
+              />
+            )
           )}
 
           <SupplierEvaluationTable rows={evaluation.rows} />
@@ -165,6 +208,7 @@ export function EvaluationResultsPage() {
               <SupplierRanking
                 rows={evaluation.rows}
                 hasTie={evaluation.hasTieRequiringResolution}
+                tieResolutionNote={evaluation.tieResolutionNote}
               />
             </div>
             <div className="lg:col-span-6">

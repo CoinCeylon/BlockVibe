@@ -53,9 +53,14 @@ export async function getTenders(): Promise<Tender[]> {
  */
 export async function getAvailableTenders(): Promise<Tender[]> {
   await simulateDelay(160)
+  const nowMs = Date.now()
   const { tenders } = getProcurementStoreState()
   return tenders
-    .filter((tender) => tender.status === 'Open')
+    .filter((tender) => {
+      if (tender.status !== 'Open') return false
+      const deadlineMs = Date.parse(tender.submissionDeadline)
+      return Number.isNaN(deadlineMs) || deadlineMs > nowMs
+    })
     .sort(
       (a, b) =>
         new Date(a.submissionDeadline).getTime() -
@@ -147,19 +152,19 @@ export async function createTender(
 
     const activity = publishNow
       ? createActivity(
-          tender,
-          'tender_published',
-          'New tender published',
-          `${tender.title} (${tender.reference}) was published for supplier quotations.`,
-          `${tender.contactPerson} (${tender.organizationName})`,
-        )
+        tender,
+        'tender_published',
+        'New tender published',
+        `${tender.title} (${tender.reference}) was published for supplier quotations.`,
+        `${tender.contactPerson} (${tender.organizationName})`,
+      )
       : createActivity(
-          tender,
-          'tender_created',
-          'Draft tender created',
-          `${tender.title} (${tender.reference}) saved as draft.`,
-          `${tender.contactPerson} (${tender.organizationName})`,
-        )
+        tender,
+        'tender_created',
+        'Draft tender created',
+        `${tender.title} (${tender.reference}) saved as draft.`,
+        `${tender.contactPerson} (${tender.organizationName})`,
+      )
 
     return {
       ...prev,
@@ -282,12 +287,12 @@ export async function publishTender(id: string): Promise<Tender> {
 
     const activity = publishedTender
       ? createActivity(
-          publishedTender,
-          'tender_published',
-          'Tender published from draft',
-          `${(publishedTender as Tender).title} (${(publishedTender as Tender).reference}) is now open for confidential quotations.`,
-          `${existing.contactPerson} (${existing.organizationName})`,
-        )
+        publishedTender,
+        'tender_published',
+        'Tender published from draft',
+        `${(publishedTender as Tender).title} (${(publishedTender as Tender).reference}) is now open for confidential quotations.`,
+        `${existing.contactPerson} (${existing.organizationName})`,
+      )
       : null
 
     return {
@@ -418,12 +423,12 @@ export async function cancelTender(id: string): Promise<Tender> {
 
     const activity = cancelledTender
       ? createActivity(
-          cancelledTender,
-          'tender_cancelled',
-          'Tender cancelled',
-          `${existing.title} (${existing.reference}) was cancelled in the buyer demo workflow.`,
-          `${existing.contactPerson} (${existing.organizationName})`,
-        )
+        cancelledTender,
+        'tender_cancelled',
+        'Tender cancelled',
+        `${existing.title} (${existing.reference}) was cancelled in the buyer demo workflow.`,
+        `${existing.contactPerson} (${existing.organizationName})`,
+      )
       : null
 
     return {
@@ -490,12 +495,12 @@ export async function closeTenderForDemoEvaluation(
 
     const activity = updatedTender
       ? createActivity(
-          updatedTender,
-          'deadline_reached',
-          'Demo deadline closed for evaluation',
-          `Submission window closed in demo mode for ${existing.reference} to unlock post-deadline AI review and comparison.`,
-          `${existing.contactPerson} (Demo Control)`,
-        )
+        updatedTender,
+        'deadline_reached',
+        'Demo deadline closed for evaluation',
+        `Submission window closed in demo mode for ${existing.reference} to unlock post-deadline AI review and comparison.`,
+        `${existing.contactPerson} (Demo Control)`,
+      )
       : null
 
     return {
@@ -508,6 +513,193 @@ export async function closeTenderForDemoEvaluation(
 
   if (!updatedTender) {
     throw new Error('Unable to close tender for evaluation.')
+  }
+
+  return updatedTender
+}
+
+export async function executeDemoTenderClosure(
+  id: string,
+  options: {
+    simulateOutcome?: 'closed' | 'reconciliation_required' | 'failed'
+    nowMs?: number
+  } = {},
+): Promise<Tender> {
+  await simulateDelay(280)
+
+  const state = getProcurementStoreState()
+  const existing = state.tenders.find((t) => t.id === id)
+  if (!existing) {
+    throw new Error('Tender not found.')
+  }
+  if (existing.status === 'Draft' || existing.status === 'Cancelled') {
+    throw new Error(
+      `Cannot execute tender closure for a ${existing.status} tender.`,
+    )
+  }
+
+  const nowMs = options.nowMs ?? Date.now()
+  const deadlineMs = Date.parse(existing.submissionDeadline)
+  if (Number.isNaN(deadlineMs) || deadlineMs > nowMs) {
+    throw new Error(
+      'Demo closure is disabled until the tender submission deadline has passed.',
+    )
+  }
+
+  if (existing.frozenBidSet && existing.closureState === 'closed') {
+    throw new Error(
+      'A frozen bid-set snapshot is already recorded for this tender.',
+    )
+  }
+
+  const outcome = options.simulateOutcome ?? 'closed'
+  const nowIso = new Date(nowMs).toISOString()
+
+  const tenderQuotes = state.quotations.filter((q) => q.tenderId === id)
+  const acceptedQuotes = tenderQuotes
+    .filter((q) => q.status !== 'Draft' && q.status !== 'Withdrawn')
+    .sort((a, b) => {
+      const aTime = Date.parse(a.submittedAt || a.createdAt)
+      const bTime = Date.parse(b.submittedAt || b.createdAt)
+      if (!Number.isNaN(aTime) && !Number.isNaN(bTime) && aTime !== bTime) {
+        return aTime - bTime
+      }
+      return a.quotationReference.localeCompare(b.quotationReference)
+    })
+  const excludedDraftCount = tenderQuotes.filter(
+    (q) => q.status === 'Draft',
+  ).length
+
+  let updatedTender: Tender | null = null
+
+  updateProcurementStoreState((prev) => {
+    const nextTenders = prev.tenders.map((tender) => {
+      if (tender.id !== id) return tender
+
+      if (outcome === 'reconciliation_required') {
+        updatedTender = {
+          ...tender,
+          closureState: 'reconciliation_required',
+          closureUpdatedAt: nowIso,
+          closureError:
+            'Simulated unresolved anchor operation requires reconciliation before frozen bid set can finalize.',
+          acceptedBidCount: acceptedQuotes.length,
+          excludedDraftCount,
+          updatedAt: nowIso,
+        }
+        return updatedTender
+      }
+
+      if (outcome === 'failed') {
+        updatedTender = {
+          ...tender,
+          closureState: 'failed',
+          closureUpdatedAt: nowIso,
+          closureError:
+            'Simulated closure verification check failed. Review readiness prerequisites and retry.',
+          acceptedBidCount: acceptedQuotes.length,
+          excludedDraftCount,
+          updatedAt: nowIso,
+        }
+        return updatedTender
+      }
+
+      updatedTender = {
+        ...tender,
+        status: 'Closed',
+        closureState: 'closed',
+        closureUpdatedAt: nowIso,
+        closureError: null,
+        acceptedBidCount: acceptedQuotes.length,
+        excludedDraftCount,
+        frozenBidSet: `DEMO-SIMULATED-FROZEN-SET-${tender.reference}-${acceptedQuotes.length}BIDS`,
+        updatedAt: nowIso,
+        progress: {
+          ...tender.progress,
+          submissionClosed: true,
+        },
+      }
+      return updatedTender
+    })
+
+    const nextQuotations =
+      outcome === 'closed'
+        ? prev.quotations.map((q) => {
+            if (q.tenderId !== id || q.status === 'Draft') {
+              return q
+            }
+            return {
+              ...q,
+              isSealedPreDeadline: false,
+              documentStatus: 'Package Uploaded' as const,
+              status:
+                q.status === 'Sealed' ? ('Awaiting Review' as const) : q.status,
+              progress: {
+                ...q.progress,
+                deadlineReached: true,
+              },
+            }
+          })
+        : prev.quotations
+
+    const activity =
+      updatedTender && outcome === 'closed'
+        ? createActivity(
+            updatedTender,
+            'deadline_reached',
+            'Demo tender closure completed',
+            acceptedQuotes.length === 0
+              ? `${existing.reference} closed after deadline with 0 accepted bids (Empty Tender — Demo Simulation).`
+              : `${existing.reference} closed after deadline with ${acceptedQuotes.length} accepted bid(s) ordered by submission sequence (Demo Simulation).`,
+            `${existing.contactPerson} (Demo Simulation)`,
+          )
+        : null
+
+    return {
+      ...prev,
+      tenders: nextTenders,
+      quotations: nextQuotations,
+      activities: activity ? [activity, ...prev.activities] : prev.activities,
+    }
+  })
+
+  if (!updatedTender) {
+    throw new Error('Unable to execute demo tender closure.')
+  }
+
+  return updatedTender
+}
+
+export async function resetDemoTenderClosureState(id: string): Promise<Tender> {
+  await simulateDelay(160)
+  const nowIso = new Date().toISOString()
+  let updatedTender: Tender | null = null
+
+  updateProcurementStoreState((prev) => ({
+    ...prev,
+    tenders: prev.tenders.map((tender) => {
+      if (tender.id !== id) return tender
+      updatedTender = {
+        ...tender,
+        status: 'Open',
+        closureState: 'waiting',
+        closureUpdatedAt: nowIso,
+        closureError: null,
+        frozenBidSet: null,
+        acceptedBidCount: null,
+        excludedDraftCount: null,
+        updatedAt: nowIso,
+        progress: {
+          ...tender.progress,
+          submissionClosed: false,
+        },
+      }
+      return updatedTender
+    }),
+  }))
+
+  if (!updatedTender) {
+    throw new Error('Tender not found.')
   }
 
   return updatedTender

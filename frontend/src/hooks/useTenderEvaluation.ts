@@ -1,18 +1,26 @@
 import { useCallback, useEffect, useState } from 'react'
+import { isIntegrationMode } from '../config/featureFlags'
+import { evaluationAdapter } from '../services/adapters/evaluationAdapter'
+import { tenderAdapter } from '../services/adapters/tenderAdapter'
 import {
   finalizeDemoDocumentReviewsForTender,
-  getTenderEvaluation,
   recordEvaluationAuditStep,
 } from '../services/evaluationService'
-import { closeTenderForDemoEvaluation, getTenders } from '../services/tenderService'
+import { getQuotationsByTenderId } from '../services/quotationService'
+import { closeTenderForDemoEvaluation } from '../services/tenderService'
 import type { TenderEvaluationResult } from '../types/evaluation'
+import type { QuotationRecord } from '../types/quotation'
 import type { Tender } from '../types/tender'
+import { extractAuthErrorMessage } from '../utils/authErrors'
 
 export function useTenderEvaluation(
   tenderId: string | undefined,
   reviewerIdentity: string,
 ) {
+  const integrationMode = isIntegrationMode()
+
   const [tenders, setTenders] = useState<Tender[]>([])
+  const [quotations, setQuotations] = useState<QuotationRecord[]>([])
   const [evaluation, setEvaluation] = useState<TenderEvaluationResult | null>(
     null,
   )
@@ -24,46 +32,68 @@ export function useTenderEvaluation(
     setIsLoading(true)
     setError(null)
     try {
-      const tenderList = await getTenders()
+      const tenderList = await tenderAdapter.getTenders()
       setTenders(tenderList)
+
+      if (integrationMode) {
+        // Integration Mode: keep real evaluation/award/escrow disabled until backend evaluation APIs are confirmed.
+        setEvaluation(null)
+        setQuotations([])
+        return
+      }
+
       if (tenderId) {
-        const result = await getTenderEvaluation(tenderId, reviewerIdentity)
+        const [result, tenderQuotes] = await Promise.all([
+          evaluationAdapter.getTenderEvaluation(tenderId, reviewerIdentity),
+          getQuotationsByTenderId(tenderId),
+        ])
         setEvaluation(result)
+        setQuotations(tenderQuotes)
       } else {
         setEvaluation(null)
+        setQuotations([])
       }
     } catch (err) {
       setError(
-        err instanceof Error
-          ? err.message
-          : 'Unable to load tender evaluation.',
+        extractAuthErrorMessage(err, 'Unable to load tender evaluation.'),
       )
     } finally {
       setIsLoading(false)
     }
-  }, [tenderId, reviewerIdentity])
+  }, [integrationMode, tenderId, reviewerIdentity])
 
   useEffect(() => {
     let active = true
-    getTenders()
+    tenderAdapter
+      .getTenders()
       .then(async (tenderList) => {
         if (!active) return
         setTenders(tenderList)
+
+        if (integrationMode) {
+          setEvaluation(null)
+          setQuotations([])
+          return
+        }
+
         if (tenderId) {
-          const result = await getTenderEvaluation(tenderId, reviewerIdentity)
+          const [result, tenderQuotes] = await Promise.all([
+            evaluationAdapter.getTenderEvaluation(tenderId, reviewerIdentity),
+            getQuotationsByTenderId(tenderId),
+          ])
           if (active) {
             setEvaluation(result)
+            setQuotations(tenderQuotes)
           }
         } else {
           setEvaluation(null)
+          setQuotations([])
         }
       })
       .catch((err: unknown) => {
         if (!active) return
         setError(
-          err instanceof Error
-            ? err.message
-            : 'Unable to load tender evaluation.',
+          extractAuthErrorMessage(err, 'Unable to load tender evaluation.'),
         )
       })
       .finally(() => {
@@ -75,10 +105,10 @@ export function useTenderEvaluation(
     return () => {
       active = false
     }
-  }, [tenderId, reviewerIdentity])
+  }, [integrationMode, tenderId, reviewerIdentity])
 
   const runEvaluationLog = useCallback(async () => {
-    if (!tenderId) return
+    if (integrationMode || !tenderId) return
     setIsMutating(true)
     try {
       const next = await recordEvaluationAuditStep(tenderId, reviewerIdentity)
@@ -86,10 +116,10 @@ export function useTenderEvaluation(
     } finally {
       setIsMutating(false)
     }
-  }, [tenderId, reviewerIdentity])
+  }, [integrationMode, tenderId, reviewerIdentity])
 
   const finalizeDemoReviews = useCallback(async () => {
-    if (!tenderId) return
+    if (integrationMode || !tenderId) return
     setIsMutating(true)
     try {
       await finalizeDemoDocumentReviewsForTender(tenderId, reviewerIdentity)
@@ -97,10 +127,10 @@ export function useTenderEvaluation(
     } finally {
       setIsMutating(false)
     }
-  }, [tenderId, reviewerIdentity, refresh])
+  }, [integrationMode, tenderId, reviewerIdentity, refresh])
 
   const simulateDeadlineClose = useCallback(async () => {
-    if (!tenderId) return
+    if (integrationMode || !tenderId) return
     setIsMutating(true)
     try {
       await closeTenderForDemoEvaluation(tenderId)
@@ -108,11 +138,13 @@ export function useTenderEvaluation(
     } finally {
       setIsMutating(false)
     }
-  }, [tenderId, refresh])
+  }, [integrationMode, tenderId, refresh])
 
   return {
     tenders,
+    quotations,
     evaluation,
+    isIntegrationEvaluationDisabled: integrationMode,
     isLoading,
     isMutating,
     error,

@@ -70,6 +70,43 @@ export interface TenderProgressStages {
   deliveryCompleted: boolean
 }
 
+export type TenderClosureUiState =
+  | 'waiting'
+  | 'processing'
+  | 'reconciliation_required'
+  | 'closed'
+  | 'failed'
+
+export interface TenderClosureChecklistItem {
+  key:
+    | 'authorized_buyer'
+    | 'published_revision'
+    | 'deadline_reached'
+    | 'no_existing_frozen_set'
+    | 'no_unresolved_operations'
+    | 'accepted_bids_verified'
+  label: string
+  status: 'passed' | 'blocked' | 'pending_api'
+  detail: string
+}
+
+export interface TenderClosureSummary {
+  state: TenderClosureUiState
+  isSimulated: boolean
+  isIntegrationApiConfirmed: boolean
+  deadlinePassed: boolean
+  isEmptyTender: boolean
+  acceptedBidCount: number | null
+  excludedDraftCount: number | null
+  orderedSubmissionRefs: string[]
+  frozenBidSetCommitment: string | null
+  canCloseInDemo: boolean
+  canEvaluate: boolean
+  closureBlockReason: string | null
+  evaluationBlockReason: string | null
+  checklist: TenderClosureChecklistItem[]
+}
+
 export interface Tender {
   id: string
   reference: string
@@ -97,6 +134,11 @@ export interface Tender {
   ruleVersion?: number
   ruleCommitment?: string | null
   frozenBidSet?: string | null
+  closureState?: TenderClosureUiState
+  closureUpdatedAt?: string | null
+  closureError?: string | null
+  acceptedBidCount?: number | null
+  excludedDraftCount?: number | null
   evaluationMethodCode?: string
   criteriaRecords?: Array<{
     id: string

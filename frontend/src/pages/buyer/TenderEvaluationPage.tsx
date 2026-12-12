@@ -1,4 +1,4 @@
-import { AlertCircle, ArrowRight, ClipboardCheck, Lock, Scale } from 'lucide-react'
+import { AlertCircle, ArrowRight, ClipboardCheck, Inbox, Lock, Scale } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { AwardConfirmationModal } from '../../components/buyer/evaluation/AwardConfirmationModal'
@@ -9,36 +9,57 @@ import { EvaluationStats } from '../../components/buyer/evaluation/EvaluationSta
 import { RecommendedSupplierCard } from '../../components/buyer/evaluation/RecommendedSupplierCard'
 import { SupplierEvaluationTable } from '../../components/buyer/evaluation/SupplierEvaluationTable'
 import { SupplierRanking } from '../../components/buyer/evaluation/SupplierRanking'
+import { TenderClosureCard } from '../../components/buyer/tenders/TenderClosureCard'
 import { DashboardLayout } from '../../components/layout'
 import { Badge, Button, Card, EmptyState, Select, Spinner } from '../../components/ui'
 import {
   getBuyerEvaluationResultsRoute,
+  getBuyerTenderDetailsRoute,
   getBuyerTenderEvaluationRoute,
   ROUTES,
 } from '../../constants/routes'
 import { useAuth } from '../../hooks/useAuth'
 import { useContractAward } from '../../hooks/useContractAward'
+import { useIntegrationMode } from '../../hooks/useIntegrationMode'
+import { useTenderClosure } from '../../hooks/useTenderClosure'
 import { useTenderEvaluation } from '../../hooks/useTenderEvaluation'
 
 export function TenderEvaluationPage() {
   const { tenderId } = useParams<{ tenderId: string }>()
   const { user } = useAuth()
+  const { isIntegrationMode } = useIntegrationMode()
   const navigate = useNavigate()
 
   const reviewerIdentity = `${user?.fullName ?? 'Buyer Demo Officer'} (Demo Mode)`
-  const activeTenderId = tenderId ?? 'tender-ft-2026-001'
+  const requestedTenderId = isIntegrationMode
+    ? tenderId
+    : (tenderId ?? 'tender-ft-2026-001')
 
   const {
     tenders,
+    quotations,
     evaluation,
+    isIntegrationEvaluationDisabled,
     isLoading,
     isMutating,
     error,
     refresh,
     runEvaluationLog,
     finalizeDemoReviews,
-    simulateDeadlineClose,
-  } = useTenderEvaluation(activeTenderId, reviewerIdentity)
+  } = useTenderEvaluation(requestedTenderId, reviewerIdentity)
+
+  const activeTenderId = requestedTenderId ?? tenders[0]?.id ?? ''
+  const selectedTender = tenders.find((t) => t.id === activeTenderId) ?? null
+  const {
+    summary: closureSummary,
+    isProcessing: isClosingDemo,
+    actionError: closureActionError,
+    closeTender,
+    resetDemoClosure,
+  } = useTenderClosure(selectedTender, {
+    quotations,
+    onClosureChanged: refresh,
+  })
 
   const { isAwarding, awardError, confirmAward } = useContractAward()
   const [awardModalOpen, setAwardModalOpen] = useState(false)
@@ -75,7 +96,8 @@ export function TenderEvaluationPage() {
       ]}
       actions={
         evaluation &&
-        !evaluation.isPreDeadlineLocked && (
+        !evaluation.isPreDeadlineLocked &&
+        evaluation.consideredCount > 0 && (
           <div className="flex flex-wrap items-center gap-2">
             <Button
               variant="outline"
@@ -115,7 +137,9 @@ export function TenderEvaluationPage() {
               />
             </div>
             <Badge variant="amber" size="md">
-              Deterministic Demo Evaluation (Not Midnight ZK Proven)
+              {isIntegrationMode
+                ? 'Provisional Evaluation Policy (draft-1 · Pending API)'
+                : 'Simulated Demo Evaluation (Not Midnight ZK Proven)'}
             </Badge>
           </div>
         </Card>
@@ -139,6 +163,52 @@ export function TenderEvaluationPage() {
               </p>
             </div>
           </Card>
+        ) : isIntegrationEvaluationDisabled ? (
+          <div className="space-y-6">
+            <Card variant="default" padding="lg">
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <Badge variant="blue" size="md">
+                    Integration Mode · Authoritative Evaluation API Pending
+                  </Badge>
+                  <Badge variant="amber" size="sm">
+                    Midnight Verification Separate &amp; Pending
+                  </Badge>
+                </div>
+                <h2 className="text-lg font-bold text-[#0F172A]">
+                  Real Evaluation, Award &amp; Escrow Actions Disabled
+                </h2>
+                <p className="text-xs leading-relaxed text-[#64748B]">
+                  Per the backend evaluation specification (<span className="font-mono">draft-1</span> ·{' '}
+                  <span className="font-mono">lowest_price_eligible</span>), eligible bids rank by ascending{' '}
+                  <span className="font-mono">total_price_minor</span> with equal prices resolved by earliest accepted{' '}
+                  <span className="font-mono">submission_sequence</span>. Authoritative evaluation persistence, frozen bid-set closure verification, Midnight ZK proof verification, contract award, and Cardano escrow APIs remain disabled until backend contracts are confirmed.
+                </p>
+                <div className="flex flex-wrap gap-2 pt-1">
+                  <Button type="button" variant="outline" size="sm" disabled>
+                    Run Backend Evaluation (Pending API)
+                  </Button>
+                  <Button type="button" variant="outline" size="sm" disabled>
+                    Confirm Contract Award (Pending API)
+                  </Button>
+                  <Button type="button" variant="outline" size="sm" disabled>
+                    Initialize Cardano Escrow (Pending API)
+                  </Button>
+                </div>
+              </div>
+            </Card>
+
+            {selectedTender && closureSummary && (
+              <TenderClosureCard
+                tender={selectedTender}
+                summary={closureSummary}
+                isIntegrationMode={isIntegrationMode}
+                isProcessing={isClosingDemo}
+                actionError={closureActionError}
+                showEvaluateShortcut={false}
+              />
+            )}
+          </div>
         ) : !evaluation ? (
           <EmptyState
             icon={Scale}
@@ -146,34 +216,72 @@ export function TenderEvaluationPage() {
             description="Choose a published tender above to inspect its readiness checklist and supplier evaluation."
           />
         ) : evaluation.isPreDeadlineLocked ? (
-          <Card variant="dark" padding="lg">
-            <div className="flex flex-col items-center py-6 text-center">
-              <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-500/15 text-[#10B981]">
-                <Lock className="h-6 w-6" aria-hidden="true" />
+          <div className="space-y-6">
+            <Card variant="dark" padding="lg">
+              <div className="flex flex-col items-center py-4 text-center">
+                <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-500/15 text-[#10B981]">
+                  <Lock className="h-6 w-6" aria-hidden="true" />
+                </div>
+                <Badge variant="darkSurface" size="md">
+                  Evaluation Blocked Until Closure Completes
+                </Badge>
+                <h2 className="mt-3 text-xl font-bold text-white">
+                  {evaluation.tenderReference} — {evaluation.tenderTitle}
+                </h2>
+                <p className="mt-2 max-w-xl text-sm text-slate-300">
+                  Tender evaluation cannot run until the submission deadline elapses and buyer tender closure finalizes the bid-set snapshot.
+                </p>
+                <Link
+                  to={getBuyerTenderDetailsRoute(evaluation.tenderId)}
+                  className="mt-4"
+                >
+                  <Button variant="outline" size="sm">
+                    Open Tender Details &amp; Closure View
+                  </Button>
+                </Link>
               </div>
-              <Badge variant="darkSurface" size="md">
-                Evaluation Blocked Before Deadline
-              </Badge>
-              <h2 className="mt-3 text-xl font-bold text-white">
-                {evaluation.tenderReference} — {evaluation.tenderTitle} Is Still
-                Open
-              </h2>
-              <p className="mt-2 max-w-xl text-sm text-slate-300">
-                Tender evaluation is unavailable before the submission deadline.
-                All sealed submissions remain confidential until the tender
-                closes.
-              </p>
-              <Button
-                variant="primary"
-                size="md"
-                className="mt-6"
-                isLoading={isMutating}
-                onClick={() => void simulateDeadlineClose()}
-              >
-                Demo: Simulate Deadline Close to Run Evaluation
-              </Button>
-            </div>
-          </Card>
+            </Card>
+
+            {selectedTender && closureSummary && (
+              <TenderClosureCard
+                tender={selectedTender}
+                summary={closureSummary}
+                isIntegrationMode={isIntegrationMode}
+                isProcessing={isClosingDemo}
+                actionError={closureActionError}
+                showEvaluateShortcut={false}
+                onCloseDemo={(outcome) => void closeTender(outcome)}
+                onResetDemo={() => void resetDemoClosure()}
+              />
+            )}
+          </div>
+        ) : evaluation.consideredCount === 0 ? (
+          <div className="space-y-6">
+            <EmptyState
+              icon={Inbox}
+              title="Closed Tender With 0 Accepted Bids"
+              description="This tender closed with zero accepted quotations. Winner evaluation and contract award are unavailable for an empty tender."
+              action={
+                <Link to={getBuyerTenderDetailsRoute(evaluation.tenderId)}>
+                  <Button variant="outline" size="sm">
+                    Return to Tender Details
+                  </Button>
+                </Link>
+              }
+            />
+            {selectedTender && closureSummary && (
+              <TenderClosureCard
+                tender={selectedTender}
+                summary={closureSummary}
+                isIntegrationMode={isIntegrationMode}
+                isProcessing={isClosingDemo}
+                actionError={closureActionError}
+                showEvaluateShortcut={false}
+                onCloseDemo={(outcome) => void closeTender(outcome)}
+                onResetDemo={() => void resetDemoClosure()}
+              />
+            )}
+          </div>
         ) : (
           <>
             {tenders.find((t) => t.id === evaluation.tenderId) && (
@@ -192,14 +300,37 @@ export function TenderEvaluationPage() {
 
             <EvaluationStats
               totalSubmissions={evaluation.totalSubmissionsCount}
+              acceptedCount={evaluation.consideredCount}
               rows={evaluation.rows}
             />
 
-            {evaluation.recommendedQuotationId && (
-              <RecommendedSupplierCard
-                evaluation={evaluation}
-                onReviewAward={() => setAwardModalOpen(true)}
-              />
+            {evaluation.noEligibleBids ? (
+              <Card variant="default" padding="md" className="border-red-200 bg-red-50/70">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="space-y-1">
+                    <Badge variant="red" size="sm">
+                      No Eligible Bids · No Winner Selected
+                    </Badge>
+                    <p className="text-sm font-bold text-[#0F172A]">
+                      Zero accepted bids met all eligibility &amp; compliance requirements
+                    </p>
+                    <p className="text-xs text-[#64748B]">
+                      All accepted bids failed mandatory evaluation checks or remain disqualified. Contract award and escrow funding remain disabled because no eligible winner exists.
+                    </p>
+                  </div>
+                  <Button type="button" variant="outline" size="sm" disabled>
+                    No Winner to Award
+                  </Button>
+                </div>
+              </Card>
+            ) : (
+              evaluation.recommendedQuotationId && (
+                <RecommendedSupplierCard
+                  evaluation={evaluation}
+                  isIntegrationMode={isIntegrationMode}
+                  onReviewAward={() => setAwardModalOpen(true)}
+                />
+              )
             )}
 
             <SupplierEvaluationTable rows={evaluation.rows} />
@@ -209,6 +340,7 @@ export function TenderEvaluationPage() {
                 <SupplierRanking
                   rows={evaluation.rows}
                   hasTie={evaluation.hasTieRequiringResolution}
+                  tieResolutionNote={evaluation.tieResolutionNote}
                 />
               </div>
               <div className="lg:col-span-6">

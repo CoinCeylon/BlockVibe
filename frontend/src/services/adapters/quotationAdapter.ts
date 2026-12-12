@@ -1,17 +1,34 @@
-import { isIntegrationMode } from '../../config/featureFlags'
+import { FEATURE_FLAGS, isIntegrationMode } from '../../config/featureFlags'
 import type { UserRole } from '../../types/common'
 import type {
   IntegrationQuotationEditDraft,
+  QuotationBackendDocumentRecord,
+  QuotationBidSubmissionStatus,
+  QuotationConfirmationResult,
+  QuotationExtractionAttempt,
   QuotationRecord,
 } from '../../types/quotation'
 import type { QuotationListQueryParams } from '../../types/quotationApi'
 import type { Tender } from '../../types/tender'
 import {
+  mapConfirmationResponseDtoToResult,
+  mapConfirmQuotationRequest,
+} from '../../utils/quotationConfirmation'
+import {
+  mapExtractionAttemptDtoToRecord,
+  mapExtractionStartRequest,
+} from '../../utils/quotationExtraction'
+import {
   mapCreateQuotationDraftRequest,
   mapEditDraftToQuotationEditRequest,
   mapQuotationDetailDtoToRecord,
+  mapQuotationDocumentDtoToRecord,
   mapQuotationSummaryDtoToRecord,
 } from '../../utils/quotationMappers'
+import {
+  mapSubmissionStatusDtoToDomain,
+  mapSubmitQuotationRequest,
+} from '../../utils/quotationSubmission'
 import { createModuleNotConfiguredError } from '../api/apiErrors'
 import { quotationApi } from '../api/quotationApi'
 import { assertSupplierQuotationAccess } from '../api/quotationApiCore'
@@ -34,6 +51,24 @@ export interface PaginatedQuotationResult {
 }
 
 export { assertSupplierQuotationAccess }
+
+function assertBidSubmissionEndpointEnabled(): void {
+  if (!isIntegrationMode()) {
+    throw createModuleNotConfiguredError(
+      'backend',
+      'Demo mode uses simulated local quotation submissions instead of backend bid submission endpoints.',
+    )
+  }
+  if (
+    !FEATURE_FLAGS.enableBackendApi ||
+    !FEATURE_FLAGS.enableBidSubmissionIntegration
+  ) {
+    throw createModuleNotConfiguredError(
+      'backend',
+      'Proposed bid submission endpoints (POST /quotations/{quotation_id}/submit, GET /quotations/{quotation_id}/submission) are disabled by default (VITE_ENABLE_BID_SUBMISSION=false) pending backend confirmation.',
+    )
+  }
+}
 
 export const quotationAdapter = {
   async listSupplierQuotationsPage(
@@ -171,6 +206,154 @@ export const quotationAdapter = {
     }
 
     return mapQuotationDetailDtoToRecord(updated, resolvedTender)
+  },
+
+  async listSupplierQuotationDocuments(
+    quotationId: string,
+    options: { role?: UserRole | null } = {},
+    signal?: AbortSignal,
+  ): Promise<QuotationBackendDocumentRecord[]> {
+    if (!isIntegrationMode()) {
+      return []
+    }
+
+    assertSupplierQuotationAccess(options.role)
+    const docs = await quotationApi.listDocuments(quotationId, signal)
+    return docs.map(mapQuotationDocumentDtoToRecord)
+  },
+
+  async uploadSupplierQuotationDocument(
+    quotationId: string,
+    params: {
+      file: File | Blob
+      filename?: string
+      expectedUpdatedAt: string
+    },
+    options: {
+      role?: UserRole | null
+      signal?: AbortSignal
+      onUploadProgress?: (percent: number) => void
+    } = {},
+  ): Promise<{
+    document: QuotationBackendDocumentRecord
+    quotationUpdatedAt: string
+  }> {
+    if (!isIntegrationMode()) {
+      throw createModuleNotConfiguredError(
+        'backend',
+        'Demo mode uses in-browser session file previews instead of backend PDF uploads.',
+      )
+    }
+
+    assertSupplierQuotationAccess(options.role)
+    const result = await quotationApi.uploadDocument(
+      quotationId,
+      params,
+      {
+        signal: options.signal,
+        onUploadProgress: options.onUploadProgress,
+      },
+    )
+    return {
+      document: mapQuotationDocumentDtoToRecord(result.document),
+      quotationUpdatedAt: result.quotation_updated_at,
+    }
+  },
+
+  async listSupplierDocumentExtractions(
+    quotationId: string,
+    documentId: string,
+    options: { role?: UserRole | null } = {},
+    signal?: AbortSignal,
+  ): Promise<QuotationExtractionAttempt[]> {
+    if (!isIntegrationMode()) {
+      return []
+    }
+
+    assertSupplierQuotationAccess(options.role)
+    const list = await quotationApi.listDocumentExtractions(
+      quotationId,
+      documentId,
+      signal,
+    )
+    return list.map(mapExtractionAttemptDtoToRecord)
+  },
+
+  async extractSupplierDocument(
+    quotationId: string,
+    documentId: string,
+    expectedUpdatedAt: string,
+    options: { role?: UserRole | null } = {},
+    signal?: AbortSignal,
+  ): Promise<QuotationExtractionAttempt> {
+    if (!isIntegrationMode()) {
+      throw createModuleNotConfiguredError(
+        'backend',
+        'Demo mode uses mockAiService instead of backend extraction endpoints.',
+      )
+    }
+
+    assertSupplierQuotationAccess(options.role)
+    const payload = mapExtractionStartRequest(expectedUpdatedAt)
+    const attempt = await quotationApi.extractDocument(
+      quotationId,
+      documentId,
+      payload,
+      signal,
+    )
+    return mapExtractionAttemptDtoToRecord(attempt)
+  },
+
+  async confirmSupplierQuotation(
+    quotationId: string,
+    params: {
+      expectedUpdatedAt: string
+      documentId: string
+      extractionId: string
+      acknowledged: boolean
+    },
+    options: { role?: UserRole | null } = {},
+    signal?: AbortSignal,
+  ): Promise<QuotationConfirmationResult> {
+    if (!isIntegrationMode()) {
+      throw createModuleNotConfiguredError(
+        'backend',
+        'Demo mode uses the simulated quotation submission form instead of backend confirmation.',
+      )
+    }
+
+    assertSupplierQuotationAccess(options.role)
+    const payload = mapConfirmQuotationRequest(params)
+    const response = await quotationApi.confirmQuotation(
+      quotationId,
+      payload,
+      signal,
+    )
+    return mapConfirmationResponseDtoToResult(response)
+  },
+
+  async getSupplierQuotationSubmissionStatus(
+    quotationId: string,
+    options: { role?: UserRole | null } = {},
+    signal?: AbortSignal,
+  ): Promise<QuotationBidSubmissionStatus> {
+    assertBidSubmissionEndpointEnabled()
+    assertSupplierQuotationAccess(options.role)
+    const dto = await quotationApi.getSubmissionStatus(quotationId, signal)
+    return mapSubmissionStatusDtoToDomain(dto)
+  },
+
+  async submitSupplierQuotationBid(
+    quotationId: string,
+    expectedUpdatedAt: string,
+    options: { role?: UserRole | null } = {},
+    signal?: AbortSignal,
+  ): Promise<QuotationBidSubmissionStatus> {
+    assertBidSubmissionEndpointEnabled()
+    assertSupplierQuotationAccess(options.role)
+    const payload = mapSubmitQuotationRequest(expectedUpdatedAt)
+    const dto = await quotationApi.submitBid(quotationId, payload, signal)
+    return mapSubmissionStatusDtoToDomain(dto)
   },
 
   async deleteSupplierDraft(id: string, supplierId: string): Promise<void> {

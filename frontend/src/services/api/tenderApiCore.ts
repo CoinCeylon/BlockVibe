@@ -5,9 +5,11 @@ import type {
   TenderCreateRequestDto,
   TenderDetailResponseDto,
   TenderListQueryParams,
+  TenderPublishRequestDto,
   TenderSummaryResponseDto,
   TenderUpdateRequestDto,
 } from '../../types/tenderApi'
+import { PUBLISH_REQUEST_TIMEOUT_MS } from '../../utils/tenderMappers'
 import { AppApiError } from './apiErrors'
 import { authSession } from './authSession'
 import type { HttpClientInstance } from './httpClientCore'
@@ -134,6 +136,23 @@ export function createTenderApi(
         {
           signal,
           includeOrganizationHeader: true,
+        },
+        MODULE_NAME,
+      )
+    },
+
+    publishTender(
+      tenderId: string,
+      payload: TenderPublishRequestDto,
+      signal?: AbortSignal,
+    ): Promise<PublicationStatusResponseDto> {
+      return client.post<PublicationStatusResponseDto, TenderPublishRequestDto>(
+        `/tenders/${encodeURIComponent(tenderId)}/publish`,
+        payload,
+        {
+          signal,
+          includeOrganizationHeader: true,
+          timeoutMs: PUBLISH_REQUEST_TIMEOUT_MS,
         },
         MODULE_NAME,
       )

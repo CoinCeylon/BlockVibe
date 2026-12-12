@@ -56,7 +56,7 @@ export function RecentQuotations({ quotations }: RecentQuotationsProps) {
               ? getDeadlineRemainingInfo(quotation.tenderDeadline)
               : null
             const targetRoute =
-              quotation.status === 'Draft'
+              quotation.status === 'Draft' && !quotation.confirmedBy
                 ? getSupplierEditQuotationRoute(quotation.id)
                 : getSupplierQuotationDetailsRoute(quotation.id)
 
@@ -70,7 +70,11 @@ export function RecentQuotations({ quotations }: RecentQuotationsProps) {
                     <span className="font-mono text-xs font-semibold text-[#0F172A]">
                       {quotation.quotationReference}
                     </span>
-                    <QuotationStatusBadge status={quotation.status} />
+                    <QuotationStatusBadge
+                      status={quotation.status}
+                      confirmedBy={quotation.confirmedBy}
+                      submittedAt={quotation.submittedAt}
+                    />
                   </div>
                   <Link
                     to={targetRoute}
@@ -88,7 +92,7 @@ export function RecentQuotations({ quotations }: RecentQuotationsProps) {
 
                 <Link to={targetRoute}>
                   <Button variant="outline" size="sm">
-                    {quotation.status === 'Draft'
+                    {quotation.status === 'Draft' && !quotation.confirmedBy
                       ? isIntegrationRecord
                         ? 'Edit Draft'
                         : 'Continue Draft'

@@ -44,6 +44,8 @@ export interface SupplierEvaluationRow {
   quotationIntegrityStatus: ComplianceCheckOutcome
   finalStatus: SupplierEvaluationStatus
   rank?: number
+  submissionSequence?: number | null
+  tieBreakApplied?: boolean
   reasons: string[]
   detailsBreakdown: CriterionEvaluationDetail[]
 }
@@ -78,10 +80,17 @@ export interface TenderEvaluationResult {
   tenderReference: string
   tenderTitle: string
   evaluationMethod: EvaluationMethod
+  algorithmVersion?: string
   ruleCommitmentLabel: string
+  isSimulated?: boolean
+  midnightVerificationStatus?:
+    | 'Not Verified (Pending Midnight)'
+    | 'Demo Simulated Checks Only'
   isPreDeadlineLocked: boolean
   readiness: EvaluationReadinessChecklist
   isReadyToAward: boolean
+  noEligibleBids?: boolean
+  tieResolutionNote?: string | null
   totalSubmissionsCount: number
   consideredCount: number
   excludedSubmissions: ExcludedSubmissionSummary[]

@@ -182,6 +182,7 @@ export interface QuotationRecord {
   quotationDate?: string | null
   validUntil?: string | null
   submissionSequence?: number | null
+  confirmedBy?: string | null
   nullablePricing?: NullableQuotationPricingMinor
   nullableDeliveryDays?: number | null
   nullablePaymentTerms?: string | null
@@ -231,4 +232,108 @@ export interface IntegrationQuotationEditDraft {
   paymentTerms: string
   persistedItemCount: number
   items: IntegrationQuotationEditItem[]
+}
+
+export interface QuotationBackendDocumentRecord {
+  id: string
+  quotationId: string
+  originalFilename: string
+  contentType: 'application/pdf'
+  fileSizeBytes: number
+  documentHash: string
+  createdAt: string
+}
+
+export type QuotationExtractionStatus =
+  | 'processing'
+  | 'extracted'
+  | 'needs_review'
+  | 'failed'
+
+export type QuotationExtractionReviewStatus = 'pending' | 'reviewed'
+
+export interface QuotationExtractionItem {
+  description: string | null
+  quantity: number | null
+  unitPriceMinor: number | null
+  lineTotalMinor: number | null
+  specifications: Record<string, unknown> | null
+  brand: string | null
+  model: string | null
+  warrantyMonths: number | null
+}
+
+export interface QuotationExtractionValidationWarning {
+  field: string
+  code: string
+  message: string
+}
+
+export interface QuotationExtractionResult {
+  schemaVersion: '1.0'
+  quotationId: string
+  tenderId: string
+  supplierName: string | null
+  quotationReference: string | null
+  quotationDate: string | null
+  currency: 'LKR' | null
+  items: QuotationExtractionItem[] | null
+  subtotalMinor: number | null
+  taxMinor: number | null
+  discountMinor: number | null
+  totalPriceMinor: number | null
+  deliveryDays: number | null
+  validUntil: string | null
+  paymentTerms: string | null
+  extractionConfidence: number | null
+  validationWarnings: QuotationExtractionValidationWarning[]
+  extractionStatus: 'extracted' | 'needs_review' | 'failed'
+  missingFields: string[]
+}
+
+export interface QuotationExtractionAttempt {
+  extractionId: string
+  documentId: string
+  quotationId: string
+  extractionStatus: QuotationExtractionStatus
+  reviewStatus: QuotationExtractionReviewStatus
+  result: QuotationExtractionResult | null
+  processingTimeMs: number | null
+  errorCode: string | null
+  completedAt: string | null
+}
+
+export interface QuotationConfirmationResult {
+  quotationId: string
+  documentId: string
+  extractionId: string
+  confirmedBy: string
+  confirmedAt: string
+  quotationUpdatedAt: string
+  status: string
+  isConfirmed: boolean
+}
+
+export type QuotationBidSubmissionState =
+  | 'NOT_STARTED'
+  | 'PENDING'
+  | 'RECONCILIATION_REQUIRED'
+  | 'ACCEPTED'
+  | 'EXPIRED'
+  | 'INCONSISTENT'
+
+export interface QuotationBidSubmissionStatus {
+  quotationId: string
+  tenderId: string
+  status: string
+  submissionState: QuotationBidSubmissionState
+  isConfirmed: boolean
+  deadlinePassed: boolean
+  quotationUpdatedAt: string
+  bidCommitment: string | null
+  submissionSequence: number | null
+  submittedAt: string | null
+  cardanoTxId: string | null
+  confirmations: number | null
+  explorerUrl: string | null
 }

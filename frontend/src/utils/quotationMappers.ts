@@ -4,6 +4,7 @@ import type {
   IntegrationQuotationEditItem,
   IntegrationQuotationSpecEntry,
   MappedBackendQuotationItem,
+  QuotationBackendDocumentRecord,
   QuotationRecord,
   QuotationSubmissionStatus,
 } from '../types/quotation'
@@ -12,6 +13,7 @@ import type {
   BackendQuotationStatus,
   QuotationCreateRequestDto,
   QuotationDetailResponseDto,
+  QuotationDocumentResponseDto,
   QuotationEditRequestDto,
   QuotationItemEditRequestDto,
   QuotationSummaryResponseDto,
@@ -206,6 +208,7 @@ export function mapQuotationSummaryDtoToRecord(
     updatedAt: dto.updated_at,
     rawUpdatedAt: dto.updated_at,
     submittedAt: dto.submitted_at ?? '',
+    confirmedBy: dto.confirmed_by ?? null,
     tenderDeadline: linkedTender?.submissionDeadline ?? '',
     documentStatus:
       dto.status === 'draft' ? 'Draft Incomplete' : 'Pending Completeness Check',
@@ -550,25 +553,25 @@ export function mapEditDraftToQuotationEditRequest(
   }
 }
 
-export function getIntegrationQuotationEditEligibility(
+export function evaluateEditableIntegrationDraft(
   quotation: QuotationRecord | null | undefined,
   linkedTender: Tender | null | undefined,
+  actionLabel: string,
   options: {
     activeRole?: UserRole | null
     activeOrganizationId?: string | null
   } = {},
-): { editable: boolean; reason: string | null } {
+): { eligible: boolean; reason: string | null } {
   if (options.activeRole !== 'supplier' || !options.activeOrganizationId) {
     return {
-      editable: false,
-      reason:
-        'Only authenticated accounts with an active supplier organization membership can edit quotation drafts.',
+      eligible: false,
+      reason: `Only authenticated accounts with an active supplier organization membership can ${actionLabel}.`,
     }
   }
 
   if (!quotation || !quotation.isIntegrationRecord) {
     return {
-      editable: false,
+      eligible: false,
       reason: 'Quotation record is unavailable.',
     }
   }
@@ -578,29 +581,28 @@ export function getIntegrationQuotationEditEligibility(
     quotation.supplierOrganizationId !== options.activeOrganizationId
   ) {
     return {
-      editable: false,
-      reason:
-        'This quotation belongs to a different supplier organization.',
+      eligible: false,
+      reason: 'This quotation belongs to a different supplier organization.',
     }
   }
 
   if (
     quotation.backendStatus !== 'draft' ||
     quotation.status !== 'Draft' ||
+    Boolean(quotation.confirmedBy) ||
     Boolean(quotation.submittedAt) ||
     (quotation.submissionSequence !== null &&
       quotation.submissionSequence !== undefined)
   ) {
     return {
-      editable: false,
-      reason:
-        'Only unconfirmed, unsubmitted draft quotations can be edited.',
+      eligible: false,
+      reason: `Confirmed, committed, or submitted quotations cannot ${actionLabel}.`,
     }
   }
 
   if (!quotation.rawUpdatedAt) {
     return {
-      editable: false,
+      eligible: false,
       reason:
         'Exact server revision timestamp (updated_at) is missing. Reload quotation details first.',
     }
@@ -608,7 +610,7 @@ export function getIntegrationQuotationEditEligibility(
 
   if (!linkedTender) {
     return {
-      editable: false,
+      eligible: false,
       reason:
         'Associated tender details are unavailable or the tender is not currently open and anchored.',
     }
@@ -617,12 +619,70 @@ export function getIntegrationQuotationEditEligibility(
   const tenderEligibility = isTenderEligibleForQuotationDraft(linkedTender)
   if (!tenderEligibility.eligible) {
     return {
-      editable: false,
+      eligible: false,
       reason:
         tenderEligibility.reason ??
-        'Only drafts linked to an open, anchored tender with a future deadline can be edited.',
+        `Only drafts linked to an open, anchored tender with a future deadline can ${actionLabel}.`,
     }
   }
 
-  return { editable: true, reason: null }
+  return { eligible: true, reason: null }
+}
+
+export function getIntegrationQuotationEditEligibility(
+  quotation: QuotationRecord | null | undefined,
+  linkedTender: Tender | null | undefined,
+  options: {
+    activeRole?: UserRole | null
+    activeOrganizationId?: string | null
+  } = {},
+): { editable: boolean; reason: string | null } {
+  const result = evaluateEditableIntegrationDraft(
+    quotation,
+    linkedTender,
+    'edit quotation drafts',
+    options,
+  )
+  return { editable: result.eligible, reason: result.reason }
+}
+
+export function getIntegrationQuotationDocumentUploadEligibility(
+  quotation: QuotationRecord | null | undefined,
+  linkedTender: Tender | null | undefined,
+  existingDocumentCount: number,
+  options: {
+    activeRole?: UserRole | null
+    activeOrganizationId?: string | null
+  } = {},
+): { uploadable: boolean; reason: string | null } {
+  const draftCheck = evaluateEditableIntegrationDraft(
+    quotation,
+    linkedTender,
+    'upload PDF documents',
+    options,
+  )
+  if (!draftCheck.eligible) {
+    return { uploadable: false, reason: draftCheck.reason }
+  }
+  if (existingDocumentCount >= 5) {
+    return {
+      uploadable: false,
+      reason: 'Maximum five PDF documents per quotation reached.',
+    }
+  }
+  return { uploadable: true, reason: null }
+}
+
+export function mapQuotationDocumentDtoToRecord(
+  dto: QuotationDocumentResponseDto,
+): QuotationBackendDocumentRecord {
+  return {
+    id: dto.id,
+    quotationId: dto.quotation_id,
+    originalFilename: dto.original_filename,
+    contentType: dto.content_type,
+    fileSizeBytes: dto.file_size_bytes,
+    documentHash: dto.document_hash,
+    createdAt: dto.created_at,
+  }
 }

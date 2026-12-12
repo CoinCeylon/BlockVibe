@@ -6,9 +6,12 @@ import {
   RefreshCw,
   ShieldAlert,
 } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { QuotationStatusBadge } from '../../components/buyer/quotations/QuotationStatusBadge'
 import { DashboardLayout } from '../../components/layout'
+import { IntegrationQuotationDocumentsPanel } from '../../components/supplier/quotations/IntegrationQuotationDocumentsPanel'
+import { IntegrationQuotationSubmissionPanel } from '../../components/supplier/quotations/IntegrationQuotationSubmissionPanel'
 import { QuotationProgressTimeline } from '../../components/supplier/quotations/QuotationProgressTimeline'
 import {
   Badge,
@@ -25,6 +28,8 @@ import {
   ROUTES,
 } from '../../constants/routes'
 import { useQuotationDetails } from '../../hooks/useQuotationDetails'
+import { tenderAdapter } from '../../services/adapters/tenderAdapter'
+import type { Tender } from '../../types/tender'
 import { calculateItemSubtotal } from '../../utils/quotationCalculations'
 import {
   formatNullableDateOnly,
@@ -52,6 +57,30 @@ export function SupplierQuotationDetailsPage() {
   } = useQuotationDetails(id)
 
   const isIntegrationRecord = Boolean(quotation?.isIntegrationRecord)
+  const quotationTenderId = isIntegrationRecord ? quotation?.tenderId : undefined
+  const [linkedTender, setLinkedTender] = useState<Tender | null>(null)
+
+  useEffect(() => {
+    if (!quotationTenderId) return
+    const controller = new AbortController()
+    let active = true
+
+    tenderAdapter
+      .getTenderById(quotationTenderId, undefined, controller.signal)
+      .then((found) => {
+        if (!active) return
+        setLinkedTender(found)
+      })
+      .catch(() => {
+        if (!active) return
+        setLinkedTender(null)
+      })
+
+    return () => {
+      active = false
+      controller.abort()
+    }
+  }, [quotationTenderId])
 
   return (
     <DashboardLayout
@@ -76,7 +105,9 @@ export function SupplierQuotationDetailsPage() {
               Back to My Quotations
             </Button>
           </Link>
-          {quotation?.status === 'Draft' && !quotation.submittedAt && (
+          {quotation?.status === 'Draft' &&
+            !quotation.submittedAt &&
+            !quotation.confirmedBy && (
             <Link to={getSupplierEditQuotationRoute(quotation.id)}>
               <Button
                 variant="primary"
@@ -174,7 +205,18 @@ export function SupplierQuotationDetailsPage() {
               <span className="font-mono">
                 PATCH /api/v1/quotations/{quotation.id}
               </span>
-              . PDF upload, AI extraction, cancellation, and final submission await subsequent backend stages.
+              , support private PDF uploads via{' '}
+              <span className="font-mono">
+                /api/v1/quotations/{quotation.id}/documents
+              </span>
+              , support backend-proxied AI extraction, and allow explicit supplier confirmation via{' '}
+              <span className="font-mono">
+                POST /api/v1/quotations/{quotation.id}/confirm
+              </span>
+              . Sealed bid submission (
+              <span className="font-mono">POST /submit</span> and{' '}
+              <span className="font-mono">GET /submission</span>) contract is confirmed and kept disabled by default behind{' '}
+              <span className="font-mono">VITE_ENABLE_BID_SUBMISSION=false</span> until the coordinated integration session.
             </div>
           )}
 
@@ -186,7 +228,11 @@ export function SupplierQuotationDetailsPage() {
                   <span className="font-mono text-sm font-bold text-[#059669]">
                     {quotation.quotationReference}
                   </span>
-                  <QuotationStatusBadge status={quotation.status} />
+                  <QuotationStatusBadge
+                    status={quotation.status}
+                    confirmedBy={quotation.confirmedBy}
+                    submittedAt={quotation.submittedAt}
+                  />
                   <Badge variant="amber" size="sm">
                     {isIntegrationRecord
                       ? 'Pending Midnight API'
@@ -394,6 +440,7 @@ export function SupplierQuotationDetailsPage() {
 
           {/* Delivery, Documents & Eligibility / Integration Metadata */}
           {isIntegrationRecord ? (
+            <>
             <div className="grid gap-6 lg:grid-cols-2">
               <Card variant="default" padding="md">
                 <CardHeader>
@@ -452,7 +499,7 @@ export function SupplierQuotationDetailsPage() {
                     Supporting Documents &amp; AI Extraction
                   </p>
                   <p className="mt-1 text-xs text-[#64748B]">
-                    PDF upload, AI extraction, and document confirmation await future backend integration stages.
+                    Private PDF documents and backend-proxied AI extraction history are managed in the section below. Supplier confirmation and final submission await future backend integration stages.
                   </p>
                 </div>
               </Card>
@@ -500,10 +547,36 @@ export function SupplierQuotationDetailsPage() {
                   </div>
                 </dl>
                 <p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
-                  Sealed quotation submission and Midnight ZK proof verification are pending future backend integration stages.
+                  Sealed quotation submission (confirmed contract gated by <span className="font-mono">VITE_ENABLE_BID_SUBMISSION=false</span>) and Midnight ZK proof verification await the coordinated integration session.
                 </p>
               </Card>
             </div>
+
+            <IntegrationQuotationDocumentsPanel
+              quotation={quotation}
+              linkedTender={linkedTender}
+              onRevisionUpdated={() => {
+                void refresh({ silent: true })
+              }}
+              onQuotationRefreshedAfterConflict={() => {
+                void refresh({ silent: true })
+              }}
+              onConfirmed={() => {
+                void refresh({ silent: true })
+              }}
+            />
+
+            <IntegrationQuotationSubmissionPanel
+              quotation={quotation}
+              linkedTender={linkedTender}
+              onAccepted={() => {
+                void refresh({ silent: true })
+              }}
+              onAfterStatusRefresh={() => {
+                void refresh({ silent: true })
+              }}
+            />
+            </>
           ) : (
             <div className="grid gap-6 lg:grid-cols-2">
               <Card variant="default" padding="md">

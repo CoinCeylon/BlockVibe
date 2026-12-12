@@ -1,15 +1,19 @@
 import type { CardanoNetwork } from '../types/wallet'
 
 /**
- * Formats synthetic or testnet ADA values strictly in tADA.
- * Never mixes or converts LKR contract values into ADA.
+ * Formats synthetic or Cardano Preprod escrow ADA values strictly in ADA.
+ * Never mixes or converts LKR procurement values into ADA.
  */
 export function formatTada(amount: number): string {
   const formatted = new Intl.NumberFormat('en-US', {
     minimumFractionDigits: amount % 1 === 0 ? 0 : 2,
     maximumFractionDigits: 2,
   }).format(amount)
-  return `${formatted} tADA`
+  return `${formatted} ADA`
+}
+
+export function formatCardanoPreprodDeposit(amount: number): string {
+  return `${formatTada(amount)} on Cardano Preprod`
 }
 
 export function shortenWalletAddress(address: string | null): string {

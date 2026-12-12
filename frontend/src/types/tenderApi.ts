@@ -98,6 +98,10 @@ export type BackendPublicationState =
   | 'EXPIRED'
   | 'INCONSISTENT'
 
+export interface TenderPublishRequestDto {
+  expected_rule_version: number
+}
+
 export interface PublicationStatusResponseDto {
   tender_id: string
   tender_status: string

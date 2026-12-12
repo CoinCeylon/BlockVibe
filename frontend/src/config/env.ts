@@ -34,6 +34,10 @@ export const ENV_CONFIG = {
     import.meta.env.VITE_ENABLE_CARDANO as string | undefined,
     false,
   ),
+  enableBidSubmission: parseBooleanEnv(
+    import.meta.env.VITE_ENABLE_BID_SUBMISSION as string | undefined,
+    false,
+  ),
   cardanoNetwork: parseCardanoNetwork(
     import.meta.env.VITE_CARDANO_NETWORK as string | undefined,
   ),

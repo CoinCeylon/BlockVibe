@@ -7,6 +7,8 @@ export type QuotationConflictKind =
   | 'non_editable'
   | 'deadline_passed'
   | 'item_removal_unsupported'
+  | 'document_limit'
+  | 'extraction_restricted'
   | 'other_conflict'
 
 export interface QuotationPatchConflictResolution {
@@ -24,14 +26,34 @@ export function classifyQuotationConflict(
   if (
     normalized.includes('quotation changed') ||
     normalized.includes('reload before editing') ||
+    normalized.includes('reload before uploading') ||
+    normalized.includes('reload before extraction') ||
+    normalized.includes('reload before confirming') ||
     normalized.includes('stale')
   ) {
     return 'stale_revision'
   }
   if (
+    normalized.includes('extraction already exists') ||
+    normalized.includes('maximum extraction attempts') ||
+    normalized.includes('document metadata is inconsistent') ||
+    normalized.includes('extraction is not available for review')
+  ) {
+    return 'extraction_restricted'
+  }
+  if (
+    normalized.includes('maximum') ||
+    normalized.includes('five documents') ||
+    normalized.includes('document identifier already exists')
+  ) {
+    return 'document_limit'
+  }
+  if (
     normalized.includes('no longer editable') ||
     normalized.includes('committed quotation') ||
     normalized.includes('already submitted') ||
+    normalized.includes('cannot be confirmed') ||
+    normalized.includes('already has a commitment') ||
     normalized.includes('confirmed')
   ) {
     return 'non_editable'
@@ -79,6 +101,7 @@ export async function resolveQuotationPatchConflict(params: {
   const isLatestStillEditableDraft = Boolean(
     latestQuotation &&
       latestQuotation.backendStatus === 'draft' &&
+      !latestQuotation.confirmedBy &&
       !latestQuotation.submittedAt &&
       (latestQuotation.submissionSequence === null ||
         latestQuotation.submissionSequence === undefined),

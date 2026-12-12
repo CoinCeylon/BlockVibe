@@ -85,7 +85,11 @@ export function SupplierQuotationTable({
                     )}
                   </td>
                   <td className="px-4 py-4 whitespace-nowrap">
-                    <QuotationStatusBadge status={quotation.status} />
+                    <QuotationStatusBadge
+                      status={quotation.status}
+                      confirmedBy={quotation.confirmedBy}
+                      submittedAt={quotation.submittedAt}
+                    />
                   </td>
                   <td className="px-4 py-4 text-xs whitespace-nowrap text-[#64748B]">
                     {isIntegrationRecord
@@ -106,7 +110,7 @@ export function SupplierQuotationTable({
                         </Button>
                       </Link>
 
-                      {isDraft && isIntegrationRecord && (
+                      {isDraft && isIntegrationRecord && !quotation.confirmedBy && (
                         <Link to={getSupplierEditQuotationRoute(quotation.id)}>
                           <Button
                             variant="secondary"
