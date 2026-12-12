@@ -25,4 +25,6 @@ export const FEATURE_FLAGS = {
     isIntegrationMode() && ENV_CONFIG.enableMidnightVerification,
   enableContractAwardIntegration:
     isIntegrationMode() && ENV_CONFIG.enableContractAward,
+  enableEscrowIntegration:
+    isIntegrationMode() && ENV_CONFIG.enableEscrowIntegration,
 } as const

@@ -54,6 +54,10 @@ export const ENV_CONFIG = {
     import.meta.env.VITE_ENABLE_CONTRACT_AWARD as string | undefined,
     false,
   ),
+  enableEscrowIntegration: parseBooleanEnv(
+    import.meta.env.VITE_ENABLE_ESCROW_INTEGRATION as string | undefined,
+    false,
+  ),
   cardanoNetwork: parseCardanoNetwork(
     import.meta.env.VITE_CARDANO_NETWORK as string | undefined,
   ),

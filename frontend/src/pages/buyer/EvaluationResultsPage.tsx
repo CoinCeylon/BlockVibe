@@ -8,11 +8,13 @@ import { RecommendedSupplierCard } from '../../components/buyer/evaluation/Recom
 import { SupplierEvaluationTable } from '../../components/buyer/evaluation/SupplierEvaluationTable'
 import { SupplierRanking } from '../../components/buyer/evaluation/SupplierRanking'
 import { TenderVerificationCard } from '../../components/buyer/verification/TenderVerificationCard'
+import { BackendEscrowPanel } from '../../components/escrow/BackendEscrowPanel'
 import { DashboardLayout } from '../../components/layout'
 import { Badge, Button, Card, CardHeader, CardTitle, EmptyState, Spinner } from '../../components/ui'
 import { getBuyerTenderEvaluationRoute, ROUTES } from '../../constants/routes'
 import { useAuth } from '../../hooks/useAuth'
 import { useContractAward } from '../../hooks/useContractAward'
+import { useContractEscrow } from '../../hooks/useContractEscrow'
 import { useIntegrationMode } from '../../hooks/useIntegrationMode'
 import { useTenderEvaluation } from '../../hooks/useTenderEvaluation'
 import { useTenderVerification } from '../../hooks/useTenderVerification'
@@ -73,6 +75,21 @@ export function EvaluationResultsPage() {
     tenderId,
     evaluation: backendEvaluation,
     verification: verificationSummary,
+  })
+  const {
+    summary: backendEscrowSummary,
+    isEscrowEndpointEnabled,
+    isLoadingStatus: escrowStatusLoading,
+    statusError: escrowStatusError,
+    isMutating: isEscrowMutating,
+    actionError: escrowActionError,
+    escrowNotice,
+    reloadEscrowStatus,
+    executeEscrowAction,
+  } = useContractEscrow({
+    contractId: backendContract?.contractId ?? null,
+    tenderId: tenderId ?? null,
+    contractValueMinor: backendContract?.contractValueMinor ?? null,
   })
   const [awardModalOpen, setAwardModalOpen] = useState(false)
 
@@ -271,19 +288,37 @@ export function EvaluationResultsPage() {
           )}
 
           {isIntegrationMode && (
-            <BackendContractAwardCard
-              tenderId={tenderId ?? null}
-              contract={backendContract}
-              readiness={awardReadiness}
-              isEndpointEnabled={isAwardEndpointEnabled}
-              isLoading={isLoadingContract}
-              isAwarding={isAwarding}
-              statusError={contractStatusError}
-              actionError={awardError}
-              notice={awardNotice}
-              onRefreshContract={() => void reloadTenderContract()}
-              onOpenAwardConfirm={() => setAwardModalOpen(true)}
-            />
+            <>
+              <BackendContractAwardCard
+                tenderId={tenderId ?? null}
+                contract={backendContract}
+                readiness={awardReadiness}
+                isEndpointEnabled={isAwardEndpointEnabled}
+                isLoading={isLoadingContract}
+                isAwarding={isAwarding}
+                statusError={contractStatusError}
+                actionError={awardError}
+                notice={awardNotice}
+                onRefreshContract={() => void reloadTenderContract()}
+                onOpenAwardConfirm={() => setAwardModalOpen(true)}
+              />
+              <BackendEscrowPanel
+                contractId={backendContract?.contractId ?? null}
+                contractValueLkr={backendContract?.contractValueLkr ?? null}
+                summary={backendEscrowSummary}
+                isIntegrationMode={isIntegrationMode}
+                isEndpointEnabled={isEscrowEndpointEnabled}
+                isLoadingStatus={escrowStatusLoading}
+                isMutating={isEscrowMutating}
+                statusError={escrowStatusError}
+                actionError={escrowActionError}
+                notice={escrowNotice}
+                onRefreshStatus={() => void reloadEscrowStatus()}
+                onExecuteAction={(op, ack) =>
+                  void executeEscrowAction(op, ack)
+                }
+              />
+            </>
           )}
 
           <TenderVerificationCard

@@ -13,6 +13,7 @@ import { SupplierEvaluationTable } from '../../components/buyer/evaluation/Suppl
 import { SupplierRanking } from '../../components/buyer/evaluation/SupplierRanking'
 import { TenderClosureCard } from '../../components/buyer/tenders/TenderClosureCard'
 import { TenderVerificationCard } from '../../components/buyer/verification/TenderVerificationCard'
+import { BackendEscrowPanel } from '../../components/escrow/BackendEscrowPanel'
 import { DashboardLayout } from '../../components/layout'
 import { Badge, Button, Card, EmptyState, Select, Spinner } from '../../components/ui'
 import {
@@ -23,6 +24,7 @@ import {
 } from '../../constants/routes'
 import { useAuth } from '../../hooks/useAuth'
 import { useContractAward } from '../../hooks/useContractAward'
+import { useContractEscrow } from '../../hooks/useContractEscrow'
 import { useIntegrationMode } from '../../hooks/useIntegrationMode'
 import { useTenderClosure } from '../../hooks/useTenderClosure'
 import { useTenderEvaluation } from '../../hooks/useTenderEvaluation'
@@ -116,6 +118,21 @@ export function TenderEvaluationPage() {
     tenderId: activeTenderId || undefined,
     evaluation: backendEvaluation,
     verification: verificationSummary,
+  })
+  const {
+    summary: backendEscrowSummary,
+    isEscrowEndpointEnabled,
+    isLoadingStatus: escrowStatusLoading,
+    statusError: escrowStatusError,
+    isMutating: isEscrowMutating,
+    actionError: escrowActionError,
+    escrowNotice,
+    reloadEscrowStatus,
+    executeEscrowAction,
+  } = useContractEscrow({
+    contractId: backendContract?.contractId ?? null,
+    tenderId: activeTenderId || null,
+    contractValueMinor: backendContract?.contractValueMinor ?? null,
   })
   const [awardModalOpen, setAwardModalOpen] = useState(false)
 
@@ -289,6 +306,21 @@ export function TenderEvaluationPage() {
               notice={awardNotice}
               onRefreshContract={() => void reloadTenderContract()}
               onOpenAwardConfirm={() => setAwardModalOpen(true)}
+            />
+
+            <BackendEscrowPanel
+              contractId={backendContract?.contractId ?? null}
+              contractValueLkr={backendContract?.contractValueLkr ?? null}
+              summary={backendEscrowSummary}
+              isIntegrationMode={isIntegrationMode}
+              isEndpointEnabled={isEscrowEndpointEnabled}
+              isLoadingStatus={escrowStatusLoading}
+              isMutating={isEscrowMutating}
+              statusError={escrowStatusError}
+              actionError={escrowActionError}
+              notice={escrowNotice}
+              onRefreshStatus={() => void reloadEscrowStatus()}
+              onExecuteAction={(op, ack) => void executeEscrowAction(op, ack)}
             />
 
             {evaluation && (

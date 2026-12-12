@@ -46,7 +46,7 @@ export const MODULE_CONTRACTS: Record<
     confirmedHealthPath: null,
     contractConfirmed: false,
     missingContractNote:
-      'Awaiting Aiken validator address, datum/redeemer schema, and transaction builder endpoints in blockchain/cardano/.',
+      'Proposed Cardano escrow endpoints (POST /contracts/{id}/escrow/lock|release|refund, GET /contracts/{id}/escrow — gated behind VITE_ENABLE_ESCROW_INTEGRATION=false) await backend & Aiken validator confirmation in blockchain/cardano/.',
   },
 }
 
