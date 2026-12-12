@@ -29,4 +29,6 @@ export const FEATURE_FLAGS = {
     isIntegrationMode() && ENV_CONFIG.enableEscrowIntegration,
   enableDeliveryIntegration:
     isIntegrationMode() && ENV_CONFIG.enableDeliveryIntegration,
+  enableAuditorIntegration:
+    isIntegrationMode() && ENV_CONFIG.enableAuditorIntegration,
 } as const
