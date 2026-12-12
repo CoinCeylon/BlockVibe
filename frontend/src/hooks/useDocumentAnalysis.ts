@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { isIntegrationMode } from '../config/featureFlags'
 import { aiService } from '../services/aiService'
 import { getAllQuotations } from '../services/quotationService'
 import { closeTenderForDemoEvaluation, getTenders } from '../services/tenderService'
@@ -7,14 +8,22 @@ import type { QuotationRecord } from '../types/quotation'
 import type { Tender } from '../types/tender'
 
 export function useDocumentAnalysis() {
+  const integrationMode = isIntegrationMode()
   const [records, setRecords] = useState<DocumentAnalysisRecord[]>([])
   const [tenders, setTenders] = useState<Tender[]>([])
   const [quotations, setQuotations] = useState<QuotationRecord[]>([])
-  const [isLoading, setIsLoading] = useState(true)
+  const [isLoading, setIsLoading] = useState(!integrationMode)
   const [busyQuotationId, setBusyQuotationId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   const refresh = useCallback(async () => {
+    if (integrationMode) {
+      setRecords([])
+      setTenders([])
+      setQuotations([])
+      setIsLoading(false)
+      return
+    }
     setIsLoading(true)
     setError(null)
     try {
@@ -35,9 +44,10 @@ export function useDocumentAnalysis() {
     } finally {
       setIsLoading(false)
     }
-  }, [])
+  }, [integrationMode])
 
   useEffect(() => {
+    if (integrationMode) return
     let active = true
     Promise.all([
       aiService.getAnalysisResults(),
@@ -68,10 +78,11 @@ export function useDocumentAnalysis() {
     return () => {
       active = false
     }
-  }, [])
+  }, [integrationMode])
 
   const runDemoAnalysis = useCallback(
     async (quotationId: string, simulateFailure = false) => {
+      if (integrationMode) return
       setBusyQuotationId(quotationId)
       setError(null)
       try {
@@ -87,23 +98,24 @@ export function useDocumentAnalysis() {
         setBusyQuotationId(null)
       }
     },
-    [refresh],
+    [integrationMode, refresh],
   )
 
   const closeTenderDeadlineDemo = useCallback(
     async (tenderId: string) => {
+      if (integrationMode) return
       setError(null)
       await closeTenderForDemoEvaluation(tenderId)
       await refresh()
     },
-    [refresh],
+    [integrationMode, refresh],
   )
 
   return {
-    records,
-    tenders,
-    quotations,
-    isLoading,
+    records: integrationMode ? [] : records,
+    tenders: integrationMode ? [] : tenders,
+    quotations: integrationMode ? [] : quotations,
+    isLoading: integrationMode ? false : isLoading,
     busyQuotationId,
     error,
     refresh,

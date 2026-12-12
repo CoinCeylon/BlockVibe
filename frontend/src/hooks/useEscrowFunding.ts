@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react'
+import { isIntegrationMode } from '../config/featureFlags'
 import {
   escrowService,
   type FundingSimulationOutcome,
@@ -39,6 +40,7 @@ export function useEscrowFunding() {
 
   const prepare = useCallback(
     async (escrowId: string) => {
+      if (isIntegrationMode()) return null
       setIsPreparing(true)
       setError(null)
       try {
@@ -70,6 +72,7 @@ export function useEscrowFunding() {
       escrowId: string,
       outcome: FundingSimulationOutcome = 'confirmed',
     ) => {
+      if (isIntegrationMode()) return null
       setIsSubmitting(true)
       setError(null)
       try {

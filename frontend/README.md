@@ -159,3 +159,28 @@ All supplier quotation endpoints require `Authorization: Bearer ACCESS_TOKEN` an
 - **Published Tender Cancellation & Hard Deletion**: Not supported by backend APIs.
 - **Final Sealed Bid Submission, Evaluation, Verification, Contract Award, Delivery, Escrow & Auditor Oversight**: Quotation draft creation/read/edit, private PDF uploads, backend-proxied AI extraction, and supplier confirmation (`POST/GET/PATCH /quotations`, `/documents`, `/extract`, `/extractions`, `/confirm`) are connected when an open, anchored tender exists; confirmed sealed bid submission (`POST /quotations/{quotation_id}/submit`, `GET /quotations/{quotation_id}/submission`) is integrated behind `VITE_ENABLE_BID_SUBMISSION=false` until the coordinated integration session, while proposed tender closure (`POST /tenders/{tender_id}/close`, `GET /tenders/{tender_id}/closure`) is prepared behind `VITE_ENABLE_TENDER_CLOSURE=false`, proposed tender evaluation (`POST /tenders/{tender_id}/evaluate`, `GET /tenders/{tender_id}/evaluation`) is prepared behind `VITE_ENABLE_TENDER_EVALUATION=false`, proposed tender-level Midnight verification (`POST /tenders/{tender_id}/verification`, `GET /tenders/{tender_id}/verification`) is prepared behind `VITE_ENABLE_MIDNIGHT_VERIFICATION=false`, proposed contract award (`POST /tenders/{tender_id}/award`, `GET /tenders/{tender_id}/contract`, `GET /contracts/{contract_id}`) is prepared behind `VITE_ENABLE_CONTRACT_AWARD=false`, proposed Cardano escrow (`GET /contracts/{contract_id}/escrow`, `POST /contracts/{contract_id}/escrow/lock|release|refund` sending `{ acknowledged: true }` only, showing `5 test ADA (5,000,000 lovelace)` separately from `LKR` contract value) is prepared behind `VITE_ENABLE_ESCROW_INTEGRATION=false`, proposed contract delivery & buyer inspection (`POST/GET /contracts/{contract_id}/deliveries`, `POST /deliveries/{delivery_id}/inspect`, `GET /deliveries/{delivery_id}/inspection`) is prepared behind `VITE_ENABLE_DELIVERY_INTEGRATION=false`, and proposed read-only auditor oversight (`GET /auditor/tenders/{tender_id}/records`, `GET /auditor/tenders/{tender_id}/events`) is prepared behind `VITE_ENABLE_AUDITOR_INTEGRATION=false` without exposing confidential bid payloads, salts, private documents, or signing credentials. Cancellation, deletion, and buyer-side AI comparison await subsequent integration stages.
 - **Password Reset, Email Change & Organization Detail Editing**: Endpoints pending in backend.
+
+## Integration Readiness Summary
+
+### 1. Implemented & Active APIs (`VITE_APP_MODE=integration`)
+- **Authentication & Organization Context (Stage 1)**: `POST /auth/register`, `POST /auth/login`, `GET /auth/me`, `POST /auth/onboarding`, `GET /auth/context`, `POST /auth/refresh`, `POST /auth/logout`, `PATCH /auth/profile`.
+- **Tender Drafts & Publication (Stage 2 + Publication)**: `POST /tenders`, `GET /tenders`, `GET /tenders/{tender_id}`, `PATCH /tenders/{tender_id}`, `POST /tenders/{tender_id}/cancel`, `GET /tenders/{tender_id}/publication`, `POST /tenders/{tender_id}/publish`.
+- **Supplier Quotations, Documents, Extraction & Confirmation (Stage 4 + Confirm)**: `POST /quotations`, `GET /quotations`, `GET /quotations/{quotation_id}`, `PATCH /quotations/{quotation_id}`, `POST/GET /quotations/{quotation_id}/documents`, `POST /quotations/{quotation_id}/documents/{document_id}/extract`, `GET /quotations/{quotation_id}/documents/{document_id}/extractions`, `POST /quotations/{quotation_id}/confirm`.
+
+### 2. Confirmed Contract — Disabled Until Coordinated Session
+- **Sealed Bid Submission**: `POST /quotations/{quotation_id}/submit`, `GET /quotations/{quotation_id}/submission` (`VITE_ENABLE_BID_SUBMISSION=false`).
+
+### 3. Proposed APIs — Disabled Feature Flags (`false` by default)
+- **Tender Closure**: `POST /tenders/{tender_id}/close`, `GET /tenders/{tender_id}/closure` (`VITE_ENABLE_TENDER_CLOSURE=false`)
+- **Deterministic Tender Evaluation**: `POST /tenders/{tender_id}/evaluate`, `GET /tenders/{tender_id}/evaluation` (`VITE_ENABLE_TENDER_EVALUATION=false`)
+- **Tender-Level Midnight Verification**: `POST /tenders/{tender_id}/verification`, `GET /tenders/{tender_id}/verification` (`VITE_ENABLE_MIDNIGHT_VERIFICATION=false`)
+- **Contract Award & Lookup**: `POST /tenders/{tender_id}/award`, `GET /tenders/{tender_id}/contract`, `GET /contracts/{contract_id}` (`VITE_ENABLE_CONTRACT_AWARD=false`)
+- **Cardano Preprod Escrow (5 test ADA = 5,000,000 lovelace separated from LKR)**: `GET /contracts/{contract_id}/escrow`, `POST /contracts/{contract_id}/escrow/lock|release|refund` (`VITE_ENABLE_ESCROW_INTEGRATION=false`)
+- **Delivery & Inspection**: `POST/GET /contracts/{contract_id}/deliveries`, `POST /deliveries/{delivery_id}/inspect`, `GET /deliveries/{delivery_id}/inspection` (`VITE_ENABLE_DELIVERY_INTEGRATION=false`)
+- **Auditor Read-Only Oversight**: `GET /auditor/tenders/{tender_id}/records`, `GET /auditor/tenders/{tender_id}/events` (`VITE_ENABLE_AUDITOR_INTEGRATION=false`)
+
+### 4. Remaining Live Dependencies
+- Backend confirmation and activation of the sealed submission session and proposed post-submission routes (`closure`, `evaluation`, `verification`, `award`, `escrow`, `deliveries`, `auditor`).
+- Buyer-side AI comparison & eligibility batch extraction endpoints (`VITE_ENABLE_AI=false`).
+- Midnight Compact ZK circuit deployment and real proof verification (`VITE_ENABLE_MIDNIGHT=false`, distinguishing backend `DEMO` authorization from genuine `MIDNIGHT` verification).
+- Cardano Preprod Aiken escrow validator integration and transaction indexers (`VITE_ENABLE_CARDANO=false`).

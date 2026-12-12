@@ -11,6 +11,7 @@ import {
   ROUTES,
 } from '../../constants/routes'
 import { aiService } from '../../services/aiService'
+import { isIntegrationMode } from '../../config/featureFlags'
 import { getQuotationById } from '../../services/quotationService'
 import { closeTenderForDemoEvaluation, getTenderById } from '../../services/tenderService'
 import { verificationService } from '../../services/verificationService'
@@ -26,6 +27,7 @@ import { evaluateAggregateVerificationStatus } from '../../utils/eligibilityMatc
 
 export function VerificationDetailsPage() {
   const { id } = useParams<{ id: string }>()
+  const integrationMode = isIntegrationMode()
   const [quotation, setQuotation] = useState<QuotationRecord | null>(null)
   const [tender, setTender] = useState<Tender | null>(null)
   const [requirements, setRequirements] = useState<
@@ -35,11 +37,11 @@ export function VerificationDetailsPage() {
     null,
   )
   const [analysis, setAnalysis] = useState<DocumentAnalysisRecord | null>(null)
-  const [isLoading, setIsLoading] = useState(Boolean(id))
+  const [isLoading, setIsLoading] = useState(!integrationMode && Boolean(id))
   const [isMutating, setIsMutating] = useState(false)
 
   const loadData = useCallback(async () => {
-    if (!id) return
+    if (integrationMode || !id) return
     setIsLoading(true)
     try {
       const quote = await getQuotationById(id)
@@ -59,10 +61,10 @@ export function VerificationDetailsPage() {
     } finally {
       setIsLoading(false)
     }
-  }, [id])
+  }, [id, integrationMode])
 
   useEffect(() => {
-    if (!id) return
+    if (integrationMode || !id) return
     let active = true
     getQuotationById(id)
       .then(async (quote) => {
@@ -91,14 +93,14 @@ export function VerificationDetailsPage() {
     return () => {
       active = false
     }
-  }, [id])
+  }, [id, integrationMode])
 
   const isPreDeadline = Boolean(
     quotation?.isSealedPreDeadline || tender?.status === 'Open',
   )
 
   const handleVerifyIntegrity = async () => {
-    if (!id) return
+    if (integrationMode || !id) return
     setIsMutating(true)
     try {
       const res = await verificationService.verifyQuotationIntegrity(id)
@@ -109,7 +111,7 @@ export function VerificationDetailsPage() {
   }
 
   const handleSimulateTamper = async (modified: QuotationSnapshotValues) => {
-    if (!id) return
+    if (integrationMode || !id) return
     setIsMutating(true)
     try {
       const res = await verificationService.simulateTamperingDemo(
@@ -123,7 +125,7 @@ export function VerificationDetailsPage() {
   }
 
   const handleResetDemo = async () => {
-    if (!id) return
+    if (integrationMode || !id) return
     setIsMutating(true)
     try {
       const res = await verificationService.resetTamperingDemo(id)
@@ -134,7 +136,7 @@ export function VerificationDetailsPage() {
   }
 
   const handleCloseDemoDeadline = async () => {
-    if (!tender) return
+    if (integrationMode || !tender) return
     setIsMutating(true)
     try {
       await closeTenderForDemoEvaluation(tender.id)
