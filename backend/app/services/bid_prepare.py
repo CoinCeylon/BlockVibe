@@ -1,4 +1,4 @@
-﻿"""Internal bid preparation. No blockchain execution."""
+"""Internal bid preparation. No blockchain execution."""
 
 import json
 import os
@@ -68,6 +68,28 @@ from app.services.document_service import storage_http_error
 
 
 BID_PAYLOAD_VERSION = "FairTender/bid/draft-1"
+
+MAX_BID_RESERVATIONS = 5
+
+
+def validate_reservation_capacity(existing_count):
+
+    if (
+        type(existing_count) is not int
+        or existing_count < 0
+    ):
+        raise HTTPException(
+            409,
+            "Invalid bid reservation count.",
+        )
+
+    if existing_count >= MAX_BID_RESERVATIONS:
+
+        raise HTTPException(
+            409,
+            "Tender has reached its bid reservation limit.",
+        )
+
 
 
 @dataclass(frozen=True)
@@ -502,6 +524,8 @@ def prepare_bid(
             )
             .where(Quotation.tender_id == tender.id)
         ).scalars().all()
+
+        validate_reservation_capacity(len(previous))
 
         sequences = set()
 

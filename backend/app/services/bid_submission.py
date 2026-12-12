@@ -1,4 +1,4 @@
-﻿"""Supplier bid submission status and orchestration."""
+"""Supplier bid submission status and orchestration."""
 
 import asyncio
 import os
@@ -28,6 +28,18 @@ from app.models import (
 from app.schemas.bid_submission import BidSubmissionStatus
 
 from app.services.quotation_service import ensure_supplier
+
+from app.services.bid_expiry import (
+    validate_expirable_reservation,
+    EXPIRY_CODE,
+)
+
+
+from app.services.bid_expiry import (
+    validate_expirable_reservation,
+    EXPIRY_CODE,
+)
+
 
 from app.services.bid_prepare import (
     PreparedBid,
@@ -237,6 +249,46 @@ def read_submission(db, context, quotation_id):
             commitment=digest,
             submission_sequence=sequence,
         )
+
+        if (
+            operation.state == "FAILED"
+            and operation.error_code == EXPIRY_CODE
+        ):
+
+            validate_expirable_reservation(
+                tender,
+                quote,
+                record,
+                anchor,
+                operation,
+                now=datetime.now(timezone.utc),
+                terminal=True,
+            )
+
+            return base.model_copy(update={
+                "submission_state": "EXPIRED",
+                "bid_commitment": digest,
+            }), None, None
+
+        if (
+            operation.state == "FAILED"
+            and operation.error_code == EXPIRY_CODE
+        ):
+
+            validate_expirable_reservation(
+                tender,
+                quote,
+                record,
+                anchor,
+                operation,
+                now=datetime.now(timezone.utc),
+                terminal=True,
+            )
+
+            return base.model_copy(update={
+                "submission_state": "EXPIRED",
+                "bid_commitment": digest,
+            }), None, None
 
         if quote.status == "accepted":
 

@@ -26,6 +26,11 @@ from app.models import (
     BlockchainOperation,
 )
 
+from app.services.bid_expiry import (
+    validate_expirable_reservation,
+    expire_unclaimed_reservation,
+)
+
 from app.services.publication_service import (
     get_publication_status,
 )
@@ -253,7 +258,9 @@ def lock_closure_snapshot(
         if (
             operation.anchor_id is None
             or operation.anchor_id in operations_by_anchor
-            or operation.state != "COMPLETED"
+            or operation.state not in (
+                "COMPLETED", "PENDING", "FAILED"
+            )
         ):
 
             conflict(
@@ -273,11 +280,21 @@ def lock_closure_snapshot(
 
     for anchor in anchors:
 
-        validate_anchor_operation(
-            anchor,
-            operations_by_anchor[anchor.id],
-            tender.id,
-        )
+        operation = operations_by_anchor[anchor.id]
+
+        if operation.state == "COMPLETED":
+
+            validate_anchor_operation(
+                anchor,
+                operation,
+                tender.id,
+            )
+
+        elif anchor.kind != "bid":
+
+            conflict(
+                "Unresolved non-bid blockchain operation."
+            )
 
         if anchor.kind == "rule":
 
@@ -358,12 +375,68 @@ def lock_closure_snapshot(
     # Fail closed if any committed bid is unresolved,
     # or any accepted bid lacks matching evidence.
 
-    if (
-        set(bid_anchors) != accepted_ids
-        or set(commitments_by_quote) != accepted_ids
-    ):
+    if set(bid_anchors) != set(commitments_by_quote):
+
+        conflict("Bid commitment and anchor records mismatch.")
+
+    quotations_by_id = {
+        quotation.id: quotation
+        for quotation in quotations
+    }
+
+    expired_ids = set()
+
+    now = datetime.now(timezone.utc)
+
+    for quotation_id, anchor in bid_anchors.items():
+
+        operation = operations_by_anchor[anchor.id]
+
+        if operation.state == "COMPLETED":
+            continue
+
+        quotation = quotations_by_id.get(quotation_id)
+
+        if quotation is None:
+
+            conflict("Bid reservation ownership mismatch.")
+
+        record = commitments_by_quote[quotation_id]
+
+        if operation.state == "PENDING":
+
+            expire_unclaimed_reservation(
+                db,
+                context,
+                tender,
+                quotation,
+                record,
+                anchor,
+                operation,
+                now=now,
+            )
+
+        else:
+
+            validate_expirable_reservation(
+                tender,
+                quotation,
+                record,
+                anchor,
+                operation,
+                now=now,
+                terminal=True,
+            )
+
+        expired_ids.add(quotation_id)
+
+    if set(bid_anchors) - expired_ids != accepted_ids:
 
         conflict("Accepted bid evidence requires reconciliation.")
+
+    if len(commitments_by_quote) > 5:
+
+        conflict("Tender exceeds supported bid reservation limit.")
 
     bids = []
     sequences = set()

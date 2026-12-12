@@ -104,6 +104,12 @@ from app.services.bid_execution import (
 
 from app.services.bid_submission import get_submission_status
 
+from contextlib import contextmanager
+
+from app.services.frozen_prepare import prepare_frozen_set
+from app.services.bid_expiry import EXPIRY_CODE
+
+
 def get_demo_context(db, organization_name, role):
 
     rows = db.execute(
@@ -167,7 +173,73 @@ def expect_http_error(status, function):
         )
 
 
-def run_tests():
+
+@contextmanager
+def simulated_deadline(db, tender_id):
+
+    tender = db.get(Tender, tender_id)
+
+    after = (
+        tender.submission_deadline
+        + timedelta(seconds=1)
+    )
+
+    class ClosureClock(datetime):
+
+        @classmethod
+        def now(cls, tz=None):
+
+            if tz is None:
+                return after.replace(tzinfo=None)
+
+            return after.astimezone(tz)
+
+    with ExitStack() as stack:
+
+        for module in (
+            "tender_closure",
+            "frozen_prepare",
+            "bid_submission",
+        ):
+
+            stack.enter_context(
+                patch(
+                    f"app.services.{module}.datetime",
+                    ClosureClock,
+                )
+            )
+
+        stack.enter_context(
+            patch.dict(
+                os.environ,
+                {
+                    "FAIRTENDER_APPROVED_RULE_PAYLOAD_VERSION":
+                        PAYLOAD_VERSION,
+
+                    "FAIRTENDER_APPROVED_BID_PAYLOAD_VERSION":
+                        BID_PAYLOAD_VERSION,
+                },
+            )
+        )
+
+        yield
+
+
+def prepare_after_deadline(
+    db, buyer, tender_id, rule_version
+):
+
+    with simulated_deadline(db, tender_id):
+
+        return prepare_frozen_set(
+            db,
+            buyer,
+            tender_id,
+            rule_version,
+        )
+
+
+def run_tests(expire_only=False):
 
     passed = 0
 
@@ -755,184 +827,364 @@ def run_tests():
                             outer_transaction.is_active,
                         )
 
-                    with patch.dict(
-                        os.environ,
-                        {
-                            "FAIRTENDER_APPROVED_RULE_PAYLOAD_VERSION":
-                                PAYLOAD_VERSION,
-                            "FAIRTENDER_APPROVED_BID_PAYLOAD_VERSION":
-                                BID_PAYLOAD_VERSION,
-                        },
-                    ):
+                    if not expire_only:
 
-                        assert outer_transaction.is_active
+                        with patch.dict(
+                            os.environ,
+                            {
+                                "FAIRTENDER_APPROVED_RULE_PAYLOAD_VERSION":
+                                    PAYLOAD_VERSION,
+                                "FAIRTENDER_APPROVED_BID_PAYLOAD_VERSION":
+                                    BID_PAYLOAD_VERSION,
+                            },
+                        ):
 
-                        verify(
-                            "Prepared bid API status is PENDING",
-                            get_submission_status(
-                                db, supplier, prepared.quotation_id
-                            ).submission_state == "PENDING",
-                        )
+                            assert outer_transaction.is_active
 
-                        claim_bid(
-                            db, supplier, prepared, storage=storage
-                        )
+                            verify(
+                                "Prepared bid API status is PENDING",
+                                get_submission_status(
+                                    db, supplier, prepared.quotation_id
+                                ).submission_state == "PENDING",
+                            )
 
-                        operation = db.get(
-                            BlockchainOperation,
-                            prepared.operation_id,
-                        )
-
-                        verify(
-                            "Bid execution intent claimed",
-                            operation.state == "RECONCILIATION_REQUIRED"
-                            and operation.attempt_count == 1
-                            and operation.last_attempt_at is not None,
-                        )
-
-                        expect_http_error(
-                            409,
-                            lambda: claim_bid(
+                            claim_bid(
                                 db, supplier, prepared, storage=storage
-                            ),
-                        )
+                            )
 
-                        verify(
-                            "Duplicate execution claim rejected",
-                            outer_transaction.is_active,
-                        )
+                            operation = db.get(
+                                BlockchainOperation,
+                                prepared.operation_id,
+                            )
 
-                        verify(
-                            "Claimed bid API status requires reconciliation",
-                            get_submission_status(
-                                db, supplier, prepared.quotation_id
-                            ).submission_state
-                            == "RECONCILIATION_REQUIRED",
-                        )
+                            verify(
+                                "Bid execution intent claimed",
+                                operation.state == "RECONCILIATION_REQUIRED"
+                                and operation.attempt_count == 1
+                                and operation.last_attempt_at is not None,
+                            )
 
-                        tx_id = "b" * 64
+                            expect_http_error(
+                                409,
+                                lambda: claim_bid(
+                                    db, supplier, prepared, storage=storage
+                                ),
+                            )
 
-                        record_bid_transaction(
-                            db,
-                            supplier,
-                            prepared,
-                            tx_id,
-                            storage=storage,
-                        )
+                            verify(
+                                "Duplicate execution claim rejected",
+                                outer_transaction.is_active,
+                            )
 
-                        operation = db.get(
-                            BlockchainOperation,
-                            prepared.operation_id,
-                        )
+                            verify(
+                                "Claimed bid API status requires reconciliation",
+                                get_submission_status(
+                                    db, supplier, prepared.quotation_id
+                                ).submission_state
+                                == "RECONCILIATION_REQUIRED",
+                            )
 
-                        verify(
-                            "Reported bid transaction persisted",
-                            operation.reported_tx_id == tx_id
-                            and operation.cardano_tx_id is None
-                            and operation.state == "RECONCILIATION_REQUIRED",
-                        )
+                            expect_http_error(
+                                409,
+                                lambda: prepare_after_deadline(
+                                    db,
+                                    buyer,
+                                    test_tender_id,
+                                    1,
+                                ),
+                            )
 
-                        # TEST ONLY: synthetic independently verified receipt.
-                        # Never use synthetic receipts on a real tender.
+                            verify(
+                                "Uncertain bid blocks tender closure",
+                                db.get(
+                                    BlockchainOperation,
+                                    prepared.operation_id,
+                                ).state == "RECONCILIATION_REQUIRED"
+                                and db.get(
+                                    Tender,
+                                    test_tender_id,
+                                ).status == "published",
+                            )
 
-                        receipt = AnchorReceipt(
-                            status="CONFIRMED",
-                            network="preprod",
-                            cardano_tx_id=tx_id,
-                            kind="bid",
-                            commitment=prepared.commitment,
-                            confirmations=2,
-                            block_height=101,
-                            explorer=(
-                                "https://preprod.cardanoscan.io/transaction/"
-                                + tx_id
-                            ),
-                        )
+                            tx_id = "b" * 64
 
-                        mismatched = receipt.model_copy(
-                            update={"commitment": "c" * 64}
-                        )
-
-                        expect_http_error(
-                            409,
-                            lambda: finalize_bid(
+                            record_bid_transaction(
                                 db,
                                 supplier,
                                 prepared,
-                                mismatched,
+                                tx_id,
                                 storage=storage,
-                            ),
+                            )
+
+                            operation = db.get(
+                                BlockchainOperation,
+                                prepared.operation_id,
+                            )
+
+                            verify(
+                                "Reported bid transaction persisted",
+                                operation.reported_tx_id == tx_id
+                                and operation.cardano_tx_id is None
+                                and operation.state == "RECONCILIATION_REQUIRED",
+                            )
+
+                            # TEST ONLY: synthetic independently verified receipt.
+                            # Never use synthetic receipts on a real tender.
+
+                            receipt = AnchorReceipt(
+                                status="CONFIRMED",
+                                network="preprod",
+                                cardano_tx_id=tx_id,
+                                kind="bid",
+                                commitment=prepared.commitment,
+                                confirmations=2,
+                                block_height=101,
+                                explorer=(
+                                    "https://preprod.cardanoscan.io/transaction/"
+                                    + tx_id
+                                ),
+                            )
+
+                            mismatched = receipt.model_copy(
+                                update={"commitment": "c" * 64}
+                            )
+
+                            expect_http_error(
+                                409,
+                                lambda: finalize_bid(
+                                    db,
+                                    supplier,
+                                    prepared,
+                                    mismatched,
+                                    storage=storage,
+                                ),
+                            )
+
+                            verify(
+                                "Mismatched receipt cannot accept quotation",
+                                db.get(
+                                    Quotation, prepared.quotation_id
+                                ).status == "draft",
+                            )
+
+                            result = finalize_bid(
+                                db,
+                                supplier,
+                                prepared,
+                                receipt,
+                                storage=storage,
+                            )
+
+                            db.expire_all()
+
+                            current = db.get(
+                                Quotation,
+                                prepared.quotation_id,
+                            )
+
+                            operation = db.get(
+                                BlockchainOperation,
+                                prepared.operation_id,
+                            )
+
+                            anchor = db.get(
+                                BlockchainAnchor,
+                                prepared.anchor_id,
+                            )
+
+                            record = db.execute(
+                                select(BidCommitment).where(
+                                    BidCommitment.quotation_id
+                                    == prepared.quotation_id
+                                )
+                            ).scalar_one()
+
+                            requested = datetime.fromisoformat(
+                                record.payload["submission_requested_at"]
+                                .replace("Z", "+00:00")
+                            )
+
+                            verify(
+                                "Verified anchor and bid accepted atomically",
+                                result["status"] == "accepted"
+                                and current.status == "accepted"
+                                and current.submission_sequence == 1
+                                and current.submitted_at == requested
+                                and anchor.status == "confirmed"
+                                and anchor.cardano_tx_id == tx_id
+                                and operation.state == "COMPLETED"
+                                and operation.cardano_tx_id == tx_id,
+                            )
+
+                            assert outer_transaction.is_active
+
+                        api_status = get_submission_status(
+                            db, supplier, prepared.quotation_id
                         )
 
                         verify(
-                            "Mismatched receipt cannot accept quotation",
-                            db.get(
-                                Quotation, prepared.quotation_id
-                            ).status == "draft",
+                            "Accepted bid API status includes verified evidence",
+                            api_status.submission_state == "ACCEPTED"
+                            and api_status.cardano_tx_id == tx_id
+                            and api_status.submission_sequence == 1
+                            and api_status.confirmations == 2,
                         )
 
-                        result = finalize_bid(
-                            db,
-                            supplier,
-                            prepared,
-                            receipt,
-                            storage=storage,
+                    frozen = prepare_after_deadline(
+                        db,
+                        buyer,
+                        test_tender_id,
+                        1,
+                    )
+
+                    db.expire_all()
+
+                    tender = db.get(Tender, test_tender_id)
+
+                    record = db.execute(
+                        select(BidCommitment).where(
+                            BidCommitment.quotation_id
+                            == test_quotation_id
                         )
+                    ).scalar_one()
 
-                        db.expire_all()
+                    if expire_only:
 
-                        current = db.get(
+                        expired_quote = db.get(
                             Quotation,
-                            prepared.quotation_id,
+                            test_quotation_id,
                         )
 
-                        operation = db.get(
-                            BlockchainOperation,
-                            prepared.operation_id,
-                        )
-
-                        anchor = db.get(
+                        expired_anchor = db.get(
                             BlockchainAnchor,
                             prepared.anchor_id,
                         )
 
-                        record = db.execute(
-                            select(BidCommitment).where(
-                                BidCommitment.quotation_id
-                                == prepared.quotation_id
-                            )
-                        ).scalar_one()
-
-                        requested = datetime.fromisoformat(
-                            record.payload["submission_requested_at"]
-                            .replace("Z", "+00:00")
+                        expired_operation = db.get(
+                            BlockchainOperation,
+                            prepared.operation_id,
                         )
 
                         verify(
-                            "Verified anchor and bid accepted atomically",
-                            result["status"] == "accepted"
-                            and current.status == "accepted"
-                            and current.submission_sequence == 1
-                            and current.submitted_at == requested
-                            and anchor.status == "confirmed"
-                            and anchor.cardano_tx_id == tx_id
-                            and operation.state == "COMPLETED"
-                            and operation.cardano_tx_id == tx_id,
+                            "Untouched reservation terminally expired",
+                            expired_quote.status == "cancelled"
+                            and expired_anchor.status == "failed"
+                            and expired_operation.state == "FAILED"
+                            and expired_operation.error_code == EXPIRY_CODE
+                            and expired_operation.attempt_count == 0
+                            and expired_operation.reported_tx_id is None,
                         )
 
-                        assert outer_transaction.is_active
+                        verify(
+                            "Expired commitment evidence retained",
+                            record.commitment_hash == prepared.commitment
+                            and verify_commitment(
+                                "bid",
+                                record.payload,
+                                record.private_salt,
+                                record.commitment_hash,
+                            ),
+                        )
 
-                    api_status = get_submission_status(
-                        db, supplier, prepared.quotation_id
-                    )
+                        verify(
+                            "Zero-bid tender safely closed",
+                            frozen.state == "NO_BIDS"
+                            and frozen.bid_count == 0
+                            and frozen.commitment is None
+                            and tender.status == "closed"
+                            and tender.closed_at is not None
+                            and tender.frozen_bid_set is None,
+                        )
 
-                    verify(
-                        "Accepted bid API status includes verified evidence",
-                        api_status.submission_state == "ACCEPTED"
-                        and api_status.cardano_tx_id == tx_id
-                        and api_status.submission_sequence == 1
-                        and api_status.confirmations == 2,
-                    )
+                        frozen_anchor = db.execute(
+                            select(BlockchainAnchor.id).where(
+                                BlockchainAnchor.tender_id
+                                == test_tender_id,
+                                BlockchainAnchor.kind == "frozen",
+                            )
+                        ).first()
+
+                        verify(
+                            "Zero-bid closure creates no frozen anchor",
+                            frozen_anchor is None,
+                        )
+
+                        with simulated_deadline(db, test_tender_id):
+
+                            expired_status = get_submission_status(
+                                db,
+                                supplier,
+                                test_quotation_id,
+                            )
+
+                        verify(
+                            "Supplier sees terminal EXPIRED status",
+                            expired_status.submission_state == "EXPIRED"
+                            and expired_status.bid_commitment
+                            == prepared.commitment,
+                        )
+
+                    else:
+
+                        frozen_anchor = db.get(
+                            BlockchainAnchor,
+                            frozen.anchor_id,
+                        )
+
+                        frozen_operation = db.get(
+                            BlockchainOperation,
+                            frozen.operation_id,
+                        )
+
+                        verify(
+                            "Frozen payload contains the complete accepted set",
+                            frozen.bid_count == 1
+                            and frozen_anchor.payload == {
+                                "tender_id": str(test_tender_id),
+                                "bids": [
+                                    {
+                                        "bid_id": str(test_quotation_id),
+                                        "bid_commitment": prepared.commitment,
+                                    }
+                                ],
+                            },
+                        )
+
+                        verify(
+                            "Frozen commitment persisted correctly",
+                            frozen_anchor.commitment == frozen.commitment
+                            and verify_commitment(
+                                "frozen",
+                                frozen_anchor.payload,
+                                frozen_anchor.private_salt,
+                                frozen_anchor.commitment,
+                            ),
+                        )
+
+                        verify(
+                            "Frozen operation awaits execution",
+                            frozen.state == "PENDING"
+                            and frozen_anchor.status == "pending"
+                            and frozen_operation.state == "PENDING"
+                            and frozen_operation.attempt_count == 0
+                            and tender.status == "published"
+                            and tender.closed_at is None,
+                        )
+
+                        expect_http_error(
+                            409,
+                            lambda: prepare_after_deadline(
+                                db,
+                                buyer,
+                                test_tender_id,
+                                1,
+                            ),
+                        )
+
+                        verify(
+                            "Duplicate frozen preparation rejected",
+                            outer_transaction.is_active,
+                        )
 
             finally:
 
@@ -1032,7 +1284,7 @@ def run_tests():
         not root.exists(),
     )
 
-    assert passed == 32
+    assert passed == (29 if expire_only else 37)
 
     print()
     print("=" * 70)
@@ -1049,4 +1301,9 @@ def run_tests():
 
 if __name__ == "__main__":
 
-    run_tests()
+    print("SCENARIO A: ACCEPTED BID AND FROZEN SET")
+    run_tests(expire_only=False)
+
+    print()
+    print("SCENARIO B: EXPIRED UNCLAIMED RESERVATION")
+    run_tests(expire_only=True)
