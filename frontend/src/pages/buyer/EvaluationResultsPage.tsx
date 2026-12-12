@@ -72,11 +72,25 @@ export function EvaluationResultsPage() {
             </p>
           </div>
         </Card>
-      ) : !evaluation ? (
+      ) : !evaluation ||
+        evaluation.isPreDeadlineLocked ||
+        evaluation.consideredCount === 0 ? (
         <EmptyState
           icon={Scale}
-          title="Evaluation results not found"
-          description="Select a closed tender from Tender Evaluation."
+          title={
+            !evaluation
+              ? 'Evaluation results not found'
+              : evaluation.consideredCount === 0 && !evaluation.isPreDeadlineLocked
+                ? 'Tender closed with 0 accepted bids'
+                : 'Evaluation locked until tender closure completes'
+          }
+          description={
+            !evaluation
+              ? 'Select a closed tender from Tender Evaluation.'
+              : evaluation.consideredCount === 0 && !evaluation.isPreDeadlineLocked
+                ? 'Empty tenders closed with zero accepted bids do not produce winner evaluation results.'
+                : 'Complete tender closure after the submission deadline before viewing evaluation results.'
+          }
           action={
             <Link to={ROUTES.BUYER_EVALUATION}>
               <Button variant="primary" size="sm">

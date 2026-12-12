@@ -4,8 +4,10 @@ import {
   getTenderEvaluation,
   recordEvaluationAuditStep,
 } from '../services/evaluationService'
+import { getQuotationsByTenderId } from '../services/quotationService'
 import { closeTenderForDemoEvaluation, getTenders } from '../services/tenderService'
 import type { TenderEvaluationResult } from '../types/evaluation'
+import type { QuotationRecord } from '../types/quotation'
 import type { Tender } from '../types/tender'
 
 export function useTenderEvaluation(
@@ -13,6 +15,7 @@ export function useTenderEvaluation(
   reviewerIdentity: string,
 ) {
   const [tenders, setTenders] = useState<Tender[]>([])
+  const [quotations, setQuotations] = useState<QuotationRecord[]>([])
   const [evaluation, setEvaluation] = useState<TenderEvaluationResult | null>(
     null,
   )
@@ -27,10 +30,15 @@ export function useTenderEvaluation(
       const tenderList = await getTenders()
       setTenders(tenderList)
       if (tenderId) {
-        const result = await getTenderEvaluation(tenderId, reviewerIdentity)
+        const [result, tenderQuotes] = await Promise.all([
+          getTenderEvaluation(tenderId, reviewerIdentity),
+          getQuotationsByTenderId(tenderId),
+        ])
         setEvaluation(result)
+        setQuotations(tenderQuotes)
       } else {
         setEvaluation(null)
+        setQuotations([])
       }
     } catch (err) {
       setError(
@@ -50,12 +58,17 @@ export function useTenderEvaluation(
         if (!active) return
         setTenders(tenderList)
         if (tenderId) {
-          const result = await getTenderEvaluation(tenderId, reviewerIdentity)
+          const [result, tenderQuotes] = await Promise.all([
+            getTenderEvaluation(tenderId, reviewerIdentity),
+            getQuotationsByTenderId(tenderId),
+          ])
           if (active) {
             setEvaluation(result)
+            setQuotations(tenderQuotes)
           }
         } else {
           setEvaluation(null)
+          setQuotations([])
         }
       })
       .catch((err: unknown) => {
@@ -112,6 +125,7 @@ export function useTenderEvaluation(
 
   return {
     tenders,
+    quotations,
     evaluation,
     isLoading,
     isMutating,

@@ -55,8 +55,14 @@ export function evaluateTenderSubmissions({
   reviewerIdentity,
 }: EvaluationEngineInput): TenderEvaluationResult {
   const tenderQuotations = quotations.filter((q) => q.tenderId === tender.id)
+  const isClosureIncomplete =
+    Boolean(tender.closureState && tender.closureState !== 'closed') ||
+    !tender.progress.submissionClosed
   const isPreDeadlineLocked =
     tender.status === 'Open' ||
+    tender.status === 'Draft' ||
+    tender.status === 'Cancelled' ||
+    isClosureIncomplete ||
     tenderQuotations.some(
       (q) => q.status !== 'Draft' && q.status !== 'Withdrawn' && q.isSealedPreDeadline,
     )

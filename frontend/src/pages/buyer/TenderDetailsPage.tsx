@@ -12,6 +12,7 @@ import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { QuotationTable } from '../../components/buyer/quotations/QuotationTable'
 import { TenderActivityLog } from '../../components/buyer/tenders/TenderActivityLog'
+import { TenderClosureCard } from '../../components/buyer/tenders/TenderClosureCard'
 import { TenderOverview } from '../../components/buyer/tenders/TenderOverview'
 import { TenderProgressTimeline } from '../../components/buyer/tenders/TenderProgressTimeline'
 import { TenderPublicationStatusCard } from '../../components/buyer/tenders/TenderPublicationStatusCard'
@@ -35,6 +36,7 @@ import {
 } from '../../constants/routes'
 import { useAuth } from '../../hooks/useAuth'
 import { useIntegrationMode } from '../../hooks/useIntegrationMode'
+import { useTenderClosure } from '../../hooks/useTenderClosure'
 import { useTenderDetails } from '../../hooks/useTenderDetails'
 import { useTenderPublicationStatus } from '../../hooks/useTenderPublicationStatus'
 import { tenderAdapter } from '../../services/adapters/tenderAdapter'
@@ -75,6 +77,17 @@ export function TenderDetailsPage() {
     isAvailableInCurrentMode: publicationEndpointEnabled,
     reload: reloadPublicationStatus,
   } = useTenderPublicationStatus(id)
+  const {
+    summary: closureSummary,
+    isProcessing: isClosingDemo,
+    actionError: closureActionError,
+    closeTender,
+    resetDemoClosure,
+  } = useTenderClosure(tender, {
+    quotations,
+    publicationStatus,
+    onClosureChanged: reload,
+  })
 
   const [activeTab, setActiveTab] = useState<TenderDetailsTab>('overview')
   const [isPublishing, setIsPublishing] = useState(false)
@@ -303,6 +316,20 @@ export function TenderDetailsPage() {
             />
           )}
 
+          {tender.status !== 'Draft' &&
+            tender.status !== 'Cancelled' &&
+            closureSummary && (
+              <TenderClosureCard
+                tender={tender}
+                summary={closureSummary}
+                isIntegrationMode={isIntegrationMode}
+                isProcessing={isClosingDemo}
+                actionError={closureActionError}
+                onCloseDemo={(outcome) => void closeTender(outcome)}
+                onResetDemo={() => void resetDemoClosure()}
+              />
+            )}
+
           {/* Tabs */}
           <div
             role="tablist"
@@ -363,22 +390,39 @@ export function TenderDetailsPage() {
               title={`Evaluation Rule: ${tender.evaluationCriteria.primaryMethod}`}
               description={
                 isIntegrationMode
-                  ? 'Evaluation method is set to lowest_price_eligible in the Tender API. AI analysis, Midnight ZK verification, and tender evaluation endpoints are pending backend integration.'
-                  : 'Simulated AI document intelligence and post-deadline quotation comparison are available now in Phase 6. Midnight ZK eligibility verification and final deterministic award execution arrive in subsequent phases.'
+                  ? 'Evaluation method is set to lowest_price_eligible in the Tender API. Tender closure, AI analysis, Midnight ZK verification, and evaluation endpoints remain pending backend integration.'
+                  : closureSummary && !closureSummary.canEvaluate
+                    ? (closureSummary.evaluationBlockReason ??
+                      'Complete tender closure after the submission deadline before running evaluation.')
+                    : 'Tender closure is complete. Open deterministic Lowest Qualified Price evaluation, quotation comparison, and document analysis.'
               }
               action={
                 isIntegrationMode ? undefined : (
                   <div className="flex flex-wrap items-center justify-center gap-2.5">
-                    <Link to={getBuyerTenderEvaluationRoute(tender.id)}>
-                      <Button variant="primary" size="sm">
-                        Open Tender Evaluation
+                    {closureSummary?.canEvaluate ? (
+                      <Link to={getBuyerTenderEvaluationRoute(tender.id)}>
+                        <Button variant="primary" size="sm">
+                          Open Tender Evaluation
+                        </Button>
+                      </Link>
+                    ) : (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled
+                        title={closureSummary?.evaluationBlockReason ?? undefined}
+                      >
+                        Evaluation Locked Until Closure
                       </Button>
-                    </Link>
-                    <Link to={getBuyerTenderComparisonRoute(tender.id)}>
-                      <Button variant="secondary" size="sm">
-                        Open Quotation Comparison
-                      </Button>
-                    </Link>
+                    )}
+                    {closureSummary?.canEvaluate && (
+                      <Link to={getBuyerTenderComparisonRoute(tender.id)}>
+                        <Button variant="secondary" size="sm">
+                          Open Quotation Comparison
+                        </Button>
+                      </Link>
+                    )}
                     <Link to={ROUTES.BUYER_ANALYSIS}>
                       <Button variant="outline" size="sm">
                         Open AI Document Analysis

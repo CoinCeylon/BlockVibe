@@ -1,4 +1,4 @@
-import { AlertCircle, ArrowRight, ClipboardCheck, Lock, Scale } from 'lucide-react'
+import { AlertCircle, ArrowRight, ClipboardCheck, Inbox, Lock, Scale } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { AwardConfirmationModal } from '../../components/buyer/evaluation/AwardConfirmationModal'
@@ -9,20 +9,25 @@ import { EvaluationStats } from '../../components/buyer/evaluation/EvaluationSta
 import { RecommendedSupplierCard } from '../../components/buyer/evaluation/RecommendedSupplierCard'
 import { SupplierEvaluationTable } from '../../components/buyer/evaluation/SupplierEvaluationTable'
 import { SupplierRanking } from '../../components/buyer/evaluation/SupplierRanking'
+import { TenderClosureCard } from '../../components/buyer/tenders/TenderClosureCard'
 import { DashboardLayout } from '../../components/layout'
 import { Badge, Button, Card, EmptyState, Select, Spinner } from '../../components/ui'
 import {
   getBuyerEvaluationResultsRoute,
+  getBuyerTenderDetailsRoute,
   getBuyerTenderEvaluationRoute,
   ROUTES,
 } from '../../constants/routes'
 import { useAuth } from '../../hooks/useAuth'
 import { useContractAward } from '../../hooks/useContractAward'
+import { useIntegrationMode } from '../../hooks/useIntegrationMode'
+import { useTenderClosure } from '../../hooks/useTenderClosure'
 import { useTenderEvaluation } from '../../hooks/useTenderEvaluation'
 
 export function TenderEvaluationPage() {
   const { tenderId } = useParams<{ tenderId: string }>()
   const { user } = useAuth()
+  const { isIntegrationMode } = useIntegrationMode()
   const navigate = useNavigate()
 
   const reviewerIdentity = `${user?.fullName ?? 'Buyer Demo Officer'} (Demo Mode)`
@@ -30,6 +35,7 @@ export function TenderEvaluationPage() {
 
   const {
     tenders,
+    quotations,
     evaluation,
     isLoading,
     isMutating,
@@ -37,8 +43,19 @@ export function TenderEvaluationPage() {
     refresh,
     runEvaluationLog,
     finalizeDemoReviews,
-    simulateDeadlineClose,
   } = useTenderEvaluation(activeTenderId, reviewerIdentity)
+
+  const selectedTender = tenders.find((t) => t.id === activeTenderId) ?? null
+  const {
+    summary: closureSummary,
+    isProcessing: isClosingDemo,
+    actionError: closureActionError,
+    closeTender,
+    resetDemoClosure,
+  } = useTenderClosure(selectedTender, {
+    quotations,
+    onClosureChanged: refresh,
+  })
 
   const { isAwarding, awardError, confirmAward } = useContractAward()
   const [awardModalOpen, setAwardModalOpen] = useState(false)
@@ -75,7 +92,8 @@ export function TenderEvaluationPage() {
       ]}
       actions={
         evaluation &&
-        !evaluation.isPreDeadlineLocked && (
+        !evaluation.isPreDeadlineLocked &&
+        evaluation.consideredCount > 0 && (
           <div className="flex flex-wrap items-center gap-2">
             <Button
               variant="outline"
@@ -146,34 +164,72 @@ export function TenderEvaluationPage() {
             description="Choose a published tender above to inspect its readiness checklist and supplier evaluation."
           />
         ) : evaluation.isPreDeadlineLocked ? (
-          <Card variant="dark" padding="lg">
-            <div className="flex flex-col items-center py-6 text-center">
-              <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-500/15 text-[#10B981]">
-                <Lock className="h-6 w-6" aria-hidden="true" />
+          <div className="space-y-6">
+            <Card variant="dark" padding="lg">
+              <div className="flex flex-col items-center py-4 text-center">
+                <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-500/15 text-[#10B981]">
+                  <Lock className="h-6 w-6" aria-hidden="true" />
+                </div>
+                <Badge variant="darkSurface" size="md">
+                  Evaluation Blocked Until Closure Completes
+                </Badge>
+                <h2 className="mt-3 text-xl font-bold text-white">
+                  {evaluation.tenderReference} — {evaluation.tenderTitle}
+                </h2>
+                <p className="mt-2 max-w-xl text-sm text-slate-300">
+                  Tender evaluation cannot run until the submission deadline elapses and buyer tender closure finalizes the bid-set snapshot.
+                </p>
+                <Link
+                  to={getBuyerTenderDetailsRoute(evaluation.tenderId)}
+                  className="mt-4"
+                >
+                  <Button variant="outline" size="sm">
+                    Open Tender Details &amp; Closure View
+                  </Button>
+                </Link>
               </div>
-              <Badge variant="darkSurface" size="md">
-                Evaluation Blocked Before Deadline
-              </Badge>
-              <h2 className="mt-3 text-xl font-bold text-white">
-                {evaluation.tenderReference} — {evaluation.tenderTitle} Is Still
-                Open
-              </h2>
-              <p className="mt-2 max-w-xl text-sm text-slate-300">
-                Tender evaluation is unavailable before the submission deadline.
-                All sealed submissions remain confidential until the tender
-                closes.
-              </p>
-              <Button
-                variant="primary"
-                size="md"
-                className="mt-6"
-                isLoading={isMutating}
-                onClick={() => void simulateDeadlineClose()}
-              >
-                Demo: Simulate Deadline Close to Run Evaluation
-              </Button>
-            </div>
-          </Card>
+            </Card>
+
+            {selectedTender && closureSummary && (
+              <TenderClosureCard
+                tender={selectedTender}
+                summary={closureSummary}
+                isIntegrationMode={isIntegrationMode}
+                isProcessing={isClosingDemo}
+                actionError={closureActionError}
+                showEvaluateShortcut={false}
+                onCloseDemo={(outcome) => void closeTender(outcome)}
+                onResetDemo={() => void resetDemoClosure()}
+              />
+            )}
+          </div>
+        ) : evaluation.consideredCount === 0 ? (
+          <div className="space-y-6">
+            <EmptyState
+              icon={Inbox}
+              title="Closed Tender With 0 Accepted Bids"
+              description="This tender closed with zero accepted quotations. Winner evaluation and contract award are unavailable for an empty tender."
+              action={
+                <Link to={getBuyerTenderDetailsRoute(evaluation.tenderId)}>
+                  <Button variant="outline" size="sm">
+                    Return to Tender Details
+                  </Button>
+                </Link>
+              }
+            />
+            {selectedTender && closureSummary && (
+              <TenderClosureCard
+                tender={selectedTender}
+                summary={closureSummary}
+                isIntegrationMode={isIntegrationMode}
+                isProcessing={isClosingDemo}
+                actionError={closureActionError}
+                showEvaluateShortcut={false}
+                onCloseDemo={(outcome) => void closeTender(outcome)}
+                onResetDemo={() => void resetDemoClosure()}
+              />
+            )}
+          </div>
         ) : (
           <>
             {tenders.find((t) => t.id === evaluation.tenderId) && (
