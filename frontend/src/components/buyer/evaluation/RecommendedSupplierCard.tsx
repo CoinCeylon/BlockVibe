@@ -20,7 +20,14 @@ export function RecommendedSupplierCard({
     (r) => r.quotationId === evaluation.recommendedQuotationId,
   )
 
-  if (!recommendedRow) {
+  const hasNoEligibleWinner =
+    Boolean(evaluation.noEligibleBids) ||
+    !evaluation.recommendedQuotationId ||
+    evaluation.status === 'NO_ELIGIBLE_BID' ||
+    evaluation.status === 'NO_BIDS' ||
+    evaluation.status === 'FAILED'
+
+  if (!recommendedRow || hasNoEligibleWinner) {
     return null
   }
 

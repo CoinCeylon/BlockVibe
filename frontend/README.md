@@ -38,6 +38,9 @@ See [`.env.example`](.env.example).
 | `VITE_ENABLE_AI` | `false` | AI integration flag (pending `ai/`) |
 | `VITE_ENABLE_MIDNIGHT` | `false` | Midnight integration flag (pending `blockchain/midnight/`) |
 | `VITE_ENABLE_CARDANO` | `false` | Cardano backend integration flag |
+| `VITE_ENABLE_BID_SUBMISSION` | `false` | Confirmed sealed bid submission flag (disabled until coordinated integration session) |
+| `VITE_ENABLE_TENDER_CLOSURE` | `false` | Proposed tender closure endpoints flag (disabled until backend confirmation) |
+| `VITE_ENABLE_TENDER_EVALUATION` | `false` | Proposed tender evaluation endpoints flag (disabled until backend confirmation) |
 | `VITE_CARDANO_NETWORK` | `preprod` | Enforces Cardano Preprod testnet (Mainnet is blocked) |
 | `VITE_REQUEST_TIMEOUT_MS` | `15000` | Centralized Axios timeout in milliseconds |
 
@@ -83,6 +86,8 @@ All tender requests require `Authorization: Bearer ACCESS_TOKEN` and `X-Organiza
 | `GET` | `/tenders/{tender_id}/publication` | Read-only publication & Cardano anchor status (`200 OK`, `403` for non-buyer, `404` when unavailable) | Owning Buyer |
 | `POST` | `/tenders/{tender_id}/close` | *(Proposed — disabled by default via `VITE_ENABLE_TENDER_CLOSURE=false`)* Execute buyer tender closure with `{ expected_rule_version }` | Owning Buyer |
 | `GET` | `/tenders/{tender_id}/closure` | *(Proposed — disabled by default via `VITE_ENABLE_TENDER_CLOSURE=false`)* Retrieve closure state (`NOT_READY`, `READY`, `PENDING`, `RECONCILIATION_REQUIRED`, `CLOSED`, `NO_BIDS`, `INCONSISTENT`), accepted bid count, frozen bid-set & Cardano anchor | Owning Buyer |
+| `POST` | `/tenders/{tender_id}/evaluate` | *(Proposed — disabled by default via `VITE_ENABLE_TENDER_EVALUATION=false`)* Trigger deterministic tender evaluation with `{ expected_frozen_bid_set }` | Owning Buyer |
+| `GET` | `/tenders/{tender_id}/evaluation` | *(Proposed — disabled by default via `VITE_ENABLE_TENDER_EVALUATION=false`)* Retrieve evaluation state (`NOT_STARTED`, `PENDING`, `COMPLETED`, `NO_ELIGIBLE_BID`, `NO_BIDS`, `FAILED`), backend rankings & disqualification reasons | Owning Buyer |
 
 ### Stage 2 Mapping & Precision Guarantees
 - **Monetary amounts**: Frontend Rupee values convert via exact decimal string arithmetic into backend integer LKR minor units (`src/utils/money.ts`: `LKR 2,500,000` -> `250000000`), enforcing safe integers and max 2 decimal places.
@@ -132,5 +137,5 @@ All supplier quotation endpoints require `Authorization: Bearer ACCESS_TOKEN` an
 
 - **Tender Publication Execution & Blockchain Anchoring**: `GET /tenders/{tender_id}/publication` provides read-only buyer status tracking (`NOT_STARTED`, `PENDING`, `PUBLISHED`, etc.); buyer-facing publication execution mutations remain disabled in Integration Mode.
 - **Published Tender Cancellation & Hard Deletion**: Not supported by backend APIs.
-- **Final Sealed Bid Submission & Evaluation**: Quotation draft creation/read/edit, private PDF uploads, backend-proxied AI extraction, and supplier confirmation (`POST/GET/PATCH /quotations`, `/documents`, `/extract`, `/extractions`, `/confirm`) are connected when an open, anchored tender exists; confirmed sealed bid submission (`POST /quotations/{quotation_id}/submit`, `GET /quotations/{quotation_id}/submission`) is integrated behind `VITE_ENABLE_BID_SUBMISSION=false` until the coordinated integration session, while proposed tender closure (`POST /tenders/{tender_id}/close`, `GET /tenders/{tender_id}/closure`) is prepared behind `VITE_ENABLE_TENDER_CLOSURE=false` (Demo Mode simulates 5 ADA on Cardano Preprod escrow deposits separately from LKR value). Cancellation, deletion, buyer-side evaluation persistence/AI comparison, Midnight ZK, delivery inspection, audit feeds, and Cardano escrow await subsequent integration stages.
+- **Final Sealed Bid Submission & Evaluation**: Quotation draft creation/read/edit, private PDF uploads, backend-proxied AI extraction, and supplier confirmation (`POST/GET/PATCH /quotations`, `/documents`, `/extract`, `/extractions`, `/confirm`) are connected when an open, anchored tender exists; confirmed sealed bid submission (`POST /quotations/{quotation_id}/submit`, `GET /quotations/{quotation_id}/submission`) is integrated behind `VITE_ENABLE_BID_SUBMISSION=false` until the coordinated integration session, while proposed tender closure (`POST /tenders/{tender_id}/close`, `GET /tenders/{tender_id}/closure`) is prepared behind `VITE_ENABLE_TENDER_CLOSURE=false` and proposed tender evaluation (`POST /tenders/{tender_id}/evaluate`, `GET /tenders/{tender_id}/evaluation`) is prepared behind `VITE_ENABLE_TENDER_EVALUATION=false` (Demo Mode simulates 5 ADA on Cardano Preprod escrow deposits separately from LKR value). Cancellation, deletion, buyer-side AI comparison, contract award persistence, Midnight ZK, delivery inspection, audit feeds, and Cardano escrow await subsequent integration stages.
 - **Password Reset, Email Change & Organization Detail Editing**: Endpoints pending in backend.

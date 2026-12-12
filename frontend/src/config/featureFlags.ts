@@ -19,4 +19,6 @@ export const FEATURE_FLAGS = {
     isIntegrationMode() && ENV_CONFIG.enableBidSubmission,
   enableTenderClosureIntegration:
     isIntegrationMode() && ENV_CONFIG.enableTenderClosure,
+  enableTenderEvaluationIntegration:
+    isIntegrationMode() && ENV_CONFIG.enableTenderEvaluation,
 } as const

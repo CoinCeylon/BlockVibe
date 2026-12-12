@@ -19,7 +19,9 @@ export function EvaluationResultsPage() {
   const { tenderId } = useParams<{ tenderId: string }>()
   const { user } = useAuth()
   const { isIntegrationMode } = useIntegrationMode()
-  const reviewerIdentity = `${user?.fullName ?? 'Buyer Demo Officer'} (Demo Mode)`
+  const reviewerIdentity = isIntegrationMode
+    ? `${user?.fullName ?? 'Buyer Officer'} (Integration Mode)`
+    : `${user?.fullName ?? 'Buyer Demo Officer'} (Demo Mode)`
 
   const {
     evaluation,
@@ -79,8 +81,8 @@ export function EvaluationResultsPage() {
       ) : isIntegrationEvaluationDisabled ? (
         <EmptyState
           icon={Scale}
-          title="Evaluation Results Pending Backend API"
-          description="Authoritative backend evaluation persistence, Midnight verification proofs, contract award, and Cardano escrow remain disabled in Integration Mode until backend contracts are confirmed."
+          title="Evaluation Results Pending Backend Confirmation"
+          description="Proposed tender evaluation endpoints remain disabled by default (VITE_ENABLE_TENDER_EVALUATION=false), and authoritative award & Cardano escrow APIs await backend confirmation."
           action={
             <Link to={ROUTES.BUYER_EVALUATION}>
               <Button variant="primary" size="sm">
@@ -91,22 +93,27 @@ export function EvaluationResultsPage() {
         />
       ) : !evaluation ||
         evaluation.isPreDeadlineLocked ||
+        evaluation.status === 'FAILED' ||
         evaluation.consideredCount === 0 ? (
         <EmptyState
           icon={Scale}
           title={
             !evaluation
               ? 'Evaluation results not found'
-              : evaluation.consideredCount === 0 && !evaluation.isPreDeadlineLocked
-                ? 'Tender closed with 0 accepted bids'
-                : 'Evaluation locked until tender closure completes'
+              : evaluation.status === 'FAILED'
+                ? 'Backend evaluation failed'
+                : evaluation.consideredCount === 0 && !evaluation.isPreDeadlineLocked
+                  ? 'Tender closed with 0 accepted bids'
+                  : 'Evaluation locked until tender closure completes'
           }
           description={
             !evaluation
               ? 'Select a closed tender from Tender Evaluation.'
-              : evaluation.consideredCount === 0 && !evaluation.isPreDeadlineLocked
-                ? 'Empty tenders closed with zero accepted bids do not produce winner evaluation results.'
-                : 'Complete tender closure after the submission deadline before viewing evaluation results.'
+              : evaluation.status === 'FAILED'
+                ? 'The backend evaluation run entered FAILED status. Return to Tender Evaluation to inspect details or retry.'
+                : evaluation.consideredCount === 0 && !evaluation.isPreDeadlineLocked
+                  ? 'Empty tenders closed with zero accepted bids do not produce winner evaluation results.'
+                  : 'Complete tender closure after the submission deadline before viewing evaluation results.'
           }
           action={
             <Link to={ROUTES.BUYER_EVALUATION}>
@@ -125,7 +132,9 @@ export function EvaluationResultsPage() {
                 <CardTitle>Evaluation Integrity &amp; Record Summary</CardTitle>
               </CardHeader>
               <Badge variant="amber" size="sm">
-                Trusted Demo Evaluator (Not ZK Proven)
+                {evaluation.isSimulated
+                  ? 'Trusted Demo Evaluator (Not ZK Proven)'
+                  : 'Backend Evaluation (Midnight ZK Pending)'}
               </Badge>
             </div>
 
@@ -201,7 +210,10 @@ export function EvaluationResultsPage() {
             )
           )}
 
-          <SupplierEvaluationTable rows={evaluation.rows} />
+          <SupplierEvaluationTable
+            rows={evaluation.rows}
+            isSimulated={evaluation.isSimulated}
+          />
 
           <div className="grid gap-6 lg:grid-cols-12">
             <div className="lg:col-span-6">
