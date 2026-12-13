@@ -74,15 +74,25 @@ export function useTenderEvaluation(
   } | null>(null)
   const [error, setError] = useState<string | null>(null)
 
-  const evaluateInFlightRef = useRef(false)
+  const evaluateInFlightRef = useRef<symbol | null>(null)
+  const scopeRevisionRef = useRef(0)
+
+  useEffect(() => {
+    return () => {
+      scopeRevisionRef.current += 1
+    }
+  }, [activeOrgId, activeRole, integrationMode, tenderId])
 
   useEffect(() => {
     const clearSessionState = () => {
+      scopeRevisionRef.current += 1
       setBackendEvaluation(null)
+      setEvaluation(null)
       setBackendStatusError(null)
       setEvaluationNotice(null)
       setError(null)
-      evaluateInFlightRef.current = false
+      setIsMutating(false)
+      evaluateInFlightRef.current = null
     }
 
     const unsubSession = authSession.subscribeSessionCleared(clearSessionState)
@@ -99,10 +109,12 @@ export function useTenderEvaluation(
     ): Promise<BackendEvaluationStateSummary | null> => {
       if (!canQueryBackendEvaluation || !tenderId) {
         setBackendEvaluation(null)
+        setEvaluation(null)
         setIsLoadingBackendEvaluation(false)
         return null
       }
 
+      const scopeRevision = scopeRevisionRef.current
       setIsLoadingBackendEvaluation(true)
       setBackendStatusError(null)
       try {
@@ -113,6 +125,7 @@ export function useTenderEvaluation(
             expectedFrozenBidSet,
           },
         )
+        if (scopeRevisionRef.current !== scopeRevision) return null
         setBackendEvaluation(summary)
         if (summary) {
           const targetTender =
@@ -124,10 +137,14 @@ export function useTenderEvaluation(
               reviewerIdentity,
             ),
           )
+        } else {
+          setEvaluation(null)
         }
         return summary
       } catch (err) {
+        if (scopeRevisionRef.current !== scopeRevision) return null
         setBackendEvaluation(null)
+        setEvaluation(null)
         setBackendStatusError(
           extractAuthErrorMessage(
             err,
@@ -136,7 +153,9 @@ export function useTenderEvaluation(
         )
         return null
       } finally {
-        setIsLoadingBackendEvaluation(false)
+        if (scopeRevisionRef.current === scopeRevision) {
+          setIsLoadingBackendEvaluation(false)
+        }
       }
     },
     [
@@ -150,10 +169,12 @@ export function useTenderEvaluation(
   )
 
   const refresh = useCallback(async () => {
+    const scopeRevision = scopeRevisionRef.current
     setIsLoading(true)
     setError(null)
     try {
       const tenderList = await tenderAdapter.getTenders()
+      if (scopeRevisionRef.current !== scopeRevision) return
       setTenders(tenderList)
 
       if (integrationMode) {
@@ -173,6 +194,7 @@ export function useTenderEvaluation(
               expectedFrozenBidSet ?? matchedTender?.frozenBidSet ?? null,
           },
         )
+        if (scopeRevisionRef.current !== scopeRevision) return
         setBackendEvaluation(summary)
         setBackendStatusError(null)
         setEvaluation(
@@ -192,6 +214,7 @@ export function useTenderEvaluation(
           evaluationAdapter.getTenderEvaluation(tenderId, reviewerIdentity),
           getQuotationsByTenderId(tenderId),
         ])
+        if (scopeRevisionRef.current !== scopeRevision) return
         setBackendEvaluation(null)
         setEvaluation(result)
         setQuotations(tenderQuotes)
@@ -201,11 +224,18 @@ export function useTenderEvaluation(
         setQuotations([])
       }
     } catch (err) {
-      setError(
-        extractAuthErrorMessage(err, 'Unable to load tender evaluation.'),
-      )
+      if (scopeRevisionRef.current !== scopeRevision) return
+      const message = extractAuthErrorMessage(err, 'Unable to load tender evaluation.')
+      if (integrationMode) {
+        setBackendEvaluation(null)
+        setEvaluation(null)
+        setBackendStatusError(message)
+      }
+      setError(message)
     } finally {
-      setIsLoading(false)
+      if (scopeRevisionRef.current === scopeRevision) {
+        setIsLoading(false)
+      }
     }
   }, [
     activeRole,
@@ -218,12 +248,14 @@ export function useTenderEvaluation(
 
   useEffect(() => {
     const controller = new AbortController()
+    const scopeRevision = scopeRevisionRef.current
     let active = true
+    const isCurrent = () => active && scopeRevisionRef.current === scopeRevision
 
     tenderAdapter
       .getTenders()
       .then(async (tenderList) => {
-        if (!active) return
+        if (!isCurrent()) return
         setTenders(tenderList)
 
         if (integrationMode) {
@@ -248,7 +280,7 @@ export function useTenderEvaluation(
               },
               controller.signal,
             )
-            if (!active) return
+            if (!isCurrent()) return
             setBackendEvaluation(summary)
             setBackendStatusError(null)
             setEvaluation(
@@ -261,8 +293,9 @@ export function useTenderEvaluation(
                 : null,
             )
           } catch (statusErr) {
-            if (!active || controller.signal.aborted) return
+            if (!isCurrent() || controller.signal.aborted) return
             setBackendEvaluation(null)
+            setEvaluation(null)
             setBackendStatusError(
               extractAuthErrorMessage(
                 statusErr,
@@ -270,7 +303,7 @@ export function useTenderEvaluation(
               ),
             )
           } finally {
-            if (active) {
+            if (isCurrent()) {
               setIsLoadingBackendEvaluation(false)
             }
           }
@@ -282,7 +315,7 @@ export function useTenderEvaluation(
             evaluationAdapter.getTenderEvaluation(tenderId, reviewerIdentity),
             getQuotationsByTenderId(tenderId),
           ])
-          if (active) {
+          if (isCurrent()) {
             setBackendEvaluation(null)
             setEvaluation(result)
             setQuotations(tenderQuotes)
@@ -294,13 +327,18 @@ export function useTenderEvaluation(
         }
       })
       .catch((err: unknown) => {
-        if (!active || controller.signal.aborted) return
-        setError(
-          extractAuthErrorMessage(err, 'Unable to load tender evaluation.'),
-        )
+        if (!isCurrent() || controller.signal.aborted) return
+        const message = extractAuthErrorMessage(err, 'Unable to load tender evaluation.')
+        if (integrationMode) {
+          setBackendEvaluation(null)
+          setEvaluation(null)
+          setBackendStatusError(message)
+          setIsLoadingBackendEvaluation(false)
+        }
+        setError(message)
       })
       .finally(() => {
-        if (active) {
+        if (isCurrent()) {
           setIsLoading(false)
         }
       })
@@ -326,39 +364,91 @@ export function useTenderEvaluation(
         !canQueryBackendEvaluation ||
         !tenderId ||
         evaluateInFlightRef.current ||
-        isMutating
+        isMutating ||
+        isLoadingBackendEvaluation ||
+        backendStatusError
       ) {
         return false
       }
 
-      const frozenBidSetToSend =
-        (typeof explicitFrozenBidSet === 'string' &&
-        explicitFrozenBidSet.trim().length > 0
-          ? explicitFrozenBidSet.trim()
-          : null) ??
-        backendEvaluation?.frozenBidSet ??
-        expectedFrozenBidSet
-
-      if (!frozenBidSetToSend) {
-        setError(
-          'Tender closure must finalize frozen_bid_set before backend evaluation can run.',
-        )
+      const frozenBidSetToSend = backendEvaluation?.frozenBidSet ?? null
+      if (
+        !backendEvaluation ||
+        backendEvaluation.tenderId !== tenderId ||
+        backendEvaluation.status !== 'NOT_STARTED' ||
+        !backendEvaluation.canEvaluate ||
+        !frozenBidSetToSend ||
+        !/^[0-9a-f]{64}$/.test(frozenBidSetToSend) ||
+        (explicitFrozenBidSet != null && explicitFrozenBidSet !== frozenBidSetToSend) ||
+        (expectedFrozenBidSet != null && expectedFrozenBidSet !== frozenBidSetToSend)
+      ) {
+        setError('Refresh evaluation and closure status. A matching backend frozen bid-set and NOT_STARTED state are required.')
         return false
       }
 
-      evaluateInFlightRef.current = true
+      const requestToken = Symbol('evaluate')
+      const scopeRevision = scopeRevisionRef.current
+      const isCurrentRequest = () =>
+        scopeRevisionRef.current === scopeRevision &&
+        evaluateInFlightRef.current === requestToken &&
+        authSession.getActiveOrganizationId() === activeOrgId
+
+      evaluateInFlightRef.current = requestToken
       setError(null)
       setEvaluationNotice(null)
       setIsMutating(true)
 
       try {
+        if (!isCurrentRequest()) return false
+
+        // GET only: ensure the committed bid-set has actually been closed.
+        const closure = await tenderAdapter.getTenderClosureStatus(tenderId, {
+          role: activeRole,
+        })
+        if (!isCurrentRequest()) return false
+        if (
+          closure?.tenderId !== tenderId ||
+          closure.closureState !== 'CLOSED' ||
+          closure.frozenBidSet !== frozenBidSetToSend
+        ) {
+          setBackendEvaluation(null)
+          setEvaluation(null)
+          setError('Tender closure must report CLOSED with the matching frozen bid-set. Refresh status before proceeding.')
+          return false
+        }
+
+        // Recheck the stored evaluation record before the explicit POST.
+        const latest = await evaluationAdapter.getBackendEvaluationStatus(
+          tenderId,
+          { role: activeRole, expectedFrozenBidSet: frozenBidSetToSend },
+        )
+        if (!isCurrentRequest()) return false
+        setBackendEvaluation(latest)
+        const matchedTender = tenders.find((t) => t.id === tenderId) ?? null
+        setEvaluation(latest ? mapBackendEvaluationToTenderResult(latest, matchedTender, reviewerIdentity) : null)
+        if (
+          latest?.tenderId !== tenderId ||
+          latest.status !== 'NOT_STARTED' ||
+          !latest.canEvaluate ||
+          latest.frozenBidSet !== frozenBidSetToSend
+        ) {
+          setError(latest?.evaluationBlockReason ?? 'Evaluation status changed. Refresh before proceeding.')
+          return false
+        }
+
         const summary = await evaluationAdapter.evaluateTenderOperation(
           tenderId,
           frozenBidSetToSend,
           { role: activeRole },
         )
+        if (!isCurrentRequest()) return false
+        if (summary.tenderId !== tenderId || summary.frozenBidSet !== frozenBidSetToSend) {
+          setBackendEvaluation(null)
+          setEvaluation(null)
+          setError('Evaluation response does not match the selected tender and frozen bid-set. Refresh status.')
+          return false
+        }
         setBackendEvaluation(summary)
-        const matchedTender = tenders.find((t) => t.id === tenderId) ?? null
         setEvaluation(
           mapBackendEvaluationToTenderResult(
             summary,
@@ -389,6 +479,9 @@ export function useTenderEvaluation(
         }
         return true
       } catch (err) {
+        if (!isCurrentRequest()) return false
+        setBackendEvaluation(null)
+        setEvaluation(null)
         setError(
           extractAuthErrorMessage(err, 'Unable to run backend tender evaluation.'),
         )
@@ -397,16 +490,21 @@ export function useTenderEvaluation(
         }
         return false
       } finally {
-        evaluateInFlightRef.current = false
-        setIsMutating(false)
+        if (evaluateInFlightRef.current === requestToken) {
+          evaluateInFlightRef.current = null
+          setIsMutating(false)
+        }
       }
     },
     [
+      activeOrgId,
       activeRole,
       backendEvaluation,
+      backendStatusError,
       canQueryBackendEvaluation,
       expectedFrozenBidSet,
       integrationMode,
+      isLoadingBackendEvaluation,
       isMutating,
       reloadBackendEvaluation,
       reviewerIdentity,

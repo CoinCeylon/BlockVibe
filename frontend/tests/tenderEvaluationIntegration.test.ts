@@ -23,6 +23,8 @@ import {
 } from '../src/utils/backendEvaluation'
 
 const FT001 = INITIAL_MOCK_TENDERS.find((t) => t.reference === 'FT-2026-001')!
+const VALID_FROZEN_SET = 'a'.repeat(64)
+const DIFFERENT_FROZEN_SET = 'b'.repeat(64)
 
 interface RecordedEvalRequest {
   method: string
@@ -118,8 +120,8 @@ function buildEvaluationDto(
     evaluation_id: 'eval-uuid-001',
     tender_id: 'tender-uuid-001',
     status: 'COMPLETED',
-    rule_commitment: 'rule_commit_abc123',
-    frozen_bid_set: 'frozen_set_xyz789',
+    rule_commitment: 'c'.repeat(64),
+    frozen_bid_set: VALID_FROZEN_SET,
     evaluation_method: 'lowest_price_eligible',
     algorithm_version: 'draft-1',
     winner_quotation_id: 'quot-b',
@@ -166,16 +168,20 @@ afterEach(() => {
 })
 
 describe('Tender Evaluation Request Mapping, Nullable Fields & Policy Guards', () => {
-  it('maps strictly { expected_frozen_bid_set } and rejects empty commitments', () => {
-    const req = mapEvaluateTenderRequest('  frozen_set_abc123  ')
-    assert.deepEqual(req, { expected_frozen_bid_set: 'frozen_set_abc123' })
+  it('maps exactly { expected_frozen_bid_set } and rejects invalid commitments', () => {
+    const req = mapEvaluateTenderRequest(`  ${VALID_FROZEN_SET}  `)
+    assert.deepEqual(req, { expected_frozen_bid_set: VALID_FROZEN_SET })
+
+    for (const invalid of ['abc123', 'A'.repeat(64), 'a'.repeat(63), 'a'.repeat(65), `0x${VALID_FROZEN_SET}`, 'g'.repeat(64)]) {
+      assert.throws(() => mapEvaluateTenderRequest(invalid), /frozen bid-set commitment/i)
+    }
 
     assert.throws(() => mapEvaluateTenderRequest(''), /frozen bid-set commitment/i)
     assert.throws(() => mapEvaluateTenderRequest(null), /frozen bid-set commitment/i)
     assert.throws(() => mapEvaluateTenderRequest(undefined), /frozen bid-set commitment/i)
   })
 
-  it('documents VITE_ENABLE_TENDER_EVALUATION=false default and unconfirmed evaluation contract note', () => {
+  it('documents VITE_ENABLE_TENDER_EVALUATION=false default and evaluation contract note', () => {
     const envExamplePath = path.resolve(process.cwd(), '.env.example')
     const envExampleContent = fs.readFileSync(envExamplePath, 'utf8')
     assert.match(envExampleContent, /^VITE_ENABLE_TENDER_EVALUATION=false$/m)
@@ -288,14 +294,14 @@ describe('Tender Evaluation Request Mapping, Nullable Fields & Policy Guards', (
       {
         isEndpointEnabled: true,
         activeRole: 'buyer',
-        expectedFrozenBidSet: 'frozen_set_ready',
+        expectedFrozenBidSet: VALID_FROZEN_SET,
       },
     )
     assert.equal(notStarted.evaluationId, null)
     assert.equal(notStarted.frozenBidSet, null)
     assert.equal(notStarted.winnerQuotationId, null)
     assert.equal(notStarted.hasEligibleWinner, false)
-    assert.equal(notStarted.canEvaluate, true)
+    assert.equal(notStarted.canEvaluate, false)
     assert.equal(notStarted.canAward, false)
 
     for (const nonWinningStatus of [
@@ -330,7 +336,7 @@ describe('Tender Evaluation Request Mapping, Nullable Fields & Policy Guards', (
         {
           isEndpointEnabled: true,
           activeRole: 'buyer',
-          expectedFrozenBidSet: 'frozen_set_ready',
+          expectedFrozenBidSet: VALID_FROZEN_SET,
         },
       )
 
@@ -339,7 +345,7 @@ describe('Tender Evaluation Request Mapping, Nullable Fields & Policy Guards', (
       assert.equal(summary.winnerQuotationId, null)
       assert.equal(summary.winnerSupplierOrganizationId, null)
       assert.equal(summary.canAward, false)
-      assert.equal(summary.canEvaluate, nonWinningStatus === 'FAILED')
+      assert.equal(summary.canEvaluate, false)
 
       const mapped = mapBackendEvaluationToTenderResult(summary, FT001)
       assert.equal(mapped.recommendedQuotationId, undefined)
@@ -350,6 +356,36 @@ describe('Tender Evaluation Request Mapping, Nullable Fields & Policy Guards', (
       formatDisqualificationReason({ code: 'EXCEEDS_BUDGET', reference: null }),
       'EXCEEDS_BUDGET',
     )
+  })
+
+  it('requires a valid authoritative backend commitment and rejects mismatches', () => {
+    const ready = buildEvaluationDto({
+      status: 'NOT_STARTED',
+      evaluation_id: null,
+      winner_quotation_id: null,
+      winner_supplier_organization_id: null,
+      evaluated_at: null,
+      results: [],
+    })
+    const options = {
+      isEndpointEnabled: true,
+      activeRole: 'buyer' as const,
+      expectedFrozenBidSet: VALID_FROZEN_SET,
+    }
+
+    assert.equal(mapEvaluationDtoToSummary(ready, options).canEvaluate, true)
+    for (const frozen_bid_set of [null, '', 'invalid', DIFFERENT_FROZEN_SET]) {
+      const summary = mapEvaluationDtoToSummary({ ...ready, frozen_bid_set }, options)
+      assert.equal(summary.canEvaluate, false)
+      assert.ok(summary.evaluationBlockReason)
+    }
+    assert.equal(mapEvaluationDtoToSummary(ready, {
+      ...options, activeRole: 'supplier',
+    }).canEvaluate, false)
+    assert.equal(mapEvaluationDtoToSummary(ready, {
+      ...options, isLoadingStatus: true,
+    }).canEvaluate, false)
+    assert.equal(mapEvaluationDtoToSummary({ ...ready, status: 'FAILED' }, options).canEvaluate, false)
   })
 
   it('prevents evaluation trigger when VITE_ENABLE_TENDER_EVALUATION=false', () => {
@@ -363,7 +399,7 @@ describe('Tender Evaluation Request Mapping, Nullable Fields & Policy Guards', (
       {
         isEndpointEnabled: false,
         activeRole: 'buyer',
-        expectedFrozenBidSet: 'frozen_set_xyz',
+        expectedFrozenBidSet: VALID_FROZEN_SET,
       },
     )
 
@@ -423,19 +459,19 @@ describe('Tender Evaluation Mocked API Transport & Error Recovery', () => {
     assert.equal(recorded[0].headers['x-organization-id'], 'buyer-org-uuid')
 
     const evaluated = await api.evaluateTender('tender-uuid-1', {
-      expected_frozen_bid_set: 'frozen_set_xyz789',
+      expected_frozen_bid_set: VALID_FROZEN_SET,
     })
     assert.equal(evaluated.status, 'COMPLETED')
     assert.equal(evaluated.winner_quotation_id, 'quot-b')
     assert.equal(recorded[1].method, 'POST')
     assert.equal(recorded[1].url, '/tenders/tender-uuid-1/evaluate')
     assert.deepEqual(recorded[1].data, {
-      expected_frozen_bid_set: 'frozen_set_xyz789',
+      expected_frozen_bid_set: VALID_FROZEN_SET,
     })
     assert.equal(recorded[1].timeout, EVALUATION_REQUEST_TIMEOUT_MS)
   })
 
-  it('marks 409/503/timeout responses for GET refresh without auto-retrying POST /evaluate', async () => {
+  it('marks a 409 response for GET refresh without auto-retrying POST /evaluate', async () => {
     authSession.setTokens({
       access_token: 'buyer-token-123',
       refresh_token: 'buyer-refresh-123',
@@ -463,7 +499,7 @@ describe('Tender Evaluation Mocked API Transport & Error Recovery', () => {
     let caught: unknown
     try {
       await api.evaluateTender('tender-uuid-1', {
-        expected_frozen_bid_set: 'frozen_set_old',
+        expected_frozen_bid_set: DIFFERENT_FROZEN_SET,
       })
     } catch (err) {
       caught = err

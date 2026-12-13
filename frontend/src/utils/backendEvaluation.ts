@@ -35,9 +35,9 @@ export function mapEvaluateTenderRequest(
 ): TenderEvaluateRequestDto {
   const trimmed =
     typeof expectedFrozenBidSet === 'string' ? expectedFrozenBidSet.trim() : ''
-  if (!trimmed) {
+  if (!/^[0-9a-f]{64}$/.test(trimmed)) {
     throw new Error(
-      'Frozen bid-set commitment (expected_frozen_bid_set) is required after tender closure before evaluating.',
+      'Frozen bid-set commitment must contain exactly 64 lowercase hexadecimal characters.',
     )
   }
 
@@ -179,12 +179,11 @@ export function mapEvaluationDtoToSummary(
       (r) => r.quotationId === winnerQuotationId && r.isEligible,
     )
 
-  const effectiveFrozenSet =
-    frozenBidSet ??
-    (typeof options.expectedFrozenBidSet === 'string' &&
-    options.expectedFrozenBidSet.trim().length > 0
-      ? options.expectedFrozenBidSet.trim()
-      : null)
+  // Use only the authoritative backend commitment for a new evaluation.
+  const hasValidFrozenSet = /^[0-9a-f]{64}$/.test(frozenBidSet ?? '')
+  const expectedFrozenSet = options.expectedFrozenBidSet?.trim() || null
+  const hasCommitmentMismatch =
+    expectedFrozenSet !== null && expectedFrozenSet !== frozenBidSet
 
   const isEndpointEnabled = options.isEndpointEnabled ?? true
   const isBuyerAuthorized =
@@ -193,15 +192,21 @@ export function mapEvaluationDtoToSummary(
   let evaluationBlockReason: string | null = null
   if (!isEndpointEnabled) {
     evaluationBlockReason =
-      'Proposed tender evaluation endpoints (POST /tenders/{id}/evaluate, GET /tenders/{id}/evaluation) are disabled by default (VITE_ENABLE_TENDER_EVALUATION=false) until backend confirmation.'
+      'Confirmed tender evaluation endpoints (POST /tenders/{id}/evaluate, GET /tenders/{id}/evaluation) are disabled by default (VITE_ENABLE_TENDER_EVALUATION=false) until coordinated integration approval.'
   } else if (!isBuyerAuthorized) {
     evaluationBlockReason =
       'Only authorized owning buyer accounts can run tender evaluation.'
   } else if (options.isLoadingStatus) {
     evaluationBlockReason = 'Loading latest evaluation status...'
-  } else if (!effectiveFrozenSet) {
+  } else if (status === 'NO_BIDS') {
     evaluationBlockReason =
-      'Tender closure must produce a frozen_bid_set commitment before evaluation can run.'
+      'Tender closed with NO_BIDS. Evaluation cannot select a winner and award is disabled.'
+  } else if (!hasValidFrozenSet) {
+    evaluationBlockReason =
+      'Tender closure must produce a valid backend frozen_bid_set commitment before evaluation can run.'
+  } else if (hasCommitmentMismatch) {
+    evaluationBlockReason =
+      'Frozen bid-set commitment mismatch. Refresh tender closure and evaluation status before proceeding.'
   } else if (status === 'PENDING') {
     evaluationBlockReason =
       'Backend evaluation is currently PENDING. Refresh status rather than submitting duplicate requests.'
@@ -212,17 +217,18 @@ export function mapEvaluationDtoToSummary(
   } else if (status === 'NO_ELIGIBLE_BID') {
     evaluationBlockReason =
       'Evaluation finished with NO_ELIGIBLE_BID. No winner exists and award is disabled.'
-  } else if (status === 'NO_BIDS') {
+  } else if (status === 'FAILED') {
     evaluationBlockReason =
-      'Tender closed with NO_BIDS. Evaluation cannot select a winner and award is disabled.'
+      'Evaluation failed and requires backend review. Refresh status; do not repeat the evaluation POST.'
   }
 
   const canEvaluate =
     isEndpointEnabled &&
     isBuyerAuthorized &&
     !options.isLoadingStatus &&
-    Boolean(effectiveFrozenSet) &&
-    (status === 'NOT_STARTED' || status === 'FAILED')
+    hasValidFrozenSet &&
+    !hasCommitmentMismatch &&
+    status === 'NOT_STARTED'
 
   return {
     evaluationId: dto.evaluation_id ?? null,
