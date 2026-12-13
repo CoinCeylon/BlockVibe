@@ -12,9 +12,14 @@ import type {
 import { extractAuthErrorMessage } from './authErrors'
 import { isDemoAwardAuthorizationMode } from './contractAward'
 import { minorUnitsToRupees } from './money'
+import {
+  formatDemoEscrowLabel,
+  getPreprodExplorerUrlForHash,
+} from './transactionFormatters'
 
 export const ESCROW_ACTION_TIMEOUT_MS = 120_000
 export const DEMO_ESCROW_LOVELACE = 5_000_000
+export const MIN_ESCROW_CONFIRMATIONS = 2
 
 const KNOWN_ESCROW_STATUSES = new Set<BackendEscrowStatus>([
   'NOT_FOUND',
@@ -52,7 +57,7 @@ export function normalizeBackendEscrowStatus(
 ): BackendEscrowStatus {
   const normalized =
     typeof rawStatus === 'string' ? rawStatus.trim().toUpperCase() : ''
-  if (!normalized) return 'NOT_FOUND'
+  if (!normalized) return 'SPENT_UNVERIFIED'
   if (KNOWN_ESCROW_STATUSES.has(normalized as BackendEscrowStatus)) {
     return normalized as BackendEscrowStatus
   }
@@ -64,11 +69,11 @@ export function normalizeEscrowOperationState(
 ): BackendEscrowOperationState {
   const normalized =
     typeof rawState === 'string' ? rawState.trim().toUpperCase() : ''
-  if (!normalized) return 'NOT_STARTED'
+  if (!normalized) return 'RECONCILIATION_REQUIRED'
   if (KNOWN_OPERATION_STATES.has(normalized as BackendEscrowOperationState)) {
     return normalized as BackendEscrowOperationState
   }
-  return 'FAILED'
+  return 'RECONCILIATION_REQUIRED'
 }
 
 export function formatLovelaceAsTestAda(
@@ -107,19 +112,36 @@ function normalizeSafeIntegerOrNull(
   return null
 }
 
-function sanitizeSafeExplorerUrl(
-  rawUrl: string | null | undefined,
-  isSimulated: boolean,
-): string | null {
-  if (isSimulated) return null
-  const trimmed = normalizeOptionalString(rawUrl)
-  if (!trimmed) return null
-  try {
-    const parsed = new URL(trimmed)
-    return parsed.protocol === 'https:' ? parsed.toString() : null
-  } catch {
+function normalizeTxHash(value: string | null | undefined): string | null {
+  const hash = normalizeOptionalString(value)
+  return hash && /^[0-9a-f]{64}$/.test(hash) ? hash : null
+}
+
+function normalizeDeadlineMs(value: number | null): string | null {
+  if (
+    typeof value !== 'number' ||
+    !Number.isSafeInteger(value) ||
+    value <= 0 ||
+    value > 8.64e15
+  ) {
     return null
   }
+  return new Date(value).toISOString()
+}
+
+function resolvePreprodExplorerUrl(
+  txHash: string | null,
+  backendUrl: string | null | undefined,
+  isSimulated: boolean,
+  isPreprodNetwork: boolean,
+): string | null {
+  if (isSimulated || !isPreprodNetwork || !txHash) return null
+
+  const expectedUrl = `https://preprod.cardanoscan.io/transaction/${txHash}`
+  if (normalizeOptionalString(backendUrl) === expectedUrl) return expectedUrl
+
+  const generated = getPreprodExplorerUrlForHash(txHash, isSimulated)
+  return generated === expectedUrl ? generated : null
 }
 
 export function mapEscrowDtoToSummary(
@@ -133,40 +155,143 @@ export function mapEscrowDtoToSummary(
   const isSimulated = Boolean(options.isSimulated)
   const isEndpointEnabled = options.isEndpointEnabled ?? true
   const isBuyerAuthorized =
-    options.activeRole === undefined || options.activeRole === 'buyer'
+    options.activeRole === 'buyer'
 
-  const status = normalizeBackendEscrowStatus(dto.status)
+  const status = normalizeBackendEscrowStatus(
+    dto.escrow_status !== undefined ? dto.escrow_status : dto.status,
+  )
   const operationState = normalizeEscrowOperationState(dto.operation_state)
 
-  const amountLovelace =
-    normalizeSafeIntegerOrNull(dto.amount_lovelace) ?? DEMO_ESCROW_LOVELACE
+  const reportedAmountLovelace = normalizeSafeIntegerOrNull(dto.amount_lovelace)
+  const amountLovelace = reportedAmountLovelace ?? DEMO_ESCROW_LOVELACE
+  const feesLovelace = normalizeSafeIntegerOrNull(dto.fees_lovelace)
   const contractValueMinor = normalizeSafeIntegerOrNull(dto.contract_value_minor)
   const contractValueLkr =
     contractValueMinor !== null ? minorUnitsToRupees(contractValueMinor) : null
 
+  const network = normalizeOptionalString(dto.network) ?? (isSimulated ? 'preprod' : 'Unknown')
+  const isPreprodNetwork = network.toLowerCase() === 'preprod'
   const authorizationMode = normalizeOptionalString(dto.authorization_mode)
   const isDemoAuthorized =
     isSimulated || isDemoAwardAuthorizationMode(authorizationMode)
   const isGenuineMidnightAuthorized =
-    !isSimulated && Boolean(authorizationMode) && !isDemoAuthorized
+    !isSimulated && authorizationMode?.toUpperCase() === 'MIDNIGHT' && !isDemoAuthorized
 
-  const lockTxId = normalizeOptionalString(dto.lock_tx_id)
-  const releaseTxId = normalizeOptionalString(dto.release_tx_id)
-  const refundTxId = normalizeOptionalString(dto.refund_tx_id)
-  const activeTxId = refundTxId ?? releaseTxId ?? lockTxId
+  const lockTxId = normalizeTxHash(
+    dto.escrow_tx_id !== undefined ? dto.escrow_tx_id : dto.lock_tx_id,
+  )
 
-  const canMutateUi =
-    isEndpointEnabled &&
-    isBuyerAuthorized &&
-    operationState !== 'PENDING' &&
-    operationState !== 'RECONCILIATION_REQUIRED'
+  const releaseTxId = normalizeTxHash(
+    dto.settlement_tx_id !== undefined
+      ? status === 'RELEASED' ? dto.settlement_tx_id : null
+      : dto.release_tx_id,
+  )
+
+  const refundTxId = normalizeTxHash(
+    dto.settlement_tx_id !== undefined
+      ? status === 'REFUNDED' ? dto.settlement_tx_id : null
+      : dto.refund_tx_id,
+  )
+
+  const lockedAt = normalizeOptionalString(dto.locked_at)
+  const settledAt = normalizeOptionalString(dto.settled_at)
+  const releasedAt = dto.settled_at !== undefined
+    ? status === 'RELEASED' ? settledAt : null
+    : normalizeOptionalString(dto.released_at)
+  const refundedAt = dto.settled_at !== undefined
+    ? status === 'REFUNDED' ? settledAt : null
+    : normalizeOptionalString(dto.refunded_at)
+
+  const settlementKind: 'release' | 'refund' | null =
+    status === 'REFUNDED' || (!releaseTxId && Boolean(refundTxId))
+      ? 'refund'
+      : status === 'RELEASED' || Boolean(releaseTxId)
+        ? 'release'
+        : null
+
+  const settlementTxId = dto.settlement_tx_id !== undefined
+    ? normalizeTxHash(dto.settlement_tx_id)
+    : settlementKind === 'refund'
+      ? refundTxId
+      : settlementKind === 'release'
+        ? releaseTxId
+        : null
+
+  const settlementAt = dto.settled_at !== undefined
+    ? settledAt
+    : settlementKind === 'refund'
+      ? refundedAt
+      : settlementKind === 'release'
+        ? releasedAt
+        : null
+
+  const activeTxId = settlementTxId ?? lockTxId
+  const confirmations = normalizeSafeIntegerOrNull(dto.confirmations)
+  const hasRequiredSettlementConfirmations =
+    confirmations !== null && confirmations >= MIN_ESCROW_CONFIRMATIONS
 
   const isReconciliationRequired = operationState === 'RECONCILIATION_REQUIRED'
   const isSpentUnverified = status === 'SPENT_UNVERIFIED'
+  const isUncertainOrPending =
+    status === 'PENDING' ||
+    isSpentUnverified ||
+    operationState === 'PENDING' ||
+    isReconciliationRequired
+  const isConfirmedSettlementStatus =
+    status === 'RELEASED' || status === 'REFUNDED'
+
   const isSettlementSuccess =
     !isSimulated &&
-    (status === 'RELEASED' || status === 'REFUNDED') &&
-    operationState === 'COMPLETED'
+    isPreprodNetwork &&
+    isConfirmedSettlementStatus &&
+    operationState === 'COMPLETED' &&
+    Boolean(lockTxId && settlementTxId && lockTxId !== settlementTxId) &&
+    hasRequiredSettlementConfirmations
+
+  const pendingStage =
+    isReconciliationRequired || isSpentUnverified
+      ? ('reconciliation' as const)
+      : status === 'PENDING' || operationState === 'PENDING'
+        ? Boolean(settlementTxId || lockedAt)
+          ? ('settlement' as const)
+          : ('lock' as const)
+        : isConfirmedSettlementStatus && !isSettlementSuccess
+          ? ('settlement' as const)
+          : null
+
+  // Strictly enforce backend permissions and disable duplicate/post-settlement mutations.
+  const canMutateUi =
+    isEndpointEnabled &&
+    !isSimulated &&
+    isBuyerAuthorized &&
+    isPreprodNetwork &&
+    reportedAmountLovelace === DEMO_ESCROW_LOVELACE &&
+    !isUncertainOrPending &&
+    !isConfirmedSettlementStatus &&
+    (operationState === 'NOT_STARTED' || operationState === 'COMPLETED')
+
+  const lockExplorerUrl = resolvePreprodExplorerUrl(
+    lockTxId,
+    dto.escrow_explorer !== undefined ? dto.escrow_explorer : dto.explorer_url,
+    isSimulated,
+    isPreprodNetwork,
+  )
+  const settlementExplorerUrl = resolvePreprodExplorerUrl(
+    settlementTxId,
+    dto.settlement_explorer !== undefined ? dto.settlement_explorer : dto.explorer_url,
+    isSimulated,
+    isPreprodNetwork,
+  )
+  const safeBackendExplorerUrl = settlementTxId ? settlementExplorerUrl : lockExplorerUrl
+
+  const amountAdaDisplay = reportedAmountLovelace === null && !isSimulated
+    ? 'Amount not reported (configured DEMO amount: 5 test ADA)'
+    : formatLovelaceAsTestAda(amountLovelace)
+  const escrowDepositLabel = formatDemoEscrowLabel(amountLovelace / 1_000_000)
+
+  const canSettle = canMutateUi && status === 'LOCKED' &&
+    operationState === 'COMPLETED' && Boolean(lockTxId) &&
+    !settlementTxId && hasRequiredSettlementConfirmations
 
   return {
     escrowId: normalizeOptionalString(dto.escrow_id),
@@ -174,32 +299,52 @@ export function mapEscrowDtoToSummary(
     tenderId: normalizeOptionalString(dto.tender_id),
     status,
     operationState,
+    pendingStage,
     amountLovelace,
-    amountAdaDisplay: formatLovelaceAsTestAda(amountLovelace),
+    amountAdaDisplay,
+    escrowDepositLabel,
+    feesLovelace,
+    feesAdaDisplay:
+      feesLovelace !== null ? formatLovelaceAsTestAda(feesLovelace) : null,
     contractValueMinor,
     contractValueLkr,
     currency: normalizeOptionalString(dto.currency) ?? 'LKR',
-    network: normalizeOptionalString(dto.network) ?? 'preprod',
+    network,
     scriptAddress: normalizeOptionalString(dto.script_address),
     escrowCommitment: normalizeOptionalString(dto.escrow_commitment),
     ruleCommitment: normalizeOptionalString(dto.rule_commitment),
+    winnerQuotationId: normalizeOptionalString(dto.winner_quotation_id),
+    frozenBidSet: normalizeOptionalString(dto.frozen_bid_set),
+    proofRef: normalizeOptionalString(dto.proof_ref),
+    escrowOutputIndex: normalizeSafeIntegerOrNull(dto.escrow_output_index),
+    lastVerifiedAt: normalizeOptionalString(dto.last_verified_at),
     datumHash: normalizeOptionalString(dto.datum_hash),
     authorizationMode,
     isDemoAuthorized,
     isGenuineMidnightAuthorized,
-    deadlineAt: normalizeOptionalString(dto.deadline_at),
+    deadlineAt: dto.deadline_ms !== undefined
+      ? normalizeDeadlineMs(dto.deadline_ms)
+      : normalizeOptionalString(dto.deadline_at),
     lockTxId,
+    lockExplorerUrl,
     releaseTxId,
     refundTxId,
+    settlementKind,
+    settlementTxId,
+    settlementAt,
+    settlementExplorerUrl,
     activeTxId,
-    explorerUrl: sanitizeSafeExplorerUrl(dto.explorer_url, isSimulated),
-    confirmations: normalizeSafeIntegerOrNull(dto.confirmations),
-    canLock: canMutateUi && dto.can_lock === true,
-    canRelease: canMutateUi && dto.can_release === true,
-    canRefund: canMutateUi && dto.can_refund === true,
-    lockedAt: normalizeOptionalString(dto.locked_at),
-    releasedAt: normalizeOptionalString(dto.released_at),
-    refundedAt: normalizeOptionalString(dto.refunded_at),
+    explorerUrl: safeBackendExplorerUrl,
+    confirmations,
+    minimumConfirmationsRequired: MIN_ESCROW_CONFIRMATIONS,
+    hasRequiredSettlementConfirmations,
+    canLock: canMutateUi && status === 'NOT_FOUND' && !lockTxId &&
+      !settlementTxId && dto.can_lock === true,
+    canRelease: canSettle && dto.can_release === true && dto.can_refund !== true,
+    canRefund: canSettle && dto.can_refund === true && dto.can_release !== true,
+    lockedAt,
+    releasedAt,
+    refundedAt,
     updatedAt: normalizeOptionalString(dto.updated_at),
     errorCode: normalizeOptionalString(dto.error_code),
     isReconciliationRequired,
