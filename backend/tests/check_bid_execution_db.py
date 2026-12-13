@@ -107,6 +107,9 @@ from app.services.bid_submission import get_submission_status
 from contextlib import contextmanager
 
 from app.services.frozen_prepare import prepare_frozen_set
+from app.services.frozen_execution import (
+    read_frozen_execution, claim_frozen, record_frozen_transaction, finalize_frozen,
+)
 from app.services.bid_expiry import EXPIRY_CODE
 
 
@@ -199,6 +202,7 @@ def simulated_deadline(db, tender_id):
         for module in (
             "tender_closure",
             "frozen_prepare",
+            "frozen_execution",
             "bid_submission",
         ):
 
@@ -1186,6 +1190,62 @@ def run_tests(expire_only=False):
                             outer_transaction.is_active,
                         )
 
+                        with simulated_deadline(db, test_tender_id):
+
+                            loaded, transaction_id = read_frozen_execution(
+                                db, buyer, test_tender_id, 1
+                            )
+                            verify(
+                                "Frozen execution preparation loaded",
+                                loaded == frozen and transaction_id is None,
+                            )
+                            claimed = claim_frozen(db, buyer, test_tender_id, 1)
+                            operation = db.get(BlockchainOperation, claimed.operation_id)
+                            verify(
+                                "Frozen execution claim persisted",
+                                operation.state == "RECONCILIATION_REQUIRED"
+                                and operation.attempt_count == 1,
+                            )
+                            expect_http_error(409, lambda: claim_frozen(db, buyer, test_tender_id, 1))
+                            verify("Duplicate frozen execution rejected", outer_transaction.is_active)
+                            frozen_tx = "e" * 64
+                            record_frozen_transaction(db, buyer, claimed, frozen_tx)
+                            operation = db.get(BlockchainOperation, claimed.operation_id)
+                            verify(
+                                "Frozen reported transaction persisted",
+                                operation.reported_tx_id == frozen_tx and operation.cardano_tx_id is None,
+                            )
+                            frozen_receipt = AnchorReceipt(
+                                status="CONFIRMED", network="preprod", cardano_tx_id=frozen_tx,
+                                kind="frozen", commitment=claimed.commitment, confirmations=2,
+                                block_height=102,
+                                explorer="https://preprod.cardanoscan.io/transaction/" + frozen_tx,
+                            )
+                            expect_http_error(409, lambda: finalize_frozen(
+                                db, buyer, claimed,
+                                frozen_receipt.model_copy(update={"commitment": "f" * 64}),
+                            ))
+                            verify(
+                                "Mismatched frozen receipt cannot close tender",
+                                db.get(Tender, test_tender_id).status == "published",
+                            )
+                            result = finalize_frozen(db, buyer, claimed, frozen_receipt)
+                            db.expire_all()
+                            closed = db.get(Tender, test_tender_id)
+                            anchor = db.get(BlockchainAnchor, claimed.anchor_id)
+                            operation = db.get(BlockchainOperation, claimed.operation_id)
+                            verify(
+                                "Verified frozen anchor closes tender atomically",
+                                result["closure_state"] == "CLOSED"
+                                and closed.status == "closed"
+                                and closed.closed_at is not None
+                                and closed.frozen_bid_set == claimed.commitment
+                                and anchor.status == "confirmed"
+                                and anchor.cardano_tx_id == frozen_tx
+                                and operation.state == "COMPLETED"
+                                and operation.cardano_tx_id == frozen_tx,
+                            )
+
             finally:
 
                 if outer_transaction.is_active:
@@ -1284,7 +1344,7 @@ def run_tests(expire_only=False):
         not root.exists(),
     )
 
-    assert passed == (29 if expire_only else 37)
+    assert passed == (29 if expire_only else 43)
 
     print()
     print("=" * 70)

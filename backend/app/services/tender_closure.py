@@ -144,6 +144,8 @@ def lock_closure_snapshot(
     context: OrganizationContext,
     tender_id: UUID,
     expected_rule_version: int,
+    *,
+    existing_frozen_anchor_id: UUID | None = None,
 ) -> ClosureSnapshot:
 
     """
@@ -250,6 +252,22 @@ def lock_closure_snapshot(
         .with_for_update()
         .execution_options(populate_existing=True)
     ).scalars().all()
+
+    # Execution-only: the caller validates this exact frozen operation.
+    if existing_frozen_anchor_id is not None:
+        frozen_anchors = [a for a in anchors if a.id == existing_frozen_anchor_id]
+        frozen_operations = [o for o in operations if o.anchor_id == existing_frozen_anchor_id]
+        if (
+            len(frozen_anchors) != 1
+            or len(frozen_operations) != 1
+            or frozen_anchors[0].kind != "frozen"
+            or frozen_anchors[0].tender_id != tender.id
+            or frozen_anchors[0].quotation_id is not None
+            or frozen_operations[0].tender_id != tender.id
+        ):
+            conflict("Invalid existing frozen operation.")
+        anchors = [a for a in anchors if a.id != existing_frozen_anchor_id]
+        operations = [o for o in operations if o.anchor_id != existing_frozen_anchor_id]
 
     operations_by_anchor = {}
 
@@ -404,6 +422,9 @@ def lock_closure_snapshot(
         record = commitments_by_quote[quotation_id]
 
         if operation.state == "PENDING":
+
+            if existing_frozen_anchor_id is not None:
+                conflict("New unresolved reservation after freezing.")
 
             expire_unclaimed_reservation(
                 db,
