@@ -52,7 +52,7 @@ function assertTenderClosureEndpointEnabled(): void {
   ) {
     throw createModuleNotConfiguredError(
       'backend',
-      'Proposed tender closure endpoints (POST /tenders/{tender_id}/close, GET /tenders/{tender_id}/closure) remain disabled by default (VITE_ENABLE_TENDER_CLOSURE=false) until backend confirmation.',
+      'Confirmed tender closure endpoints (POST /tenders/{tender_id}/close, GET /tenders/{tender_id}/closure) remain disabled by default (VITE_ENABLE_TENDER_CLOSURE=false) until coordinated integration approval.',
     )
   }
 }

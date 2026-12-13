@@ -1,4 +1,4 @@
-import { isAppApiError } from '../services/api/apiErrors'
+﻿import { isAppApiError } from '../services/api/apiErrors'
 import type { UserRole } from '../types/common'
 import type { QuotationRecord } from '../types/quotation'
 import type {
@@ -333,14 +333,14 @@ export function evaluateTenderClosureSummary(
           ? acceptedBidCount !== null
             ? `${acceptedBidCount} accepted bid(s) accounted for in closure status.`
             : 'Accepted bid count not yet populated (Null).'
-          : 'Real closure endpoint disabled by VITE_ENABLE_TENDER_CLOSURE=false pending backend confirmation.',
+          : 'Real closure endpoint disabled by VITE_ENABLE_TENDER_CLOSURE=false pending coordinated integration approval.',
       },
     ]
 
     let closureBlockReason: string | null = null
     if (!isEndpointEnabled) {
       closureBlockReason =
-        'Proposed tender closure endpoints (POST /tenders/{id}/close, GET /tenders/{id}/closure) remain disabled by default (VITE_ENABLE_TENDER_CLOSURE=false) until backend confirmation.'
+        'Confirmed tender closure endpoints (POST /tenders/{id}/close, GET /tenders/{id}/closure) remain disabled by default (VITE_ENABLE_TENDER_CLOSURE=false) until coordinated integration approval.'
     } else if (!isAuthorizedBuyer) {
       closureBlockReason =
         'Only the authorized owning buyer organization may execute tender closure.'
@@ -472,7 +472,7 @@ export function evaluateTenderClosureSummary(
       label: 'Submission deadline reached',
       status: deadlinePassed ? 'passed' : 'blocked',
       detail: deadlinePassed
-        ? 'Submission deadline has passed — Demo closure is unlocked.'
+        ? 'Submission deadline has passed â€” Demo closure is unlocked.'
         : 'Waiting for submission deadline. Demo closure stays disabled until deadline elapses.',
     },
     {
@@ -482,7 +482,7 @@ export function evaluateTenderClosureSummary(
       detail: hasExistingFrozenSet
         ? 'Simulated frozen bid-set snapshot already exists.'
         : state === 'NO_BIDS'
-          ? 'Terminal NO_BIDS outcome — no frozen bid set required.'
+          ? 'Terminal NO_BIDS outcome â€” no frozen bid set required.'
           : 'No existing frozen bid set.',
     },
     {
@@ -502,7 +502,7 @@ export function evaluateTenderClosureSummary(
         'All accepted bids included regardless of eligibility (drafts excluded)',
       status: isPublishedDemo ? 'passed' : 'blocked',
       detail: isEmptyTender
-        ? `0 accepted bids (${effectiveExcludedDrafts} draft excluded) — terminal NO_BIDS outcome.`
+        ? `0 accepted bids (${effectiveExcludedDrafts} draft excluded) â€” terminal NO_BIDS outcome.`
         : `${acceptedBidCount} accepted bid(s) ordered by submission sequence (${effectiveExcludedDrafts} unsubmitted draft(s) excluded).`,
     },
   ]
@@ -556,7 +556,7 @@ export function evaluateTenderClosureSummary(
     excludedDraftCount: effectiveExcludedDrafts,
     orderedSubmissionRefs: accepted.map(
       (q, idx) =>
-        `#${idx + 1} · ${q.submissionReference || q.quotationReference}`,
+        `#${idx + 1} Â· ${q.submissionReference || q.quotationReference}`,
     ),
     frozenBidSetCommitment,
     cardanoTxId: null,
@@ -573,3 +573,4 @@ export function evaluateTenderClosureSummary(
     checklist,
   }
 }
+

@@ -252,7 +252,7 @@ export function mapEscrowDtoToSummary(
     isReconciliationRequired || isSpentUnverified
       ? ('reconciliation' as const)
       : status === 'PENDING' || operationState === 'PENDING'
-        ? Boolean(settlementTxId || lockedAt)
+        ? settlementTxId || lockedAt
           ? ('settlement' as const)
           : ('lock' as const)
         : isConfirmedSettlementStatus && !isSettlementSuccess
