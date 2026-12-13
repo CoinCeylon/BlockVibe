@@ -1,4 +1,3 @@
-import { MODULE_CONTRACTS } from '../../config/apiConfig'
 import { FEATURE_FLAGS, isIntegrationMode } from '../../config/featureFlags'
 import type { AwardedContractRecord } from '../../types/contract'
 import type { UserRole } from '../../types/common'
@@ -18,25 +17,33 @@ import {
 import { awardTenderToRecommendedSupplier } from '../contractService'
 import { getTenderEvaluation } from '../evaluationService'
 
-function assertAuthoritativeBackendEvaluation(): never {
+function rejectDemoEvaluationInIntegration(): never {
   throw createModuleNotConfiguredError(
     'backend',
-    `Authoritative backend evaluation and contract award endpoints are not confirmed. ${MODULE_CONTRACTS.backend.missingContractNote}`,
+    'Local demo evaluation and award operations are not available in Integration Mode. Use the dedicated backend lifecycle adapters.',
+  )
+}
+
+function isTenderEvaluationEndpointEnabled(): boolean {
+  return (
+    isIntegrationMode() &&
+    FEATURE_FLAGS.enableBackendApi &&
+    FEATURE_FLAGS.enableTenderEvaluationIntegration
   )
 }
 
 function assertTenderEvaluationEndpointEnabled(): void {
-  if (!FEATURE_FLAGS.enableTenderEvaluationIntegration) {
+  if (!isTenderEvaluationEndpointEnabled()) {
     throw createModuleNotConfiguredError(
       'backend',
-      'Proposed tender evaluation endpoints (POST /tenders/{id}/evaluate, GET /tenders/{id}/evaluation) are disabled by default (VITE_ENABLE_TENDER_EVALUATION=false) until backend confirmation.',
+      'Confirmed tender evaluation endpoints (POST /tenders/{id}/evaluate, GET /tenders/{id}/evaluation) remain disabled by default (VITE_ENABLE_TENDER_EVALUATION=false) until coordinated integration approval.',
     )
   }
 }
 
 export const evaluationAdapter = {
   isEvaluationEndpointEnabled(): boolean {
-    return FEATURE_FLAGS.enableTenderEvaluationIntegration
+    return isTenderEvaluationEndpointEnabled()
   },
 
   async getTenderEvaluation(
@@ -44,7 +51,7 @@ export const evaluationAdapter = {
     reviewerIdentity: string,
   ): Promise<TenderEvaluationResult> {
     if (isIntegrationMode()) {
-      assertAuthoritativeBackendEvaluation()
+      rejectDemoEvaluationInIntegration()
     }
     return getTenderEvaluation(tenderId, reviewerIdentity)
   },
@@ -92,7 +99,7 @@ export const evaluationAdapter = {
     return mapEvaluationDtoToSummary(dto, {
       isEndpointEnabled: true,
       activeRole: options.role,
-      expectedFrozenBidSet,
+      expectedFrozenBidSet: payload.expected_frozen_bid_set,
       isSimulated: false,
     })
   },
@@ -103,7 +110,7 @@ export const evaluationAdapter = {
     buyerName: string
   }): Promise<AwardedContractRecord> {
     if (isIntegrationMode()) {
-      assertAuthoritativeBackendEvaluation()
+      rejectDemoEvaluationInIntegration()
     }
     return awardTenderToRecommendedSupplier(input)
   },

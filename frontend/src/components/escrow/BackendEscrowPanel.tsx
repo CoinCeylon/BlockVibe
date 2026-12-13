@@ -17,8 +17,13 @@ import type {
   BackendEscrowStatus,
   ContractEscrowSummary,
 } from '../../types/escrow'
-import { formatLovelaceAsTestAda } from '../../utils/contractEscrow'
+import {
+  DEMO_ESCROW_LOVELACE,
+  MIN_ESCROW_CONFIRMATIONS,
+  formatLovelaceAsTestAda,
+} from '../../utils/contractEscrow'
 import { formatDateTime, formatLkr } from '../../utils/tenderFormatters'
+import { DEMO_ESCROW_DISPLAY_LABEL } from '../../utils/transactionFormatters'
 import { Badge, Button, Card, CardHeader, CardTitle, Spinner } from '../ui'
 
 export interface BackendEscrowPanelProps {
@@ -88,17 +93,46 @@ export function BackendEscrowPanel({
   const opMeta = OPERATION_STATE_META[operationState]
 
   const effectiveLkrValue = summary?.contractValueLkr ?? contractValueLkr ?? null
-  const canLock = Boolean(isIntegrationMode && isEndpointEnabled && summary?.canLock)
+  const isUncertainOrReconciling = Boolean(
+    isLoadingStatus ||
+      isMutating ||
+      status === 'PENDING' ||
+      operationState === 'PENDING' ||
+      summary?.isReconciliationRequired ||
+      summary?.isSpentUnverified,
+  )
+  const isSettledTerminal = status === 'RELEASED' || status === 'REFUNDED'
+  const canLock = Boolean(
+    isIntegrationMode &&
+      isEndpointEnabled &&
+      !isUncertainOrReconciling &&
+      !isSettledTerminal &&
+      summary?.canLock,
+  )
   const canRelease = Boolean(
-    isIntegrationMode && isEndpointEnabled && summary?.canRelease,
+    isIntegrationMode &&
+      isEndpointEnabled &&
+      !isUncertainOrReconciling &&
+      !isSettledTerminal &&
+      summary?.canRelease,
   )
   const canRefund = Boolean(
-    isIntegrationMode && isEndpointEnabled && summary?.canRefund,
+    isIntegrationMode &&
+      isEndpointEnabled &&
+      !isUncertainOrReconciling &&
+      !isSettledTerminal &&
+      summary?.canRefund,
   )
   const hasAnyPermission = canLock || canRelease || canRefund
+  const awaitingSettlementConfirmations = Boolean(
+    isSettledTerminal && !summary?.isSettlementSuccess && !summary?.isSimulated,
+  )
+  const confirmationsCount = summary?.confirmations ?? null
+  const minConfirmations =
+    summary?.minimumConfirmationsRequired ?? MIN_ESCROW_CONFIRMATIONS
 
   const handleAction = (op: EscrowOperationKind) => {
-    if (!acknowledged) return
+    if (!acknowledged || isUncertainOrReconciling || isSettledTerminal) return
     onExecuteAction(op, true)
     setAcknowledged(false)
   }
@@ -158,11 +192,13 @@ export function BackendEscrowPanel({
         <p className="text-xs leading-relaxed text-[#64748B]">
           Backend-orchestrated Cardano Preprod escrow transitions send strictly{' '}
           <span className="font-mono">{'{ acknowledged: true }'}</span> after
-          explicit buyer confirmation—never transmitting wallet credentials,
-          signatures, amounts, or proof references from the browser. Action
-          availability respects backend <span className="font-mono">can_lock</span>,{' '}
+          explicit buyer confirmation—with zero browser wallet connections,
+          credentials, signatures, amounts, or direct Cardano service calls from
+          the frontend. Action availability uses strictly backend{' '}
+          <span className="font-mono">can_lock</span>,{' '}
           <span className="font-mono">can_release</span>, and{' '}
-          <span className="font-mono">can_refund</span> flags.
+          <span className="font-mono">can_refund</span> permissions (never
+          frontend deadline checks).
         </p>
 
         {isLoadingStatus && isIntegrationMode && isEndpointEnabled && contractId && (
@@ -178,12 +214,36 @@ export function BackendEscrowPanel({
           </div>
         )}
 
-        {(status === 'PENDING' || operationState === 'PENDING' || isMutating) && (
+        {(summary?.pendingStage === 'lock' ||
+          summary?.pendingStage === 'settlement' ||
+          isMutating) && (
           <div className="flex items-center gap-2.5 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-xs text-blue-900">
             <Spinner size="sm" label="Processing Cardano escrow operation" />
             <span>
-              Escrow transaction or blockchain confirmation is pending. Refresh
-              GET status rather than retrying POST requests.
+              {summary?.pendingStage === 'lock'
+                ? 'Pending Escrow Lock: awaiting backend Preprod lock transaction confirmation.'
+                : summary?.pendingStage === 'settlement'
+                  ? `Pending Escrow Settlement: awaiting backend-confirmed settlement evidence (minimum ${minConfirmations} confirmations).`
+                  : 'Escrow transaction is in flight.'}{' '}
+              Duplicate actions are disabled; refresh GET status rather than
+              retrying POST requests.
+            </span>
+          </div>
+        )}
+
+        {awaitingSettlementConfirmations && (
+          <div
+            role="alert"
+            className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900"
+          >
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>
+              <strong>Awaiting Confirmed Settlement Evidence:</strong> Status is{' '}
+              <span className="font-mono">{status}</span>, but confirmed
+              settlement requires backend <span className="font-mono">COMPLETED</span>{' '}
+              status, settlement transaction evidence, and at least{' '}
+              <strong>{minConfirmations} confirmations</strong> (reported:{' '}
+              {confirmationsCount ?? 0}).
             </span>
           </div>
         )}
@@ -200,8 +260,10 @@ export function BackendEscrowPanel({
             <span>
               <strong>Verified Escrow Settlement ({status}):</strong> Backend
               confirmed <span className="font-mono">{operationState}</span>{' '}
-              settlement for {summary.amountAdaDisplay} on{' '}
-              <span className="font-mono">{summary.network}</span>.
+              settlement ({confirmationsCount} confirmations, minimum{' '}
+              {minConfirmations} met) for {summary.escrowDepositLabel} on{' '}
+              <span className="font-mono">{summary.network}</span>. Further lock,
+              release, and refund actions are disabled.
             </span>
           </div>
         )}
@@ -284,16 +346,25 @@ export function BackendEscrowPanel({
           </div>
         )}
 
-        {/* Strict Separation of LKR Procurement Value vs 5 test ADA (5,000,000 lovelace) */}
+        {/* Strict Separation of DEMO Escrow — 5 test ADA vs LKR Contract Value */}
         <dl className="grid gap-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 text-xs sm:grid-cols-2 lg:grid-cols-3">
           <div>
-            <dt className="text-[#64748B]">Escrow Deposit (Cardano {summary?.network ?? 'preprod'})</dt>
+            <dt className="text-[#64748B]">
+              {summary?.escrowDepositLabel ?? DEMO_ESCROW_DISPLAY_LABEL}
+            </dt>
             <dd className="mt-0.5 text-sm font-bold text-[#059669]">
-              {summary?.amountAdaDisplay ?? formatLovelaceAsTestAda(5_000_000)}
+              {summary?.escrowDepositLabel ?? DEMO_ESCROW_DISPLAY_LABEL}
             </dd>
+            <p className="mt-0.5 text-[11px] text-[#64748B]">
+              {summary?.amountAdaDisplay ??
+                formatLovelaceAsTestAda(DEMO_ESCROW_LOVELACE)}{' '}
+              · {summary?.network ?? 'preprod'}
+            </p>
           </div>
           <div>
-            <dt className="text-[#64748B]">Procurement Contract Value (Separate)</dt>
+            <dt className="text-[#64748B]">
+              Procurement Contract Value (Separate)
+            </dt>
             <dd className="mt-0.5 text-sm font-bold text-[#0F172A]">
               {effectiveLkrValue !== null
                 ? `${formatLkr(effectiveLkrValue)} (No FX Conversion)`
@@ -301,68 +372,57 @@ export function BackendEscrowPanel({
             </dd>
           </div>
           <div>
-            <dt className="text-[#64748B]">Confirmations &amp; Deadline</dt>
+            <dt className="text-[#64748B]">Network Fee (fees_lovelace)</dt>
             <dd className="mt-0.5 font-medium text-[#0F172A]">
-              {summary?.confirmations !== null &&
-              summary?.confirmations !== undefined
-                ? `${summary.confirmations} confirmation(s)`
+              {summary?.feesAdaDisplay ?? 'Not reported (Null)'}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-[#64748B]">
+              Confirmations (Min {minConfirmations} for Settlement)
+            </dt>
+            <dd className="mt-0.5 font-medium text-[#0F172A]">
+              {confirmationsCount !== null
+                ? `${confirmationsCount} confirmation(s)`
                 : '0 / Null'}{' '}
-              ·{' '}
+              {summary?.hasRequiredSettlementConfirmations
+                ? '· Confirmed threshold met'
+                : '· Awaiting 2+ confirmations'}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-[#64748B]">
+              Backend Deadline (Permissions Backend-Controlled)
+            </dt>
+            <dd className="mt-0.5 font-medium text-[#0F172A]">
               {summary?.deadlineAt
                 ? formatDateTime(summary.deadlineAt)
-                : 'No deadline'}
+                : 'Not reported (Null)'}
             </dd>
           </div>
           <div>
             <dt className="text-[#64748B]">Authorization Mode</dt>
             <dd className="mt-0.5 font-mono font-medium text-[#0F172A]">
-              {summary?.authorizationMode ?? 'Not recorded (Null)'}
+              {summary?.authorizationMode ?? 'Not reported (Null)'}
               {summary?.isDemoAuthorized ? ' (DEMO Only)' : ''}
             </dd>
           </div>
-          <div>
-            <dt className="text-[#64748B]">Escrow / Rule Commitment</dt>
-            <dd className="mt-0.5 font-mono font-medium break-all text-[#0F172A]">
-              {summary?.escrowCommitment ??
-                summary?.ruleCommitment ??
-                'Not recorded (Null)'}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-[#64748B]">Datum Hash / Script Address</dt>
-            <dd className="mt-0.5 font-mono font-medium break-all text-[#0F172A]">
-              {summary?.datumHash ?? summary?.scriptAddress ?? 'Not recorded (Null)'}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-[#64748B]">Lock Tx Hash</dt>
-            <dd className="mt-0.5 font-mono font-medium break-all text-[#0F172A]">
-              {summary?.lockTxId ?? 'Not locked (Null)'}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-[#64748B]">Release Tx Hash</dt>
-            <dd className="mt-0.5 font-mono font-medium break-all text-[#0F172A]">
-              {summary?.releaseTxId ?? 'Not released (Null)'}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-[#64748B]">Refund Tx Hash &amp; Explorer</dt>
-            <dd className="mt-0.5 font-mono font-medium break-all text-[#0F172A]">
-              {summary?.refundTxId ?? 'None (Null)'}
-              {summary?.explorerUrl && (
-                <a
-                  href={summary.explorerUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="ml-2 inline-flex items-center gap-1 font-sans font-semibold text-[#2563EB] hover:underline"
-                >
-                  Cardanoscan
-                  <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                </a>
-              )}
-            </dd>
-          </div>
+          {(summary?.escrowCommitment || summary?.ruleCommitment) && (
+            <div className="sm:col-span-2 lg:col-span-1">
+              <dt className="text-[#64748B]">Optional Commitment Metadata</dt>
+              <dd className="mt-0.5 font-mono font-medium break-all text-[#0F172A]">
+                {summary.escrowCommitment ?? summary.ruleCommitment}
+              </dd>
+            </div>
+          )}
+          {(summary?.datumHash || summary?.scriptAddress) && (
+            <div className="sm:col-span-2">
+              <dt className="text-[#64748B]">Optional Datum / Validator Ref</dt>
+              <dd className="mt-0.5 font-mono font-medium break-all text-[#0F172A]">
+                {summary.datumHash ?? summary.scriptAddress}
+              </dd>
+            </div>
+          )}
           {summary?.errorCode && (
             <div className="sm:col-span-2 lg:col-span-3">
               <dt className="text-red-700">Escrow Error Code</dt>
@@ -372,6 +432,115 @@ export function BackendEscrowPanel({
             </div>
           )}
         </dl>
+
+        {/* Separate Lock Transaction vs Settlement Transaction (Release / Refund) */}
+        <div className="grid gap-3 md:grid-cols-2">
+          <div className="rounded-xl border border-[#E2E8F0] bg-white p-4 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="font-semibold text-[#0F172A]">Lock Transaction</p>
+              <Badge
+                variant={
+                  summary?.pendingStage === 'lock'
+                    ? 'amber'
+                    : summary?.lockTxId
+                      ? 'blue'
+                      : 'neutral'
+                }
+                size="sm"
+              >
+                {summary?.pendingStage === 'lock'
+                  ? 'Pending Lock'
+                  : summary?.lockTxId
+                    ? 'Lock Recorded'
+                    : 'Not Locked'}
+              </Badge>
+            </div>
+            <dl className="mt-2.5 space-y-1.5">
+              <div>
+                <dt className="text-[#64748B]">Lock Tx Hash</dt>
+                <dd className="mt-0.5 font-mono break-all text-[#0F172A]">
+                  {summary?.lockTxId ?? 'Not locked (Null)'}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[#64748B]">Locked At</dt>
+                <dd className="mt-0.5 font-medium text-[#0F172A]">
+                  {summary?.lockedAt
+                    ? formatDateTime(summary.lockedAt)
+                    : 'Pending lock confirmation'}
+                </dd>
+              </div>
+            </dl>
+            {summary?.lockExplorerUrl && (
+              <a
+                href={summary.lockExplorerUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="mt-2.5 inline-flex items-center gap-1 font-semibold text-[#2563EB] hover:underline"
+              >
+                View Lock Tx on Preprod Cardanoscan
+                <ExternalLink className="h-3 w-3" aria-hidden="true" />
+              </a>
+            )}
+          </div>
+
+          <div className="rounded-xl border border-[#E2E8F0] bg-white p-4 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="font-semibold text-[#0F172A]">
+                Settlement Transaction (
+                {summary?.settlementKind === 'refund'
+                  ? 'Buyer Refund'
+                  : summary?.settlementKind === 'release'
+                    ? 'Supplier Release'
+                    : 'Release / Refund'}
+                )
+              </p>
+              <Badge
+                variant={
+                  summary?.isSettlementSuccess
+                    ? 'emerald'
+                    : summary?.pendingStage === 'settlement'
+                      ? 'amber'
+                      : 'neutral'
+                }
+                size="sm"
+              >
+                {summary?.isSettlementSuccess
+                  ? `Confirmed (${confirmationsCount ?? 0}+ conf)`
+                  : summary?.pendingStage === 'settlement'
+                    ? 'Pending Settlement'
+                    : 'Not Settled'}
+              </Badge>
+            </div>
+            <dl className="mt-2.5 space-y-1.5">
+              <div>
+                <dt className="text-[#64748B]">Settlement Tx Hash</dt>
+                <dd className="mt-0.5 font-mono break-all text-[#0F172A]">
+                  {summary?.settlementTxId ?? 'Not settled (Null)'}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[#64748B]">Settled At</dt>
+                <dd className="mt-0.5 font-medium text-[#0F172A]">
+                  {summary?.settlementAt
+                    ? formatDateTime(summary.settlementAt)
+                    : 'Awaiting confirmed release or refund'}
+                </dd>
+              </div>
+            </dl>
+            {summary?.settlementExplorerUrl && (
+              <a
+                href={summary.settlementExplorerUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="mt-2.5 inline-flex items-center gap-1 font-semibold text-[#2563EB] hover:underline"
+              >
+                View Settlement Tx on Preprod Cardanoscan
+                <ExternalLink className="h-3 w-3" aria-hidden="true" />
+              </a>
+            )}
+          </div>
+        </div>
 
         {isIntegrationMode && isEndpointEnabled && hasAnyPermission && (
           <label className="flex cursor-pointer items-start gap-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3 text-xs text-[#0F172A]">
@@ -393,20 +562,25 @@ export function BackendEscrowPanel({
             type="button"
             variant={canLock && acknowledged ? 'primary' : 'outline'}
             size="sm"
-            disabled={!canLock || !acknowledged || isMutating}
+            disabled={!canLock || !acknowledged || isUncertainOrReconciling}
             isLoading={isMutating && canLock}
             onClick={() => handleAction('lock')}
             leftIcon={<Lock className="h-3.5 w-3.5" aria-hidden="true" />}
           >
             {isEndpointEnabled
-              ? 'Lock 5 test ADA Escrow'
+              ? 'Lock DEMO Escrow (5 test ADA)'
               : 'Lock Escrow (Disabled: VITE_ENABLE_ESCROW_INTEGRATION=false)'}
           </Button>
           <Button
             type="button"
             variant={canRelease && acknowledged ? 'primary' : 'outline'}
             size="sm"
-            disabled={!canRelease || !acknowledged || isMutating}
+            disabled={
+              !canRelease ||
+              !acknowledged ||
+              isUncertainOrReconciling ||
+              isSettledTerminal
+            }
             isLoading={isMutating && canRelease}
             onClick={() => handleAction('release')}
             leftIcon={<Unlock className="h-3.5 w-3.5" aria-hidden="true" />}
@@ -417,7 +591,12 @@ export function BackendEscrowPanel({
             type="button"
             variant="outline"
             size="sm"
-            disabled={!canRefund || !acknowledged || isMutating}
+            disabled={
+              !canRefund ||
+              !acknowledged ||
+              isUncertainOrReconciling ||
+              isSettledTerminal
+            }
             isLoading={isMutating && canRefund}
             onClick={() => handleAction('refund')}
             leftIcon={<RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />}

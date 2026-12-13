@@ -111,14 +111,25 @@ export interface EscrowFilterState {
   sortBy: 'updated_desc' | 'updated_asc' | 'amount_desc' | 'amount_asc'
 }
 
+export type EscrowPendingStage = 'lock' | 'settlement' | 'reconciliation'
+
 export interface ContractEscrowSummary {
+  winnerQuotationId: string | null
+  frozenBidSet: string | null
+  proofRef: string | null
+  escrowOutputIndex: number | null
+  lastVerifiedAt: string | null
   escrowId: string | null
   contractId: string
   tenderId: string | null
   status: BackendEscrowStatus
   operationState: BackendEscrowOperationState
+  pendingStage: EscrowPendingStage | null
   amountLovelace: number
   amountAdaDisplay: string
+  escrowDepositLabel: string
+  feesLovelace: number | null
+  feesAdaDisplay: string | null
   contractValueMinor: number | null
   contractValueLkr: number | null
   currency: string
@@ -132,11 +143,18 @@ export interface ContractEscrowSummary {
   isGenuineMidnightAuthorized: boolean
   deadlineAt: string | null
   lockTxId: string | null
+  lockExplorerUrl: string | null
   releaseTxId: string | null
   refundTxId: string | null
+  settlementKind: 'release' | 'refund' | null
+  settlementTxId: string | null
+  settlementAt: string | null
+  settlementExplorerUrl: string | null
   activeTxId: string | null
   explorerUrl: string | null
   confirmations: number | null
+  minimumConfirmationsRequired: number
+  hasRequiredSettlementConfirmations: boolean
   canLock: boolean
   canRelease: boolean
   canRefund: boolean

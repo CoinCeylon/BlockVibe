@@ -161,14 +161,33 @@ export function useContractEscrow(options: UseContractEscrowOptions = {}) {
       operation: EscrowOperationKind,
       acknowledged: boolean,
     ): Promise<boolean> => {
+      const currentSummary =
+        fetchState?.scopeKey === currentScopeKey ? fetchState.summary : null
+
       if (
         !integrationMode ||
         !canQueryEscrow ||
         !contractId ||
         !currentScopeKey ||
         actionInFlightRef.current ||
-        isMutating
+        isMutating ||
+        isReloading
       ) {
+        return false
+      }
+
+      if (
+        currentSummary &&
+        (currentSummary.status === 'PENDING' ||
+          currentSummary.operationState === 'PENDING' ||
+          currentSummary.isReconciliationRequired ||
+          currentSummary.isSpentUnverified ||
+          currentSummary.status === 'RELEASED' ||
+          currentSummary.status === 'REFUNDED')
+      ) {
+        setActionError(
+          'Escrow action blocked: refresh GET status or respect completed/reconciliation state before acting.',
+        )
         return false
       }
 
@@ -214,6 +233,14 @@ export function useContractEscrow(options: UseContractEscrowOptions = {}) {
             message:
               'Escrow operation entered RECONCILIATION_REQUIRED. Refresh GET status rather than repeating POST requests.',
           })
+        } else if (
+          (next.status === 'RELEASED' || next.status === 'REFUNDED') &&
+          !next.isSettlementSuccess
+        ) {
+          setEscrowNotice({
+            type: 'warning',
+            message: `Escrow status reported "${next.status}" without verified backend settlement evidence and minimum ${next.minimumConfirmationsRequired} confirmations (reported: ${next.confirmations ?? 0}). Refresh GET status to confirm.`,
+          })
         } else if (next.status === 'LOCKED' && next.operationState === 'COMPLETED') {
           setEscrowNotice({
             type: 'success',
@@ -248,8 +275,10 @@ export function useContractEscrow(options: UseContractEscrowOptions = {}) {
       canQueryEscrow,
       contractId,
       currentScopeKey,
+      fetchState,
       integrationMode,
       isMutating,
+      isReloading,
       reloadEscrowStatus,
     ],
   )

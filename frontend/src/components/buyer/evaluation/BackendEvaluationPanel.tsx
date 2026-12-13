@@ -73,7 +73,7 @@ const EVALUATION_STATUS_META: Record<
     label: 'Evaluation Failed',
     variant: 'red',
     description:
-      'The backend evaluation run reported FAILED. Inspect details or retry evaluation against the expected frozen_bid_set.',
+      'The backend evaluation run reported FAILED. Refresh status and request backend review before any further evaluation.',
   },
 }
 
@@ -93,18 +93,19 @@ export function BackendEvaluationPanel({
 }: BackendEvaluationPanelProps) {
   const status: BackendEvaluationStatus = summary?.status ?? 'NOT_STARTED'
   const meta = EVALUATION_STATUS_META[status]
-  const effectiveFrozenSet =
-    summary?.frozenBidSet ??
-    frozenBidSetCommitment ??
-    tender?.frozenBidSet ??
-    null
+  const effectiveFrozenSet = summary?.frozenBidSet ?? null
+  const expectedFrozenSet = frozenBidSetCommitment ?? tender?.frozenBidSet ?? null
   const canTriggerEvaluate =
     isEndpointEnabled &&
     Boolean(tender?.id) &&
-    Boolean(effectiveFrozenSet) &&
+    summary?.tenderId === tender?.id &&
+    summary?.canEvaluate === true &&
+    /^[0-9a-f]{64}$/.test(effectiveFrozenSet ?? '') &&
+    (expectedFrozenSet === null || expectedFrozenSet === effectiveFrozenSet) &&
+    !statusError &&
     !isLoadingStatus &&
     !isRunningEvaluation &&
-    (status === 'NOT_STARTED' || status === 'FAILED')
+    status === 'NOT_STARTED'
 
   return (
     <Card variant="default" padding="lg">
@@ -113,7 +114,7 @@ export function BackendEvaluationPanel({
           <div className="flex items-center gap-2">
             <Scale className="h-4.5 w-4.5 text-[#059669]" aria-hidden="true" />
             <CardHeader className="mb-0">
-              <CardTitle>Backend Evaluation Engine (Proposed API)</CardTitle>
+              <CardTitle>Backend Evaluation Engine</CardTitle>
             </CardHeader>
           </div>
 
@@ -263,8 +264,8 @@ export function BackendEvaluationPanel({
           >
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
             <span>
-              Backend evaluation run entered FAILED state. Review server error
-              or retry with the verified <span className="font-mono">frozen_bid_set</span>.
+              Backend evaluation entered FAILED state. Refresh status and request
+              backend review. Do not repeat the evaluation POST.
             </span>
           </div>
         )}
@@ -281,7 +282,7 @@ export function BackendEvaluationPanel({
             <dd className="mt-0.5 font-mono font-medium text-[#0F172A]">
               {summary
                 ? `${summary.evaluationMethod} · ${summary.algorithmVersion}`
-                : 'lowest_price_eligible · draft-1'}
+                : 'Not recorded'}
             </dd>
           </div>
           <div>
@@ -332,6 +333,12 @@ export function BackendEvaluationPanel({
           </span>
         </div>
 
+        {summary?.evaluationBlockReason && (
+          <p className="text-xs text-[#64748B]">
+            {summary.evaluationBlockReason}
+          </p>
+        )}
+
         <div className="flex flex-wrap items-center gap-2 pt-1">
           <Button
             type="button"
@@ -340,7 +347,7 @@ export function BackendEvaluationPanel({
             disabled={!canTriggerEvaluate}
             isLoading={isRunningEvaluation}
             onClick={() => {
-              if (effectiveFrozenSet) {
+              if (canTriggerEvaluate && effectiveFrozenSet) {
                 onRunEvaluation(effectiveFrozenSet)
               }
             }}
@@ -348,17 +355,17 @@ export function BackendEvaluationPanel({
           >
             {isEndpointEnabled
               ? status === 'FAILED'
-                ? 'Retry Backend Evaluation'
+                ? 'Backend Review Required'
                 : 'Run Backend Evaluation'
               : 'Run Backend Evaluation (Disabled: VITE_ENABLE_TENDER_EVALUATION=false)'}
           </Button>
           <Button type="button" variant="outline" size="sm" disabled>
             {summary?.hasEligibleWinner
-              ? 'Confirm Contract Award (Pending API)'
+              ? 'Contract Award (Separate Step)'
               : 'No Eligible Winner — Award Disabled'}
           </Button>
           <Button type="button" variant="outline" size="sm" disabled>
-            Initialize Cardano Escrow (Pending API)
+            Cardano Escrow (Separate Step)
           </Button>
         </div>
       </div>

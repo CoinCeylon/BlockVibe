@@ -4,7 +4,6 @@ import path from 'node:path'
 import { afterEach, describe, it } from 'node:test'
 import type { AxiosAdapter, InternalAxiosRequestConfig } from 'axios'
 import { MODULE_CONTRACTS } from '../src/config/moduleContracts'
-import { INITIAL_MOCK_TENDERS } from '../src/data/mockTenders'
 import { isAppApiError } from '../src/services/api/apiErrors'
 import { authSession } from '../src/services/api/authSession'
 import { createApiClient } from '../src/services/api/httpClientCore'
@@ -22,7 +21,22 @@ import {
   shouldRefreshTenderVerificationAfterError,
 } from '../src/utils/tenderVerification'
 
-const FT001 = INITIAL_MOCK_TENDERS.find((t) => t.reference === 'FT-2026-001')!
+const TENDER_ID = '10000000-0000-4000-8000-000000000001'
+const EVALUATION_ID = '10000000-0000-4000-8000-000000000002'
+const VERIFICATION_ID = '10000000-0000-4000-8000-000000000003'
+const WINNER_ID = '10000000-0000-4000-8000-000000000004'
+const OTHER_EVALUATION_ID = '10000000-0000-4000-8000-000000000005'
+const FROZEN_SET = 'a'.repeat(64)
+const OTHER_FROZEN_SET = 'b'.repeat(64)
+const RULE_COMMITMENT = 'c'.repeat(64)
+const ATTESTATION_DIGEST = 'd'.repeat(64)
+
+const buyerOptions = {
+  isEndpointEnabled: true,
+  activeRole: 'buyer' as const,
+  expectedEvaluationId: EVALUATION_ID,
+  expectedFrozenBidSet: FROZEN_SET,
+}
 
 interface RecordedVerificationRequest {
   method: string
@@ -115,16 +129,16 @@ function buildVerificationDto(
   overrides: Partial<TenderVerificationResponseDto> = {},
 ): TenderVerificationResponseDto {
   return {
-    verification_id: 'ver-uuid-001',
-    evaluation_id: 'eval-uuid-001',
-    tender_id: FT001.id,
+    verification_id: VERIFICATION_ID,
+    evaluation_id: EVALUATION_ID,
+    tender_id: TENDER_ID,
     status: 'VERIFIED',
     verification_source: 'MIDNIGHT',
     proof_ref: 'midnight_proof_ref_abc123',
-    rule_commitment: 'rule_commit_001',
-    frozen_bid_set: 'frozen_set_xyz789',
-    eligibility_attestation_digest: 'elig_digest_987',
-    winner_quotation_id: 'quot-b',
+    rule_commitment: RULE_COMMITMENT,
+    frozen_bid_set: FROZEN_SET,
+    eligibility_attestation_digest: ATTESTATION_DIGEST,
+    winner_quotation_id: WINNER_ID,
     selection_status: 'WINNER_SELECTED',
     bid_count: 3,
     circuit_version: 'compact-v1.0.0',
@@ -137,6 +151,26 @@ function buildVerificationDto(
   }
 }
 
+
+function buildNotStartedDto(
+  overrides: Partial<TenderVerificationResponseDto> = {},
+): TenderVerificationResponseDto {
+  return buildVerificationDto({
+    status: 'NOT_STARTED',
+    verification_id: null,
+    proof_ref: null,
+    eligibility_attestation_digest: null,
+    winner_quotation_id: null,
+    selection_status: null,
+    circuit_version: null,
+    network: null,
+    midnight_tx_id: null,
+    generated_at: null,
+    verified_at: null,
+    ...overrides,
+  })
+}
+
 afterEach(() => {
   authSession.clearSession()
 })
@@ -144,26 +178,26 @@ afterEach(() => {
 describe('Tender-Level Midnight Verification Contracts, States & Source Isolation', () => {
   it('maps strictly { expected_evaluation_id, expected_frozen_bid_set } and documents VITE_ENABLE_MIDNIGHT_VERIFICATION=false', () => {
     const req = mapTriggerTenderVerificationRequest({
-      expectedEvaluationId: ' eval-uuid-001 ',
-      expectedFrozenBidSet: ' frozen_set_xyz789 ',
+      expectedEvaluationId: ` ${EVALUATION_ID} `,
+      expectedFrozenBidSet: ` ${FROZEN_SET} `,
     })
     assert.deepEqual(req, {
-      expected_evaluation_id: 'eval-uuid-001',
-      expected_frozen_bid_set: 'frozen_set_xyz789',
+      expected_evaluation_id: EVALUATION_ID,
+      expected_frozen_bid_set: FROZEN_SET,
     })
 
     assert.throws(
       () =>
         mapTriggerTenderVerificationRequest({
           expectedEvaluationId: '',
-          expectedFrozenBidSet: 'frozen_set_xyz789',
+          expectedFrozenBidSet: FROZEN_SET,
         }),
       /expected_evaluation_id/i,
     )
     assert.throws(
       () =>
         mapTriggerTenderVerificationRequest({
-          expectedEvaluationId: 'eval-uuid-001',
+          expectedEvaluationId: EVALUATION_ID,
           expectedFrozenBidSet: null,
         }),
       /expected_frozen_bid_set/i,
@@ -193,14 +227,16 @@ describe('Tender-Level Midnight Verification Contracts, States & Source Isolatio
     const generated = mapTenderVerificationDtoToSummary(
       buildVerificationDto({
         status: 'GENERATED',
+        winner_quotation_id: null,
+        selection_status: null,
         verified_at: null,
         midnight_tx_id: null,
       }),
       {
         isEndpointEnabled: true,
         activeRole: 'buyer',
-        expectedEvaluationId: 'eval-uuid-001',
-        expectedFrozenBidSet: 'frozen_set_xyz789',
+        expectedEvaluationId: EVALUATION_ID,
+        expectedFrozenBidSet: FROZEN_SET,
       },
     )
     assert.equal(generated.status, 'GENERATED')
@@ -209,6 +245,9 @@ describe('Tender-Level Midnight Verification Contracts, States & Source Isolatio
     assert.equal(generated.isGenuineMidnightVerified, false)
     assert.equal(generated.verifiedAt, null)
     assert.equal(generated.midnightTxId, null)
+    assert.equal(generated.canVerify, true)
+    assert.equal(generated.winnerQuotationId, null)
+    assert.equal(generated.selectionStatus, null)
     assert.equal(generated.canAward, false)
     assert.equal(generated.canInitializeEscrow, false)
     assert.match(generated.statusSummaryLabel, /Not Verified Yet/i)
@@ -223,7 +262,7 @@ describe('Tender-Level Midnight Verification Contracts, States & Source Isolatio
         buildVerificationDto({
           verification_id: null,
           status,
-          verification_source: null,
+          verification_source: 'MIDNIGHT',
           proof_ref: null,
           rule_commitment: null,
           frozen_bid_set: null,
@@ -232,7 +271,7 @@ describe('Tender-Level Midnight Verification Contracts, States & Source Isolatio
             status === 'NOT_APPLICABLE' ? 'should-clear-when-no-eligible' : null,
           selection_status:
             status === 'NOT_APPLICABLE' ? 'NO_ELIGIBLE_BID' : null,
-          bid_count: status === 'NOT_APPLICABLE' ? 2 : null,
+          bid_count: 0,
           circuit_version: null,
           network: null,
           midnight_tx_id: null,
@@ -243,8 +282,8 @@ describe('Tender-Level Midnight Verification Contracts, States & Source Isolatio
         {
           isEndpointEnabled: true,
           activeRole: 'buyer',
-          expectedEvaluationId: 'eval-uuid-001',
-          expectedFrozenBidSet: 'frozen_set_xyz789',
+          expectedEvaluationId: EVALUATION_ID,
+          expectedFrozenBidSet: FROZEN_SET,
         },
       )
 
@@ -256,18 +295,13 @@ describe('Tender-Level Midnight Verification Contracts, States & Source Isolatio
       assert.equal(summary.isGenuineMidnightVerified, false)
       assert.equal(summary.canAward, false)
       assert.equal(summary.canInitializeEscrow, false)
-      assert.equal(
-        summary.canVerify,
-        status === 'NOT_STARTED' || status === 'FAILED',
-      )
-      if (status === 'NOT_APPLICABLE') {
-        assert.equal(summary.selectionStatus, 'NO_ELIGIBLE_BID')
-        assert.equal(summary.winnerQuotationId, null)
-      }
+      assert.equal(summary.canVerify, false)
+      assert.equal(summary.selectionStatus, null)
+      assert.equal(summary.winnerQuotationId, null)
     }
   })
 
-  it('distinguishes DEMO authorization from genuine Midnight verification and supports separate selection_status', () => {
+  it('distinguishes local DEMO simulation from genuine Midnight verification and supports separate selection_status', () => {
     assert.equal(isDemoVerificationSource('DEMO'), true)
     assert.equal(isDemoVerificationSource('MIDNIGHT'), false)
 
@@ -275,13 +309,14 @@ describe('Tender-Level Midnight Verification Contracts, States & Source Isolatio
       buildVerificationDto({
         status: 'VERIFIED',
         verification_source: 'DEMO',
+        proof_ref: null,
+        midnight_tx_id: null,
         selection_status: 'WINNER_SELECTED',
       }),
       {
-        isEndpointEnabled: true,
-        activeRole: 'buyer',
-        expectedEvaluationId: 'eval-uuid-001',
-        expectedFrozenBidSet: 'frozen_set_xyz789',
+        ...buyerOptions,
+        isSimulated: true,
+        isEndpointEnabled: false,
       },
     )
 
@@ -290,7 +325,7 @@ describe('Tender-Level Midnight Verification Contracts, States & Source Isolatio
     assert.equal(demoVerified.isVerified, true)
     assert.equal(demoVerified.isDemoAuthorized, true)
     assert.equal(demoVerified.isGenuineMidnightVerified, false)
-    assert.match(demoVerified.statusSummaryLabel, /DEMO Authorized/i)
+    assert.match(demoVerified.statusSummaryLabel, /DEMO Simulation/i)
 
     const genuineMidnight = mapTenderVerificationDtoToSummary(
       buildVerificationDto({
@@ -302,8 +337,8 @@ describe('Tender-Level Midnight Verification Contracts, States & Source Isolatio
       {
         isEndpointEnabled: true,
         activeRole: 'buyer',
-        expectedEvaluationId: 'eval-uuid-001',
-        expectedFrozenBidSet: 'frozen_set_xyz789',
+        expectedEvaluationId: EVALUATION_ID,
+        expectedFrozenBidSet: FROZEN_SET,
       },
     )
 
@@ -321,14 +356,14 @@ describe('Tender-Level Midnight Verification Contracts, States & Source Isolatio
       buildVerificationDto({
         status: 'VERIFIED',
         verification_source: 'MIDNIGHT',
-        evaluation_id: 'eval-old-000',
-        frozen_bid_set: 'frozen_old_000',
+        evaluation_id: OTHER_EVALUATION_ID,
+        frozen_bid_set: OTHER_FROZEN_SET,
       }),
       {
         isEndpointEnabled: true,
         activeRole: 'buyer',
-        expectedEvaluationId: 'eval-uuid-001',
-        expectedFrozenBidSet: 'frozen_set_xyz789',
+        expectedEvaluationId: EVALUATION_ID,
+        expectedFrozenBidSet: FROZEN_SET,
       },
     )
 
@@ -342,12 +377,12 @@ describe('Tender-Level Midnight Verification Contracts, States & Source Isolatio
     )
 
     const flagDisabled = mapTenderVerificationDtoToSummary(
-      buildVerificationDto({ status: 'NOT_STARTED' }),
+      buildNotStartedDto(),
       {
         isEndpointEnabled: false,
         activeRole: 'buyer',
-        expectedEvaluationId: 'eval-uuid-001',
-        expectedFrozenBidSet: 'frozen_set_xyz789',
+        expectedEvaluationId: EVALUATION_ID,
+        expectedFrozenBidSet: FROZEN_SET,
       },
     )
     assert.equal(flagDisabled.canVerify, false)
@@ -355,6 +390,141 @@ describe('Tender-Level Midnight Verification Contracts, States & Source Isolatio
       flagDisabled.verificationBlockReason ?? '',
       /VITE_ENABLE_MIDNIGHT_VERIFICATION=false/,
     )
+  })
+
+  it('rejects malformed UUIDs and noncanonical frozen commitments', () => {
+    for (const invalidId of ['eval-uuid-001', 'not-a-uuid']) {
+      assert.throws(
+        () => mapTriggerTenderVerificationRequest({
+          expectedEvaluationId: invalidId,
+          expectedFrozenBidSet: FROZEN_SET,
+        }),
+        /expected_evaluation_id/i,
+      )
+    }
+
+    for (const invalidHash of [
+      'a'.repeat(63),
+      'a'.repeat(65),
+      'A'.repeat(64),
+      'g'.repeat(64),
+    ]) {
+      assert.throws(
+        () => mapTriggerTenderVerificationRequest({
+          expectedEvaluationId: EVALUATION_ID,
+          expectedFrozenBidSet: invalidHash,
+        }),
+        /expected_frozen_bid_set/i,
+      )
+    }
+  })
+
+  it('allows only a matching authoritative NOT_STARTED record with accepted bids', () => {
+    const ready = buildNotStartedDto()
+    assert.equal(mapTenderVerificationDtoToSummary(ready, buyerOptions).canVerify, true)
+
+    const blockedRecords: Partial<TenderVerificationResponseDto>[] = [
+      { evaluation_id: null },
+      { frozen_bid_set: null },
+      { evaluation_id: OTHER_EVALUATION_ID },
+      { frozen_bid_set: OTHER_FROZEN_SET },
+      { bid_count: 0 },
+      { bid_count: 6 },
+      { verification_source: 'DEMO' },
+      { verification_source: 'UNKNOWN' },
+      { status: 'PENDING' },
+      { status: 'FAILED' },
+      { status: 'NOT_APPLICABLE' },
+      { error_code: 'PROVER_TIMEOUT' },
+    ]
+    for (const overrides of blockedRecords) {
+      const result = mapTenderVerificationDtoToSummary(
+        buildNotStartedDto(overrides),
+        buyerOptions,
+      )
+      assert.equal(result.canVerify, false, JSON.stringify(overrides))
+    }
+
+    assert.equal(mapTenderVerificationDtoToSummary(ready, {
+      ...buyerOptions,
+      activeRole: 'supplier',
+    }).canVerify, false)
+    assert.equal(mapTenderVerificationDtoToSummary(ready, {
+      ...buyerOptions,
+      isLoadingStatus: true,
+    }).canVerify, false)
+    assert.equal(mapTenderVerificationDtoToSummary(ready, {
+      ...buyerOptions,
+      expectedFrozenBidSet: null,
+    }).canVerify, false)
+  })
+
+  it('blocks incomplete GENERATED records and withholds unverified selection', () => {
+    const generated = buildVerificationDto({
+      status: 'GENERATED',
+      verified_at: null,
+    })
+    const resumable = mapTenderVerificationDtoToSummary(generated, buyerOptions)
+    assert.equal(resumable.canVerify, true)
+    assert.equal(resumable.isVerified, false)
+    assert.equal(resumable.winnerQuotationId, null)
+    assert.equal(resumable.selectionStatus, null)
+
+    for (const overrides of [
+      { proof_ref: null },
+      { verification_id: null },
+      { eligibility_attestation_digest: null },
+      { circuit_version: null },
+      { generated_at: null },
+    ]) {
+      assert.equal(mapTenderVerificationDtoToSummary(
+        { ...generated, ...overrides },
+        buyerOptions,
+      ).canVerify, false, JSON.stringify(overrides))
+    }
+  })
+
+  it('does not trust VERIFIED alone or accept backend DEMO as a proof', () => {
+    const verified = mapTenderVerificationDtoToSummary(
+      buildVerificationDto(),
+      buyerOptions,
+    )
+    assert.equal(verified.isGenuineMidnightVerified, true)
+    assert.equal(verified.winnerQuotationId, WINNER_ID)
+    assert.equal(verified.canVerify, false)
+    assert.equal(verified.canAward, false)
+    assert.equal(verified.canInitializeEscrow, false)
+
+    const invalidEvidence: Partial<TenderVerificationResponseDto>[] = [
+      { verification_source: 'DEMO' },
+      { verification_source: 'UNKNOWN' },
+      { verification_source: null },
+      { verification_id: null },
+      { proof_ref: null },
+      { rule_commitment: null },
+      { eligibility_attestation_digest: null },
+      { network: null },
+      { circuit_version: null },
+      { verified_at: null },
+      { verified_at: '2026-12-12T07:00:00+00:00' },
+      { winner_quotation_id: null },
+      { selection_status: 'NO_ELIGIBLE_BID' },
+      { frozen_bid_set: null },
+      { error_code: 'PROVER_TIMEOUT' },
+    ]
+    for (const overrides of invalidEvidence) {
+      const summary = mapTenderVerificationDtoToSummary(
+        buildVerificationDto(overrides),
+        buyerOptions,
+      )
+      assert.equal(summary.isVerified, false, JSON.stringify(overrides))
+      assert.equal(summary.isGenuineMidnightVerified, false)
+      assert.equal(summary.isDemoAuthorized, false)
+      assert.equal(summary.winnerQuotationId, null)
+      assert.equal(summary.selectionStatus, null)
+      assert.equal(summary.canAward, false)
+      assert.equal(summary.canInitializeEscrow, false)
+    }
   })
 })
 
@@ -382,43 +552,38 @@ describe('Tender-Level Midnight Verification Mocked API Transport & 409/503 Reco
       if (req.method === 'GET') {
         return {
           status: 200,
-          data: buildVerificationDto({
-            status: 'NOT_STARTED',
-            verification_id: null,
-            proof_ref: null,
-            midnight_tx_id: null,
-            generated_at: null,
-            verified_at: null,
-          }),
+          data: buildNotStartedDto(),
         }
       }
       return {
         status: 200,
         data: buildVerificationDto({
           status: 'GENERATED',
+          winner_quotation_id: null,
+          selection_status: null,
           verified_at: null,
           midnight_tx_id: null,
         }),
       }
     })
 
-    const initial = await api.getTenderVerification('tender-uuid-1')
+    const initial = await api.getTenderVerification(TENDER_ID)
     assert.equal(initial.status, 'NOT_STARTED')
     assert.equal(recorded[0].method, 'GET')
-    assert.equal(recorded[0].url, '/tenders/tender-uuid-1/verification')
+    assert.equal(recorded[0].url, `/tenders/${TENDER_ID}/verification`)
     assert.equal(recorded[0].headers.authorization, 'Bearer buyer-token-xyz')
     assert.equal(recorded[0].headers['x-organization-id'], 'buyer-org-uuid')
 
-    const triggered = await api.triggerTenderVerification('tender-uuid-1', {
-      expected_evaluation_id: 'eval-uuid-001',
-      expected_frozen_bid_set: 'frozen_set_xyz789',
+    const triggered = await api.triggerTenderVerification(TENDER_ID, {
+      expected_evaluation_id: EVALUATION_ID,
+      expected_frozen_bid_set: FROZEN_SET,
     })
     assert.equal(triggered.status, 'GENERATED')
     assert.equal(recorded[1].method, 'POST')
-    assert.equal(recorded[1].url, '/tenders/tender-uuid-1/verification')
+    assert.equal(recorded[1].url, `/tenders/${TENDER_ID}/verification`)
     assert.deepEqual(recorded[1].data, {
-      expected_evaluation_id: 'eval-uuid-001',
-      expected_frozen_bid_set: 'frozen_set_xyz789',
+      expected_evaluation_id: EVALUATION_ID,
+      expected_frozen_bid_set: FROZEN_SET,
     })
     assert.equal(recorded[1].timeout, TENDER_VERIFICATION_REQUEST_TIMEOUT_MS)
   })
@@ -460,9 +625,9 @@ describe('Tender-Level Midnight Verification Mocked API Transport & 409/503 Reco
 
     let conflictErr: unknown
     try {
-      await api.triggerTenderVerification('tender-uuid-1', {
-        expected_evaluation_id: 'eval-uuid-001',
-        expected_frozen_bid_set: 'stale_frozen_set',
+      await api.triggerTenderVerification(TENDER_ID, {
+        expected_evaluation_id: EVALUATION_ID,
+        expected_frozen_bid_set: OTHER_FROZEN_SET,
       })
     } catch (err) {
       conflictErr = err
@@ -476,16 +641,16 @@ describe('Tender-Level Midnight Verification Mocked API Transport & 409/503 Reco
     )
     assert.equal(recorded.length, 1)
 
-    const refreshed = await api.getTenderVerification('tender-uuid-1')
+    const refreshed = await api.getTenderVerification(TENDER_ID)
     assert.equal(refreshed.status, 'FAILED')
     assert.equal(refreshed.error_code, 'COMMITMENT_MISMATCH')
     assert.equal(recorded.length, 2)
 
     let outageErr: unknown
     try {
-      await api.triggerTenderVerification('tender-uuid-1', {
-        expected_evaluation_id: 'eval-uuid-001',
-        expected_frozen_bid_set: 'frozen_set_xyz789',
+      await api.triggerTenderVerification(TENDER_ID, {
+        expected_evaluation_id: EVALUATION_ID,
+        expected_frozen_bid_set: FROZEN_SET,
       })
     } catch (err) {
       outageErr = err
@@ -498,5 +663,10 @@ describe('Tender-Level Midnight Verification Mocked API Transport & 409/503 Reco
       /HTTP 503/,
     )
     assert.equal(recorded.length, 3)
+
+    await api.getTenderVerification(TENDER_ID)
+    assert.deepEqual(recorded.map((request) => request.method), [
+      'POST', 'GET', 'POST', 'GET',
+    ])
   })
 })

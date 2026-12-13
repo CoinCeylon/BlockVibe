@@ -10,28 +10,34 @@ import type {
 } from '../../types/wallet'
 
 /**
- * Cardano Wallet Adapter:
- * - Browser CIP-30 wallet detection (`window.cardano`) & Preprod network checks are active
- *   without requiring external SDK packages yet.
- * - Simulated Demo Wallet is explicitly disallowed in Integration Mode.
+ * Cardano Adapter Boundary:
+ * - Escrow operations are backend-orchestrated (no browser wallet connections or
+ *   direct frontend Cardano RPC/node service calls in Integration Mode).
+ * - Demo Wallet simulation is restricted strictly to offline Demo Mode.
  */
 export const cardanoAdapter = {
   async detectWallets(): Promise<DetectedWalletInfo[]> {
-    const wallets = await walletService.detectWallets()
     if (isIntegrationMode()) {
-      return wallets.filter((w) => w.mode === 'cip30')
+      return []
     }
-    return wallets
+    const wallets = await walletService.detectWallets()
+    return wallets.filter((w) => w.mode === 'demo')
   },
 
   async connectWallet(
     providerId: WalletProviderId,
     options?: WalletConnectOptions,
   ): Promise<ConnectedWalletState> {
-    if (isIntegrationMode() && providerId === 'demo') {
+    if (isIntegrationMode()) {
       throw createModuleNotConfiguredError(
         'cardano',
-        'Demo Wallet is disabled in Integration Mode. Connect a Cardano Preprod Testnet CIP-30 wallet instead.',
+        'Browser wallet connections and direct Cardano service calls are disabled. Cardano Preprod escrow transitions are strictly backend-orchestrated.',
+      )
+    }
+    if (providerId !== 'demo') {
+      throw createModuleNotConfiguredError(
+        'cardano',
+        'CIP-30 browser wallet connections are disabled; use FairTender Demo Wallet in Demo Mode or backend-orchestrated escrow in Integration Mode.',
       )
     }
     return walletService.connectWallet(providerId, options)
