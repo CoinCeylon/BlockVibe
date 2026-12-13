@@ -1,4 +1,4 @@
-﻿
+
 from fastapi import FastAPI, HTTPException
 from sqlalchemy.exc import SQLAlchemyError
 from app.api.auth import router as auth_router
@@ -62,6 +62,9 @@ app.include_router(quotations_router)
 app.include_router(documents_router)
 app.include_router(extractions_router)
 app.include_router(tenders_router)
+
+from app.api.lifecycle import router as lifecycle_router
+app.include_router(lifecycle_router)
 
 @app.get("/")
 def root():

@@ -454,3 +454,54 @@ def publish_tender_endpoint(
         }
 
         raise
+
+
+# ==================================================
+# BUYER TENDER CLOSURE
+# ==================================================
+from app.schemas.closure import TenderCloseRequest, ClosureStatusResponse
+from app.services.closure_service import (
+    get_closure_status, validate_close_request, dispatch_closure,
+)
+
+
+@router.get("/{tender_id}/closure", response_model=ClosureStatusResponse)
+def get_closure_endpoint(
+    tender_id: UUID, response: Response,
+    context: OrganizationContext = Depends(require_buyer),
+    db: Session = Depends(get_db),
+):
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        return get_closure_status(db, context, tender_id)
+    except HTTPException as exc:
+        exc.headers = {**(exc.headers or {}), "Cache-Control": "no-store"}
+        raise
+
+
+@router.post("/{tender_id}/close", response_model=ClosureStatusResponse)
+def close_tender_endpoint(
+    tender_id: UUID, request: TenderCloseRequest, response: Response,
+    context: OrganizationContext = Depends(require_buyer),
+    auth_db: Session = Depends(get_db),
+):
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        current = get_closure_status(auth_db, context, tender_id)
+        validate_close_request(current, request.expected_rule_version)
+        if current.closure_state in ("CLOSED", "NO_BIDS"):
+            return current
+    except HTTPException as exc:
+        exc.headers = {**(exc.headers or {}), "Cache-Control": "no-store"}
+        raise
+    finally:
+        auth_db.close()
+    try:
+        return asyncio.run(dispatch_closure(context, tender_id, request.expected_rule_version))
+    except CardanoError as exc:
+        if exc.requires_reconciliation:
+            raise publication_http_error(409, "Blockchain operation requires reconciliation. Refresh closure status.") from None
+        raise publication_http_error(503, "Cardano operation unavailable. Refresh closure status.") from None
+    except HTTPException as exc:
+        exc.headers = {**(exc.headers or {}), "Cache-Control": "no-store"}
+        raise

@@ -107,6 +107,7 @@ from app.services.bid_submission import get_submission_status
 from contextlib import contextmanager
 
 from app.services.frozen_prepare import prepare_frozen_set
+from app.services.closure_service import get_closure_status
 from app.services.frozen_execution import (
     read_frozen_execution, claim_frozen, record_frozen_transaction, finalize_frozen,
 )
@@ -203,6 +204,11 @@ def simulated_deadline(db, tender_id):
             "tender_closure",
             "frozen_prepare",
             "frozen_execution",
+            "closure_service",
+            "evaluation_service",
+            "demo_lifecycle",
+            "escrow_service",
+            "midnight_service",
             "bid_submission",
         ):
 
@@ -1034,6 +1040,16 @@ def run_tests(expire_only=False):
                             and api_status.confirmations == 2,
                         )
 
+                    with simulated_deadline(db, test_tender_id):
+                        ready_status = get_closure_status(db, buyer, test_tender_id)
+                        verify(
+                            "Read-only closure status ready without expiration",
+                            ready_status.closure_state == "READY"
+                            and ready_status.accepted_bid_count == (0 if expire_only else 1)
+                            and db.get(BlockchainOperation, prepared.operation_id).state
+                            == ("PENDING" if expire_only else "COMPLETED"),
+                        )
+
                     frozen = prepare_after_deadline(
                         db,
                         buyer,
@@ -1192,6 +1208,13 @@ def run_tests(expire_only=False):
 
                         with simulated_deadline(db, test_tender_id):
 
+                            status = get_closure_status(db, buyer, test_tender_id)
+                            verify(
+                                "Pending closure status exposes commitment only",
+                                status.closure_state == "PENDING"
+                                and status.frozen_bid_set == frozen.commitment
+                                and status.cardano_tx_id is None,
+                            )
                             loaded, transaction_id = read_frozen_execution(
                                 db, buyer, test_tender_id, 1
                             )
@@ -1245,6 +1268,23 @@ def run_tests(expire_only=False):
                                 and operation.state == "COMPLETED"
                                 and operation.cardano_tx_id == frozen_tx,
                             )
+
+                    with simulated_deadline(db, test_tender_id):
+                        status = get_closure_status(db, buyer, test_tender_id)
+                        verify(
+                            "Terminal closure status matches persisted evidence",
+                            status.closure_state == ("NO_BIDS" if expire_only else "CLOSED")
+                            and status.accepted_bid_count == (0 if expire_only else 1)
+                            and status.cardano_tx_id == (None if expire_only else frozen_tx),
+                        )
+
+                    with simulated_deadline(db, test_tender_id):
+                        import runpy
+                        scenario = runpy.run_path(
+                            str(Path(__file__).with_name("lifecycle_db_scenario.py"))
+                        )["run_lifecycle_checks"]
+                        scenario(db, buyer, supplier, test_tender_id, test_quotation_id,
+                                 frozen, expire_only, verify, expect_http_error)
 
             finally:
 
@@ -1344,7 +1384,7 @@ def run_tests(expire_only=False):
         not root.exists(),
     )
 
-    assert passed == (29 if expire_only else 43)
+    assert passed == (33 if expire_only else 63)
 
     print()
     print("=" * 70)

@@ -146,6 +146,7 @@ def lock_closure_snapshot(
     expected_rule_version: int,
     *,
     existing_frozen_anchor_id: UUID | None = None,
+    expire_reservations: bool = True,
 ) -> ClosureSnapshot:
 
     """
@@ -426,16 +427,21 @@ def lock_closure_snapshot(
             if existing_frozen_anchor_id is not None:
                 conflict("New unresolved reservation after freezing.")
 
-            expire_unclaimed_reservation(
-                db,
-                context,
-                tender,
-                quotation,
-                record,
-                anchor,
-                operation,
-                now=now,
-            )
+            if expire_reservations:
+                expire_unclaimed_reservation(
+                    db,
+                    context,
+                    tender,
+                    quotation,
+                    record,
+                    anchor,
+                    operation,
+                    now=now,
+                )
+            else:
+                validate_expirable_reservation(
+                    tender, quotation, record, anchor, operation, now=now,
+                )
 
         else:
 
