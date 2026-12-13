@@ -67,13 +67,13 @@ const VERIFICATION_STATUS_META: Record<
     label: 'Verified',
     variant: 'emerald',
     description:
-      'Verification record reached VERIFIED status. Inspect verification_source to confirm genuine Midnight proof vs DEMO authorization.',
+      'The verification record reports VERIFIED. Genuine Midnight status requires consistent backend proof evidence; Demo simulation is not genuine proof.',
   },
   FAILED: {
     label: 'Verification Failed',
     variant: 'red',
     description:
-      'Verification entered FAILED state or detected a commitment mismatch. Inspect error_code and refresh before retrying.',
+      'Verification failed. Refresh status and request backend review; do not retry proof generation.',
   },
   NOT_APPLICABLE: {
     label: 'Not Applicable',
@@ -132,14 +132,25 @@ export function TenderVerificationCard({
     isIntegrationMode &&
     isEndpointEnabled &&
     Boolean(tender?.id) &&
-    Boolean(effectiveEvaluationId) &&
-    Boolean(effectiveFrozenSet) &&
-    !summary?.hasCommitmentMismatch &&
+    summary?.tenderId === tender?.id &&
+    summary?.canVerify === true &&
+    summary.verificationSource === 'MIDNIGHT' &&
+    !summary.isSimulated &&
+    !summary.hasCommitmentMismatch &&
+    Boolean(expectedEvaluationId) &&
+    Boolean(expectedFrozenBidSet) &&
+    summary.evaluationId === expectedEvaluationId &&
+    summary.frozenBidSet === expectedFrozenBidSet &&
+    !statusError &&
     !isLoadingStatus &&
     !isRunningVerification &&
-    (status === 'NOT_STARTED' || status === 'FAILED')
+    (status === 'NOT_STARTED' || status === 'GENERATED')
 
-  const stepIndex = getCompletedStepIndex(status)
+  const isUnconfirmedVerified =
+    isIntegrationMode &&
+    status === 'VERIFIED' &&
+    !summary?.isGenuineMidnightVerified
+  const stepIndex = isUnconfirmedVerified ? -1 : getCompletedStepIndex(status)
 
   return (
     <Card variant="default" padding="lg">
@@ -149,7 +160,7 @@ export function TenderVerificationCard({
             <ShieldCheck className="h-4.5 w-4.5 text-[#059669]" aria-hidden="true" />
             <CardHeader className="mb-0">
               <CardTitle>
-                Tender-Level Midnight Verification (Proposed API)
+                Tender-Level Midnight Verification
               </CardTitle>
             </CardHeader>
           </div>
@@ -163,7 +174,7 @@ export function TenderVerificationCard({
               }
               size="md"
             >
-              Verification: {status}
+              Verification: {isUnconfirmedVerified ? 'Reported VERIFIED (Review Required)' : status}
             </Badge>
             <Badge
               variant={
@@ -175,7 +186,9 @@ export function TenderVerificationCard({
               }
               size="sm"
             >
-              Selection: {summary?.rawSelectionStatus ?? 'Not Recorded'}
+              Selection: {(summary?.isGenuineMidnightVerified || !isIntegrationMode)
+                ? summary?.rawSelectionStatus ?? 'Not Recorded'
+                : 'Not Recorded'}
             </Badge>
             {isIntegrationMode ? (
               <Badge variant={isEndpointEnabled ? 'blue' : 'neutral'} size="sm">
@@ -231,7 +244,7 @@ export function TenderVerificationCard({
                   ) : (
                     <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   )}
-                  <span>{step.label}</span>
+                  <span>{step.label}{!isIntegrationMode ? ' (Demo)' : ''}</span>
                 </div>
               </div>
             )
@@ -274,7 +287,21 @@ export function TenderVerificationCard({
               <span className="font-mono">GENERATED</span> indicates the proof
               artifact was produced, but it has not yet reached{' '}
               <span className="font-mono">VERIFIED</span> confirmation on the
-              Midnight network.
+              Midnight verifier. If the backend permits recovery, use Resume Midnight Verification to verify the existing proof, not generate another one.
+            </span>
+          </div>
+        )}
+
+        {isUnconfirmedVerified && (
+          <div
+            role="alert"
+            className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900"
+          >
+            <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>
+              The backend reported VERIFIED, but consistent proof evidence is
+              unavailable. Refresh the evaluation and verification records or
+              request backend review. Do not treat this as genuine verification.
             </span>
           </div>
         )}
@@ -392,13 +419,19 @@ export function TenderVerificationCard({
           <div>
             <dt className="text-[#64748B]">Selection Status (Separate)</dt>
             <dd className="mt-0.5 font-mono font-medium text-[#0F172A]">
-              {summary?.rawSelectionStatus ?? 'Not recorded (Null)'}
+              {(summary?.isGenuineMidnightVerified || !isIntegrationMode)
+                ? summary?.rawSelectionStatus ?? 'Not recorded (Null)'
+                : 'Not recorded (Null)'}
             </dd>
           </div>
           <div>
-            <dt className="text-[#64748B]">Verified Winner Quotation ID</dt>
+            <dt className="text-[#64748B]">
+              {isIntegrationMode ? 'Verified Winner Quotation ID' : 'Simulated Winner Quotation ID'}
+            </dt>
             <dd className="mt-0.5 font-mono font-medium break-all text-[#0F172A]">
-              {summary?.winnerQuotationId ?? 'None (Null)'}
+              {(summary?.isGenuineMidnightVerified || !isIntegrationMode)
+                ? summary?.winnerQuotationId ?? 'None (Null)'
+                : 'None (Null)'}
             </dd>
           </div>
           <div>
@@ -466,6 +499,12 @@ export function TenderVerificationCard({
           )}
         </dl>
 
+        {isIntegrationMode && !canTriggerVerify && summary?.verificationBlockReason && (
+          <p className="text-xs text-[#64748B]" role="status">
+            {summary.verificationBlockReason}
+          </p>
+        )}
+
         <div className="flex flex-wrap items-center gap-2 pt-1">
           {isIntegrationMode ? (
             <Button
@@ -475,19 +514,21 @@ export function TenderVerificationCard({
               disabled={!canTriggerVerify}
               isLoading={isRunningVerification}
               onClick={() => {
-                if (effectiveEvaluationId && effectiveFrozenSet) {
+                if (canTriggerVerify && expectedEvaluationId && expectedFrozenBidSet) {
                   onTriggerVerification({
-                    expectedEvaluationId: effectiveEvaluationId,
-                    expectedFrozenBidSet: effectiveFrozenSet,
+                    expectedEvaluationId,
+                    expectedFrozenBidSet,
                   })
                 }
               }}
               leftIcon={<Lock className="h-3.5 w-3.5" aria-hidden="true" />}
             >
               {isEndpointEnabled
-                ? status === 'FAILED'
-                  ? 'Retry Midnight Verification'
-                  : 'Run Midnight Verification'
+                ? status === 'GENERATED'
+                  ? 'Resume Midnight Verification'
+                  : status === 'FAILED'
+                    ? 'Backend Review Required'
+                    : 'Run Midnight Verification'
                 : 'Run Midnight Verification (Disabled: VITE_ENABLE_MIDNIGHT_VERIFICATION=false)'}
             </Button>
           ) : (
@@ -530,10 +571,10 @@ export function TenderVerificationCard({
           )}
 
           <Button type="button" variant="outline" size="sm" disabled>
-            Confirm Contract Award (Disabled — Pending API)
+            Contract Award (Separate DEMO Authorization)
           </Button>
           <Button type="button" variant="outline" size="sm" disabled>
-            Initialize Cardano Escrow (Disabled — Pending API)
+            Cardano Escrow (Separate Contract Workflow)
           </Button>
         </div>
       </div>

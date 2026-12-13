@@ -22,6 +22,22 @@ const KNOWN_VERIFICATION_STATUSES = new Set<BackendTenderVerificationStatus>([
   'NOT_APPLICABLE',
 ])
 
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const COMMITMENT_PATTERN = /^[0-9a-f]{64}$/
+
+function isValidUuid(value: string | null): boolean {
+  return value !== null && UUID_PATTERN.test(value)
+}
+
+function isValidCommitment(value: string | null): boolean {
+  return value !== null && COMMITMENT_PATTERN.test(value)
+}
+
+function isValidTimestamp(value: string | null | undefined): boolean {
+  return typeof value === 'string' && Number.isFinite(Date.parse(value))
+}
+
 export function mapTriggerTenderVerificationRequest(input: {
   expectedEvaluationId: string | null | undefined
   expectedFrozenBidSet: string | null | undefined
@@ -35,14 +51,14 @@ export function mapTriggerTenderVerificationRequest(input: {
       ? input.expectedFrozenBidSet.trim()
       : ''
 
-  if (!evalId) {
+  if (!isValidUuid(evalId)) {
     throw new Error(
-      'Completed backend evaluation ID (expected_evaluation_id) is required before requesting Midnight verification.',
+      'A valid evaluation UUID (expected_evaluation_id) is required before requesting Midnight verification.',
     )
   }
-  if (!frozenSet) {
+  if (!isValidCommitment(frozenSet)) {
     throw new Error(
-      'Frozen bid-set commitment (expected_frozen_bid_set) is required before requesting Midnight verification.',
+      'A 64-character lowercase hexadecimal commitment (expected_frozen_bid_set) is required before requesting Midnight verification.',
     )
   }
 
@@ -95,10 +111,7 @@ export function isDemoVerificationSource(
 }
 
 function isGenuineMidnightSource(source: string | null | undefined): boolean {
-  if (typeof source !== 'string') return false
-  const trimmed = source.trim()
-  if (!trimmed) return false
-  return !isDemoVerificationSource(trimmed)
+  return source === 'MIDNIGHT'
 }
 
 function normalizeOptionalString(value: string | null | undefined): string | null {
@@ -128,9 +141,9 @@ export function getVerificationStatusLabel(options: {
       return 'Verified (Genuine Midnight ZK)'
     }
     if (options.isDemoAuthorized) {
-      return 'DEMO Authorized (Not Genuine Midnight Proof)'
+      return 'DEMO Simulation (Not Genuine Midnight Proof)'
     }
-    return 'Verified (Unconfirmed Proof Source)'
+    return 'Unconfirmed Verification Evidence — Review Required'
   }
   if (options.status === 'GENERATED') {
     return 'Proof Generated (Not Verified Yet)'
@@ -162,7 +175,7 @@ export function mapTenderVerificationDtoToSummary(
 ): TenderMidnightVerificationSummary {
   const status = normalizeTenderVerificationStatus(dto.status)
   const rawSelectionStatus = normalizeOptionalString(dto.selection_status)
-  const selectionStatus = normalizeVerificationSelectionStatus(rawSelectionStatus)
+  const reportedSelectionStatus = normalizeVerificationSelectionStatus(rawSelectionStatus)
   const verificationSource = normalizeOptionalString(dto.verification_source)
   const evaluationId = normalizeOptionalString(dto.evaluation_id)
   const frozenBidSet = normalizeOptionalString(dto.frozen_bid_set)
@@ -172,12 +185,12 @@ export function mapTenderVerificationDtoToSummary(
   const expectedFrozen = normalizeOptionalString(options.expectedFrozenBidSet)
 
   const mismatchReasons: string[] = []
-  if (expectedEval && evaluationId && expectedEval !== evaluationId) {
+  if (expectedEval && expectedEval !== evaluationId) {
     mismatchReasons.push(
       `Evaluation ID mismatch (expected ${expectedEval}, got ${evaluationId})`,
     )
   }
-  if (expectedFrozen && frozenBidSet && expectedFrozen !== frozenBidSet) {
+  if (expectedFrozen && expectedFrozen !== frozenBidSet) {
     mismatchReasons.push(
       `Frozen bid-set commitment mismatch (expected ${expectedFrozen}, got ${frozenBidSet})`,
     )
@@ -195,33 +208,69 @@ export function mapTenderVerificationDtoToSummary(
     mismatchReasons.length > 0 ? mismatchReasons.join('; ') : null
 
   const isSimulated = Boolean(options.isSimulated)
-  const isDemoAuthorized =
-    isSimulated || isDemoVerificationSource(verificationSource)
+  // Only local Demo Mode may represent a simulated authorization.
+  // A backend response claiming DEMO is not a valid Midnight proof.
+  const isDemoAuthorized = isSimulated
   const isGeneratedOnly = status === 'GENERATED'
-  const isVerified = status === 'VERIFIED'
-  const isGenuineMidnightVerified =
-    isVerified &&
-    !isSimulated &&
-    !isDemoAuthorized &&
-    !hasCommitmentMismatch &&
-    isGenuineMidnightSource(verificationSource)
-
-  const winnerQuotationId =
-    selectionStatus === 'NO_ELIGIBLE_BID'
-      ? null
-      : normalizeOptionalString(dto.winner_quotation_id)
-
   const isEndpointEnabled = options.isEndpointEnabled ?? true
   const isBuyerAuthorized =
     options.activeRole === undefined || options.activeRole === 'buyer'
 
-  const effectiveEvalForTrigger = expectedEval ?? evaluationId
-  const effectiveFrozenForTrigger = expectedFrozen ?? frozenBidSet
+  const hasBoundEvaluation =
+    !hasCommitmentMismatch &&
+    isValidUuid(evaluationId) &&
+    isValidCommitment(frozenBidSet) &&
+    isValidUuid(expectedEval) &&
+    isValidCommitment(expectedFrozen) &&
+    expectedEval === evaluationId &&
+    expectedFrozen === frozenBidSet
+
+  const bidCount = normalizeBidCount(dto.bid_count)
+  const hasAcceptedBids = bidCount !== null && bidCount >= 1 && bidCount <= 5
+  const hasGeneratedProofEvidence =
+    isValidUuid(normalizeOptionalString(dto.verification_id)) &&
+    Boolean(normalizeOptionalString(dto.proof_ref)) &&
+    isValidCommitment(normalizeOptionalString(dto.rule_commitment)) &&
+    isValidCommitment(normalizeOptionalString(dto.eligibility_attestation_digest)) &&
+    Boolean(normalizeOptionalString(dto.circuit_version)) &&
+    Boolean(normalizeOptionalString(dto.network)) &&
+    isValidTimestamp(dto.generated_at)
+
+  const reportedWinner = normalizeOptionalString(dto.winner_quotation_id)
+  const hasConsistentSelection =
+    (reportedSelectionStatus === 'WINNER_SELECTED' &&
+      isValidUuid(reportedWinner)) ||
+    (reportedSelectionStatus === 'NO_ELIGIBLE_BID' && reportedWinner === null)
+
+  // Trust the backend's approved verification record, not a status string alone.
+  // This is not independent client-side cryptographic verification.
+  const isGenuineMidnightVerified =
+    status === 'VERIFIED' &&
+    !isSimulated &&
+    isGenuineMidnightSource(dto.verification_source) &&
+    hasBoundEvaluation &&
+    hasAcceptedBids &&
+    hasGeneratedProofEvidence &&
+    hasConsistentSelection &&
+    !errorCode &&
+    isValidTimestamp(dto.verified_at) &&
+    Date.parse(dto.verified_at ?? '') >= Date.parse(dto.generated_at ?? '')
+
+  const isVerified = isSimulated
+    ? status === 'VERIFIED'
+    : isGenuineMidnightVerified
+  const canExposeSelection = isSimulated || isGenuineMidnightVerified
+  const selectionStatus = canExposeSelection ? reportedSelectionStatus : null
+  const winnerQuotationId =
+    selectionStatus === 'WINNER_SELECTED' ? reportedWinner : null
+
+  const canResumeGenerated =
+    status === 'GENERATED' && hasGeneratedProofEvidence && !errorCode
 
   let verificationBlockReason: string | null = null
   if (!isEndpointEnabled) {
     verificationBlockReason =
-      'Proposed tender-level Midnight verification endpoints (POST /tenders/{id}/verification, GET /tenders/{id}/verification) are disabled by default (VITE_ENABLE_MIDNIGHT_VERIFICATION=false) until backend confirmation.'
+      'Confirmed tender-level Midnight verification endpoints (POST /tenders/{id}/verification, GET /tenders/{id}/verification) remain disabled (VITE_ENABLE_MIDNIGHT_VERIFICATION=false) until coordinated integration approval.'
   } else if (!isBuyerAuthorized) {
     verificationBlockReason =
       'Only authorized owning buyer accounts can view or trigger tender verification.'
@@ -231,32 +280,39 @@ export function mapTenderVerificationDtoToSummary(
     verificationBlockReason =
       commitmentMismatchReason ??
       'Evaluation or frozen bid-set commitment mismatch detected. Refresh evaluation and verification records before retrying.'
-  } else if (!effectiveEvalForTrigger || !effectiveFrozenForTrigger) {
+  } else if (!isGenuineMidnightSource(dto.verification_source) || isSimulated) {
+    verificationBlockReason = 'An authoritative MIDNIGHT backend record is required.'
+  } else if (status === 'NOT_APPLICABLE') {
+    verificationBlockReason = 'Verification is not applicable to this tender outcome.'
+  } else if (!hasBoundEvaluation || !hasAcceptedBids) {
     verificationBlockReason =
-      'Completed backend evaluation with evaluation_id and frozen_bid_set is required before requesting Midnight verification.'
+      'Completed backend evaluation with matching evaluation UUID, frozen commitment and accepted bids is required.'
   } else if (status === 'PENDING') {
     verificationBlockReason =
       'Verification is currently PENDING. Refresh status rather than submitting duplicate POST /verification requests.'
   } else if (status === 'GENERATED') {
-    verificationBlockReason =
-      'Proof has reached GENERATED state and is awaiting Midnight network verification (must not be treated as VERIFIED).'
+    verificationBlockReason = canResumeGenerated
+      ? null
+      : 'Generated proof evidence is incomplete. Backend review is required.'
   } else if (status === 'VERIFIED') {
     verificationBlockReason = isGenuineMidnightVerified
       ? 'Genuine Midnight verification completed.'
-      : 'Verification record is marked VERIFIED via DEMO authorization (not genuine Midnight proof).'
-  } else if (status === 'NOT_APPLICABLE') {
+      : 'Backend reported VERIFIED, but the proof evidence is incomplete or inconsistent.'
+  } else if (status === 'FAILED' || errorCode) {
     verificationBlockReason =
-      'Verification status is NOT_APPLICABLE for this tender outcome.'
+      'Verification requires backend review. Do not regenerate or retry a failed proof.'
   }
 
   const canVerify =
     isEndpointEnabled &&
     isBuyerAuthorized &&
     !options.isLoadingStatus &&
-    !hasCommitmentMismatch &&
-    Boolean(effectiveEvalForTrigger) &&
-    Boolean(effectiveFrozenForTrigger) &&
-    (status === 'NOT_STARTED' || status === 'FAILED')
+    !isSimulated &&
+    isGenuineMidnightSource(dto.verification_source) &&
+    hasBoundEvaluation &&
+    hasAcceptedBids &&
+    !errorCode &&
+    (status === 'NOT_STARTED' || canResumeGenerated)
 
   return {
     verificationId: normalizeOptionalString(dto.verification_id),
@@ -276,8 +332,8 @@ export function mapTenderVerificationDtoToSummary(
     ),
     winnerQuotationId,
     selectionStatus,
-    rawSelectionStatus,
-    bidCount: normalizeBidCount(dto.bid_count),
+    rawSelectionStatus: canExposeSelection ? rawSelectionStatus : null,
+    bidCount,
     circuitVersion: normalizeOptionalString(dto.circuit_version),
     network: normalizeOptionalString(dto.network),
     midnightTxId: normalizeOptionalString(dto.midnight_tx_id),

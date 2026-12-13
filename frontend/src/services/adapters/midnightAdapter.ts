@@ -33,7 +33,7 @@ export function assertMidnightIntegrationConfigured(): never {
   if (!isModuleEnabledAndConfigured('midnight')) {
     throw createModuleNotConfiguredError(
       'midnight',
-      'Midnight ZK verification requires VITE_ENABLE_MIDNIGHT=true and confirmed Compact proof contracts in Integration Mode.',
+      'Legacy Midnight operations require VITE_ENABLE_MIDNIGHT=true and confirmed Compact proof contracts in Integration Mode. Tender-level verification uses the protected backend API.',
     )
   }
   throw createModuleNotConfiguredError(
@@ -42,18 +42,35 @@ export function assertMidnightIntegrationConfigured(): never {
   )
 }
 
+function isBackendVerificationEnabled(): boolean {
+  return (
+    isIntegrationMode() &&
+    FEATURE_FLAGS.enableBackendApi &&
+    FEATURE_FLAGS.enableMidnightVerificationIntegration
+  )
+}
+
 export function assertTenderVerificationEndpointEnabled(): void {
-  if (!FEATURE_FLAGS.enableMidnightVerificationIntegration) {
+  if (!isBackendVerificationEnabled()) {
     throw createModuleNotConfiguredError(
       'midnight',
-      'Proposed tender-level Midnight verification endpoints (POST /tenders/{id}/verification, GET /tenders/{id}/verification) are disabled by default (VITE_ENABLE_MIDNIGHT_VERIFICATION=false) until backend confirmation.',
+      'Confirmed tender-level Midnight verification endpoints (POST /tenders/{id}/verification, GET /tenders/{id}/verification) require backend API access and VITE_ENABLE_MIDNIGHT_VERIFICATION=true. Keep the flag disabled until coordinated integration approval.',
     )
+  }
+}
+
+function assertVerificationTender(
+  dto: TenderVerificationResponseDto,
+  tenderId: string,
+): void {
+  if (dto.tender_id !== tenderId) {
+    throw new Error('Verification response belongs to a different tender. Refresh status and review backend evidence.')
   }
 }
 
 export const midnightAdapter = {
   isTenderVerificationEndpointEnabled(): boolean {
-    return FEATURE_FLAGS.enableMidnightVerificationIntegration
+    return isBackendVerificationEnabled()
   },
 
   async getTenderVerificationStatus(
@@ -72,6 +89,7 @@ export const midnightAdapter = {
     assertTenderVerificationEndpointEnabled()
     assertBuyerVerificationAccess(options.role)
     const dto = await verificationApi.getTenderVerification(tenderId, signal)
+    assertVerificationTender(dto, tenderId)
     return mapTenderVerificationDtoToSummary(dto, {
       isEndpointEnabled: true,
       activeRole: options.role,
@@ -106,11 +124,12 @@ export const midnightAdapter = {
       payload,
       signal,
     )
+    assertVerificationTender(dto, tenderId)
     return mapTenderVerificationDtoToSummary(dto, {
       isEndpointEnabled: true,
       activeRole: options.role,
-      expectedEvaluationId,
-      expectedFrozenBidSet,
+      expectedEvaluationId: payload.expected_evaluation_id,
+      expectedFrozenBidSet: payload.expected_frozen_bid_set,
       isSimulated: false,
     })
   },

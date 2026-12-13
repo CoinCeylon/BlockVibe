@@ -18,7 +18,7 @@ export const MODULE_CONTRACTS: Record<
     confirmedHealthPath: '/auth/me',
     contractConfirmed: true,
     missingContractNote:
-      'Auth, Tender Drafts, Publication Status (GET/POST /tenders/{id}/publication|publish), Quotation Draft create/read/edit/PDF documents/AI extraction/confirmation, and Sealed Bid Submission (POST /quotations/{id}/submit, GET /quotations/{id}/submission — confirmed contract, gated behind VITE_ENABLE_BID_SUBMISSION=false until the coordinated integration session) are confirmed; confirmed Tender Closure (POST /tenders/{id}/close, GET /tenders/{id}/closure — gated behind VITE_ENABLE_TENDER_CLOSURE=false until coordinated integration approval), proposed Tender Evaluation (POST /tenders/{id}/evaluate, GET /tenders/{id}/evaluation — gated behind VITE_ENABLE_TENDER_EVALUATION=false), proposed Contract Award (POST /tenders/{id}/award, GET /tenders/{id}/contract, GET /contracts/{id} — gated behind VITE_ENABLE_CONTRACT_AWARD=false), proposed Delivery & Inspection (POST/GET /contracts/{id}/deliveries, POST /deliveries/{id}/inspect, GET /deliveries/{id}/inspection — gated behind VITE_ENABLE_DELIVERY_INTEGRATION=false), proposed Auditor Oversight (GET /auditor/tenders/{id}/records, GET /auditor/tenders/{id}/events — gated behind VITE_ENABLE_AUDITOR_INTEGRATION=false). Remaining lifecycle endpoints are implemented in backend ea545b0 and await final frontend contract validation.',
+      'Auth, Tender Drafts, Publication Status (GET/POST /tenders/{id}/publication|publish), Quotation Draft create/read/edit/PDF documents/AI extraction/confirmation, and Sealed Bid Submission (POST /quotations/{id}/submit, GET /quotations/{id}/submission — confirmed contract, gated behind VITE_ENABLE_BID_SUBMISSION=false until the coordinated integration session) are confirmed; confirmed Tender Closure (POST /tenders/{id}/close, GET /tenders/{id}/closure — gated behind VITE_ENABLE_TENDER_CLOSURE=false until coordinated integration approval), confirmed Tender Evaluation (POST /tenders/{id}/evaluate, GET /tenders/{id}/evaluation — gated behind VITE_ENABLE_TENDER_EVALUATION=false), proposed Contract Award (POST /tenders/{id}/award, GET /tenders/{id}/contract, GET /contracts/{id} — gated behind VITE_ENABLE_CONTRACT_AWARD=false), proposed Delivery & Inspection (POST/GET /contracts/{id}/deliveries, POST /deliveries/{id}/inspect, GET /deliveries/{id}/inspection — gated behind VITE_ENABLE_DELIVERY_INTEGRATION=false), proposed Auditor Oversight (GET /auditor/tenders/{id}/records, GET /auditor/tenders/{id}/events — gated behind VITE_ENABLE_AUDITOR_INTEGRATION=false). Remaining lifecycle endpoints are implemented in backend ea545b0 and await final frontend contract validation.',
   },
 
   ai: {
@@ -36,7 +36,7 @@ export const MODULE_CONTRACTS: Record<
     confirmedHealthPath: null,
     contractConfirmed: false,
     missingContractNote:
-      'Tender-level verification endpoints (POST /tenders/{id}/verification, GET /tenders/{id}/verification — gated behind VITE_ENABLE_MIDNIGHT_VERIFICATION=false) are implemented in the backend. Frontend contract validation and genuine Midnight proof verification remain pending.',
+      'Tender-level verification endpoints (POST /tenders/{id}/verification, GET /tenders/{id}/verification — gated behind VITE_ENABLE_MIDNIGHT_VERIFICATION=false) are implemented in the backend. Frontend API contract aligned with backend ea545b0. Coordinated integration testing and genuine Midnight proof verification remain pending.',
   },
 
   cardano: {
