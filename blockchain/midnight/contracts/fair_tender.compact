@@ -1,0 +1,230 @@
+pragma language_version 0.28.0;
+
+import CompactStandardLibrary;
+
+/**
+ * FairTender AI - Member 04 (Midnight ZK Verification)
+ *
+ * Complete privacy-preserving tender winner selection contract.
+ *
+ * Proves for a fixed 5-slot (1-to-5 active bids) frozen quotation set:
+ * 1. The active bids (1..5) are contiguous, have valid non-zero IDs,
+ *    positive prices within JS safe integer range, and unique
+ *    bidId / supplierId / acceptedSequence values.
+ * 2. The private bid witnesses and salts open the committed
+ *    `zkFrozenBidSet`, bound to `tenderId`, `ruleVersion`,
+ *    `ruleCommitment`, and `externalFrozenBidSet`.
+ * 3. Either:
+ *    - `hasWinner == true`: `winnerBidId` belongs to an active eligible
+ *      slot, and every other active eligible slot has a strictly higher
+ *      price, or an equal price with a strictly later `acceptedSequence`.
+ *    - `hasWinner == false`: no active bid is eligible (`winnerBidId` is zero).
+ *
+ * Privacy boundary:
+ * - Individual bid prices, supplier IDs, submission sequences, eligibility
+ *   flags, and salts remain strictly private inside ZK witnesses and are
+ *   NEVER disclosed to public ledger state.
+ */
+
+export struct BidSlot {
+  isPresent: Boolean;
+  bidId: Bytes<16>;
+  supplierId: Bytes<16>;
+  acceptedSequence: Uint<64>;
+  totalPriceMinor: Uint<64>;
+  eligible: Boolean;
+  salt: Bytes<32>;
+}
+
+struct BidCommitmentPayload {
+  tenderId: Bytes<16>;
+  ruleCommitment: Bytes<32>;
+  isPresent: Boolean;
+  bidId: Bytes<16>;
+  supplierId: Bytes<16>;
+  acceptedSequence: Uint<64>;
+  totalPriceMinor: Uint<64>;
+  eligible: Boolean;
+}
+
+struct FrozenSetCommitmentPayload {
+  tenderId: Bytes<16>;
+  ruleVersion: Uint<32>;
+  ruleCommitment: Bytes<32>;
+  externalFrozenBidSet: Bytes<32>;
+  bidCount: Uint<8>;
+  slotCommitments: Vector<5, Bytes<32>>;
+}
+
+export ledger verificationCount: Counter;
+export ledger lastTenderId: Bytes<16>;
+export ledger lastRuleVersion: Uint<32>;
+export ledger lastRuleCommitment: Bytes<32>;
+export ledger lastExternalFrozenBidSet: Bytes<32>;
+export ledger lastZkFrozenBidSet: Bytes<32>;
+export ledger lastWinnerBidId: Bytes<16>;
+export ledger lastHasWinner: Boolean;
+
+witness privateBids(): Vector<5, BidSlot>;
+witness privateFrozenSalt(): Bytes<32>;
+witness privateWinnerIndex(): Uint<8>;
+
+circuit commitBidSlot(
+  tenderId: Bytes<16>,
+  ruleCommitment: Bytes<32>,
+  slot: BidSlot
+): Bytes<32> {
+  return persistentCommit<BidCommitmentPayload>(
+    BidCommitmentPayload {
+      tenderId: tenderId,
+      ruleCommitment: ruleCommitment,
+      isPresent: slot.isPresent,
+      bidId: slot.bidId,
+      supplierId: slot.supplierId,
+      acceptedSequence: slot.acceptedSequence,
+      totalPriceMinor: slot.totalPriceMinor,
+      eligible: slot.eligible
+    },
+    slot.salt
+  );
+}
+
+export circuit proveTenderEvaluation(
+  tenderId: Bytes<16>,
+  ruleVersion: Uint<32>,
+  ruleCommitment: Bytes<32>,
+  externalFrozenBidSet: Bytes<32>,
+  zkFrozenBidSet: Bytes<32>,
+  winnerBidId: Bytes<16>,
+  hasWinner: Boolean,
+  bidCount: Uint<8>
+): [] {
+  const zero16 = default<Bytes<16>>;
+
+  assert(tenderId != zero16, "Tender ID must be non-zero");
+  assert(ruleVersion >= 1, "Rule version must be >= 1");
+  assert(bidCount >= 1 && bidCount <= 5, "Bid count must be between 1 and 5");
+
+  const bids = privateBids();
+  const frozenSalt = privateFrozenSalt();
+  const winnerIdx = privateWinnerIndex();
+
+  // 1. Validate slot contiguity and per-bid domain invariants.
+  for (const i of 0..5) {
+    const slot = bids[i];
+    const shouldBePresent = (i as Uint<8>) < bidCount;
+    assert(slot.isPresent == shouldBePresent, "Active bids must be contiguous");
+
+    assert(
+      !slot.isPresent || slot.bidId != zero16,
+      "Active bidId must be non-zero"
+    );
+    assert(
+      !slot.isPresent || slot.supplierId != zero16,
+      "Active supplierId must be non-zero"
+    );
+    assert(
+      !slot.isPresent || slot.acceptedSequence >= 1,
+      "Accepted sequence must be >= 1"
+    );
+    assert(
+      !slot.isPresent || (slot.totalPriceMinor >= 1 && slot.totalPriceMinor <= 9007199254740991),
+      "Total price must be positive and within safe integer range"
+    );
+
+    assert(
+      slot.isPresent || (
+        slot.bidId == zero16 &&
+        slot.supplierId == zero16 &&
+        slot.acceptedSequence == 0 &&
+        slot.totalPriceMinor == 0 &&
+        !slot.eligible
+      ),
+      "Inactive slot must be zeroed"
+    );
+  }
+
+  // 2. Enforce pairwise uniqueness of bidId, supplierId, and acceptedSequence.
+  for (const i of 0..5) {
+    for (const j of 0..5) {
+      const bothActiveDistinct = (i < j) && bids[i].isPresent && bids[j].isPresent;
+      assert(
+        !bothActiveDistinct || bids[i].bidId != bids[j].bidId,
+        "Duplicate bidId"
+      );
+      assert(
+        !bothActiveDistinct || bids[i].supplierId != bids[j].supplierId,
+        "Duplicate supplierId"
+      );
+      assert(
+        !bothActiveDistinct || bids[i].acceptedSequence != bids[j].acceptedSequence,
+        "Duplicate acceptedSequence"
+      );
+    }
+  }
+
+  // 3. Bind private bid witnesses to the committed zkFrozenBidSet.
+  const slotCommitments: Vector<5, Bytes<32>> = [
+    commitBidSlot(tenderId, ruleCommitment, bids[0]),
+    commitBidSlot(tenderId, ruleCommitment, bids[1]),
+    commitBidSlot(tenderId, ruleCommitment, bids[2]),
+    commitBidSlot(tenderId, ruleCommitment, bids[3]),
+    commitBidSlot(tenderId, ruleCommitment, bids[4])
+  ];
+
+  const computedFrozen = persistentCommit<FrozenSetCommitmentPayload>(
+    FrozenSetCommitmentPayload {
+      tenderId: tenderId,
+      ruleVersion: ruleVersion,
+      ruleCommitment: ruleCommitment,
+      externalFrozenBidSet: externalFrozenBidSet,
+      bidCount: bidCount,
+      slotCommitments: slotCommitments
+    },
+    frozenSalt
+  );
+
+  assert(computedFrozen == zkFrozenBidSet, "Private bids do not match zkFrozenBidSet");
+
+  // 4. Enforce winner selection & earliest-sequence tie-breaker, or NO_ELIGIBLE_BID.
+  assert(!hasWinner || winnerIdx < bidCount, "Winner index out of range");
+  assert(hasWinner || winnerBidId == zero16, "NO_ELIGIBLE_BID requires zero winnerBidId");
+
+  for (const i of 0..5) {
+    const isWinnerSlot = hasWinner && (i as Uint<8>) == winnerIdx;
+    assert(!isWinnerSlot || bids[i].isPresent, "Winner slot must be present");
+    assert(!isWinnerSlot || bids[i].eligible, "Winner must be eligible");
+    assert(!isWinnerSlot || bids[i].bidId == winnerBidId, "Winner bidId mismatch");
+
+    assert(
+      hasWinner || !bids[i].isPresent || !bids[i].eligible,
+      "Eligible bid exists when NO_ELIGIBLE_BID claimed"
+    );
+
+    for (const j of 0..5) {
+      const checkCompetitor =
+        isWinnerSlot &&
+        bids[j].isPresent &&
+        bids[j].eligible &&
+        ((j as Uint<8>) != winnerIdx);
+
+      assert(
+        !checkCompetitor ||
+        bids[i].totalPriceMinor < bids[j].totalPriceMinor ||
+        (bids[i].totalPriceMinor == bids[j].totalPriceMinor &&
+         bids[i].acceptedSequence < bids[j].acceptedSequence),
+        "Winner is not lowest eligible bid with earliest sequence"
+      );
+    }
+  }
+
+  // 5. Anchor verified public metadata on ledger state.
+  verificationCount.increment(1);
+  lastTenderId = disclose(tenderId);
+  lastRuleVersion = disclose(ruleVersion);
+  lastRuleCommitment = disclose(ruleCommitment);
+  lastExternalFrozenBidSet = disclose(externalFrozenBidSet);
+  lastZkFrozenBidSet = disclose(zkFrozenBidSet);
+  lastWinnerBidId = disclose(winnerBidId);
+  lastHasWinner = disclose(hasWinner);
+}
