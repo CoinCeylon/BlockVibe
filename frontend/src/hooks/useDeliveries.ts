@@ -1,24 +1,31 @@
 import { useCallback, useEffect, useState } from 'react'
+import { deliveryAdapter } from '../services/adapters/deliveryAdapter'
 import {
-  getBuyerDeliveries,
   getDeliveryById,
-  getSupplierDeliveries,
   getSupplierDeliveryById,
 } from '../services/deliveryService'
 import type { DeliveryRecord } from '../types/delivery'
 import type { EscrowRecord } from '../types/escrow'
 import { useAuth } from './useAuth'
+import { useIntegrationMode } from './useIntegrationMode'
 
 export function useBuyerDeliveries() {
+  const { isIntegrationMode } = useIntegrationMode()
   const [deliveries, setDeliveries] = useState<DeliveryRecord[]>([])
-  const [isLoading, setIsLoading] = useState<boolean>(true)
+  const [isLoading, setIsLoading] = useState<boolean>(!isIntegrationMode)
   const [error, setError] = useState<string | null>(null)
 
   const reload = useCallback(async () => {
+    if (isIntegrationMode) {
+      setDeliveries([])
+      setError(null)
+      setIsLoading(false)
+      return
+    }
     setIsLoading(true)
     setError(null)
     try {
-      const data = await getBuyerDeliveries()
+      const data = await deliveryAdapter.getBuyerDeliveries()
       setDeliveries(data)
     } catch (err) {
       setError(
@@ -27,11 +34,13 @@ export function useBuyerDeliveries() {
     } finally {
       setIsLoading(false)
     }
-  }, [])
+  }, [isIntegrationMode])
 
   useEffect(() => {
+    if (isIntegrationMode) return
     let active = true
-    getBuyerDeliveries()
+    deliveryAdapter
+      .getBuyerDeliveries()
       .then((data) => {
         if (active) setDeliveries(data)
       })
@@ -48,24 +57,36 @@ export function useBuyerDeliveries() {
     return () => {
       active = false
     }
-  }, [])
+  }, [isIntegrationMode])
 
-  return { deliveries, isLoading, error, reload }
+  return {
+    deliveries: isIntegrationMode ? [] : deliveries,
+    isLoading: isIntegrationMode ? false : isLoading,
+    error: isIntegrationMode ? null : error,
+    reload,
+  }
 }
 
 export function useSupplierDeliveries() {
   const { user } = useAuth()
+  const { isIntegrationMode } = useIntegrationMode()
   const supplierId = user?.id
   const [deliveries, setDeliveries] = useState<DeliveryRecord[]>([])
-  const [isLoading, setIsLoading] = useState<boolean>(Boolean(supplierId))
+  const [isLoading, setIsLoading] = useState<boolean>(
+    !isIntegrationMode && Boolean(supplierId),
+  )
   const [error, setError] = useState<string | null>(null)
 
   const reload = useCallback(async () => {
-    if (!supplierId) return
+    if (isIntegrationMode || !supplierId) {
+      setDeliveries([])
+      setIsLoading(false)
+      return
+    }
     setIsLoading(true)
     setError(null)
     try {
-      const data = await getSupplierDeliveries(supplierId)
+      const data = await deliveryAdapter.getSupplierDeliveries(supplierId)
       setDeliveries(data)
     } catch (err) {
       setError(
@@ -76,12 +97,13 @@ export function useSupplierDeliveries() {
     } finally {
       setIsLoading(false)
     }
-  }, [supplierId])
+  }, [isIntegrationMode, supplierId])
 
   useEffect(() => {
-    if (!supplierId) return
+    if (isIntegrationMode || !supplierId) return
     let active = true
-    getSupplierDeliveries(supplierId)
+    deliveryAdapter
+      .getSupplierDeliveries(supplierId)
       .then((data) => {
         if (active) setDeliveries(data)
       })
@@ -100,19 +122,27 @@ export function useSupplierDeliveries() {
     return () => {
       active = false
     }
-  }, [supplierId])
+  }, [isIntegrationMode, supplierId])
 
-  return { deliveries, isLoading, error, reload }
+  return {
+    deliveries: isIntegrationMode ? [] : deliveries,
+    isLoading: isIntegrationMode ? false : isLoading,
+    error: isIntegrationMode ? null : error,
+    reload,
+  }
 }
 
 export function useBuyerDeliveryDetails(deliveryId: string | undefined) {
+  const { isIntegrationMode } = useIntegrationMode()
   const [delivery, setDelivery] = useState<DeliveryRecord | null>(null)
   const [escrow, setEscrow] = useState<EscrowRecord | null>(null)
-  const [isLoading, setIsLoading] = useState<boolean>(Boolean(deliveryId))
+  const [isLoading, setIsLoading] = useState<boolean>(
+    !isIntegrationMode && Boolean(deliveryId),
+  )
   const [error, setError] = useState<string | null>(null)
 
   const reload = useCallback(async () => {
-    if (!deliveryId) return
+    if (isIntegrationMode || !deliveryId) return
     setIsLoading(true)
     setError(null)
     try {
@@ -128,10 +158,10 @@ export function useBuyerDeliveryDetails(deliveryId: string | undefined) {
     } finally {
       setIsLoading(false)
     }
-  }, [deliveryId])
+  }, [deliveryId, isIntegrationMode])
 
   useEffect(() => {
-    if (!deliveryId) return
+    if (isIntegrationMode || !deliveryId) return
     let active = true
     getDeliveryById(deliveryId)
       .then((res) => {
@@ -154,24 +184,31 @@ export function useBuyerDeliveryDetails(deliveryId: string | undefined) {
     return () => {
       active = false
     }
-  }, [deliveryId])
+  }, [deliveryId, isIntegrationMode])
 
-  return { delivery, escrow, isLoading, error, reload }
+  return {
+    delivery: isIntegrationMode ? null : delivery,
+    escrow: isIntegrationMode ? null : escrow,
+    isLoading: isIntegrationMode ? false : isLoading,
+    error: isIntegrationMode ? null : error,
+    reload,
+  }
 }
 
 export function useSupplierDeliveryDetails(deliveryId: string | undefined) {
   const { user } = useAuth()
+  const { isIntegrationMode } = useIntegrationMode()
   const supplierId = user?.id
   const [delivery, setDelivery] = useState<DeliveryRecord | null>(null)
   const [escrow, setEscrow] = useState<EscrowRecord | null>(null)
   const [accessDenied, setAccessDenied] = useState<boolean>(false)
   const [isLoading, setIsLoading] = useState<boolean>(
-    Boolean(deliveryId && supplierId),
+    !isIntegrationMode && Boolean(deliveryId && supplierId),
   )
   const [error, setError] = useState<string | null>(null)
 
   const reload = useCallback(async () => {
-    if (!deliveryId || !supplierId) return
+    if (isIntegrationMode || !deliveryId || !supplierId) return
     setIsLoading(true)
     setError(null)
     try {
@@ -188,10 +225,10 @@ export function useSupplierDeliveryDetails(deliveryId: string | undefined) {
     } finally {
       setIsLoading(false)
     }
-  }, [deliveryId, supplierId])
+  }, [deliveryId, isIntegrationMode, supplierId])
 
   useEffect(() => {
-    if (!deliveryId || !supplierId) return
+    if (isIntegrationMode || !deliveryId || !supplierId) return
     let active = true
     getSupplierDeliveryById(deliveryId, supplierId)
       .then((res) => {
@@ -215,7 +252,14 @@ export function useSupplierDeliveryDetails(deliveryId: string | undefined) {
     return () => {
       active = false
     }
-  }, [deliveryId, supplierId])
+  }, [deliveryId, isIntegrationMode, supplierId])
 
-  return { delivery, escrow, accessDenied, isLoading, error, reload }
+  return {
+    delivery: isIntegrationMode ? null : delivery,
+    escrow: isIntegrationMode ? null : escrow,
+    accessDenied: isIntegrationMode ? false : accessDenied,
+    isLoading: isIntegrationMode ? false : isLoading,
+    error: isIntegrationMode ? null : error,
+    reload,
+  }
 }

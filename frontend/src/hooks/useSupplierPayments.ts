@@ -4,17 +4,26 @@ import { getSupplierTransactions } from '../services/transactionService'
 import type { EscrowRecord } from '../types/escrow'
 import type { EscrowTransactionRecord } from '../types/transaction'
 import { useAuth } from './useAuth'
+import { useIntegrationMode } from './useIntegrationMode'
 
 export function useSupplierPayments() {
   const { user } = useAuth()
+  const { isIntegrationMode } = useIntegrationMode()
   const supplierId = user?.id
   const [escrows, setEscrows] = useState<EscrowRecord[]>([])
   const [transactions, setTransactions] = useState<EscrowTransactionRecord[]>([])
-  const [isLoading, setIsLoading] = useState<boolean>(Boolean(supplierId))
+  const [isLoading, setIsLoading] = useState<boolean>(
+    !isIntegrationMode && Boolean(supplierId),
+  )
   const [error, setError] = useState<string | null>(null)
 
   const reload = useCallback(async () => {
-    if (!supplierId) return
+    if (isIntegrationMode || !supplierId) {
+      setEscrows([])
+      setTransactions([])
+      setIsLoading(false)
+      return
+    }
     setIsLoading(true)
     setError(null)
     try {
@@ -33,10 +42,10 @@ export function useSupplierPayments() {
     } finally {
       setIsLoading(false)
     }
-  }, [supplierId])
+  }, [isIntegrationMode, supplierId])
 
   useEffect(() => {
-    if (!supplierId) return
+    if (isIntegrationMode || !supplierId) return
     let active = true
     Promise.all([
       escrowService.getSupplierEscrows(supplierId),
@@ -62,24 +71,31 @@ export function useSupplierPayments() {
     return () => {
       active = false
     }
-  }, [supplierId])
+  }, [isIntegrationMode, supplierId])
 
-  return { escrows, transactions, isLoading, error, reload }
+  return {
+    escrows: isIntegrationMode ? [] : escrows,
+    transactions: isIntegrationMode ? [] : transactions,
+    isLoading: isIntegrationMode ? false : isLoading,
+    error: isIntegrationMode ? null : error,
+    reload,
+  }
 }
 
 export function useSupplierPaymentDetails(escrowId: string | undefined) {
   const { user } = useAuth()
+  const { isIntegrationMode } = useIntegrationMode()
   const supplierId = user?.id
   const [escrow, setEscrow] = useState<EscrowRecord | null>(null)
   const [transactions, setTransactions] = useState<EscrowTransactionRecord[]>([])
   const [accessDenied, setAccessDenied] = useState<boolean>(false)
   const [isLoading, setIsLoading] = useState<boolean>(
-    Boolean(escrowId && supplierId),
+    !isIntegrationMode && Boolean(escrowId && supplierId),
   )
   const [error, setError] = useState<string | null>(null)
 
   const reload = useCallback(async () => {
-    if (!escrowId || !supplierId) return
+    if (isIntegrationMode || !escrowId || !supplierId) return
     setIsLoading(true)
     setError(null)
     try {
@@ -104,10 +120,10 @@ export function useSupplierPaymentDetails(escrowId: string | undefined) {
     } finally {
       setIsLoading(false)
     }
-  }, [escrowId, supplierId])
+  }, [escrowId, isIntegrationMode, supplierId])
 
   useEffect(() => {
-    if (!escrowId || !supplierId) return
+    if (isIntegrationMode || !escrowId || !supplierId) return
     let active = true
     escrowService
       .getSupplierEscrowById(escrowId, supplierId)
@@ -138,7 +154,14 @@ export function useSupplierPaymentDetails(escrowId: string | undefined) {
     return () => {
       active = false
     }
-  }, [escrowId, supplierId])
+  }, [escrowId, isIntegrationMode, supplierId])
 
-  return { escrow, transactions, accessDenied, isLoading, error, reload }
+  return {
+    escrow: isIntegrationMode ? null : escrow,
+    transactions: isIntegrationMode ? [] : transactions,
+    accessDenied: isIntegrationMode ? false : accessDenied,
+    isLoading: isIntegrationMode ? false : isLoading,
+    error: isIntegrationMode ? null : error,
+    reload,
+  }
 }

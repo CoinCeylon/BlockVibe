@@ -1,0 +1,31 @@
+{
+  "schema_version": "1.0",
+  "supplier_name": "Central Tech Solutions",
+  "quotation_reference": "QT-003",
+  "quotation_date": "2026-12-01",
+  "currency": "LKR",
+  "items": [
+    {
+      "description": "Desktop computer",
+      "quantity": 50,
+      "unit_price_minor": 14700000,
+      "line_total_minor": 735000000,
+      "specifications": {
+        "processor": "Intel Core i5-12400",
+        "ram_gb": 16,
+        "storage_gb": 512,
+        "storage_type": "SSD"
+      },
+      "brand": "Lenovo",
+      "model": "Demo-C",
+      "warranty_months": 36
+    }
+  ],
+  "subtotal_minor": 735000000,
+  "tax_minor": 0,
+  "discount_minor": 0,
+  "total_price_minor": 735000000,
+  "delivery_days": 14,
+  "valid_until": "2026-12-31",
+  "payment_terms": "Payment upon confirmed delivery"
+}

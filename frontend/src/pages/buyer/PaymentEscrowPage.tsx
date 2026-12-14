@@ -1,5 +1,6 @@
 import { RefreshCw } from 'lucide-react'
 import { useMemo, useState } from 'react'
+import { BackendEscrowPanel } from '../../components/escrow/BackendEscrowPanel'
 import { EscrowFilters } from '../../components/escrow/EscrowFilters'
 import { EscrowStats } from '../../components/escrow/EscrowStats'
 import { EscrowTable } from '../../components/escrow/EscrowTable'
@@ -8,16 +9,36 @@ import { PaymentReleaseModal } from '../../components/escrow/PaymentReleaseModal
 import { DashboardLayout } from '../../components/layout/DashboardLayout'
 import { TransactionHistoryTable } from '../../components/transactions/TransactionHistoryTable'
 import { Button } from '../../components/ui/Button'
+import { Card } from '../../components/ui/Card'
+import { Input } from '../../components/ui/Input'
 import { Spinner } from '../../components/ui/Spinner'
 import { WalletAccountSummary } from '../../components/wallet/WalletAccountSummary'
 import { WalletConnectButton } from '../../components/wallet/WalletConnectButton'
 import { WalletSelectionModal } from '../../components/wallet/WalletSelectionModal'
 import { ROUTES } from '../../constants/routes'
+import { useContractEscrow } from '../../hooks/useContractEscrow'
 import { useEscrows } from '../../hooks/useEscrows'
+import { useIntegrationMode } from '../../hooks/useIntegrationMode'
 import type { EscrowFilterState, EscrowRecord } from '../../types/escrow'
 
 export function PaymentEscrowPage() {
+  const { isIntegrationMode } = useIntegrationMode()
   const { escrows, transactions, isLoading, error, reload } = useEscrows()
+  const [lookupContractId, setLookupContractId] = useState('')
+  const [selectedContractId, setSelectedContractId] = useState<string | null>(
+    null,
+  )
+  const {
+    summary: backendEscrowSummary,
+    isEscrowEndpointEnabled,
+    isLoadingStatus: escrowStatusLoading,
+    statusError: escrowStatusError,
+    isMutating: isEscrowMutating,
+    actionError: escrowActionError,
+    escrowNotice,
+    reloadEscrowStatus,
+    executeEscrowAction,
+  } = useContractEscrow({ contractId: selectedContractId })
 
   const [filters, setFilters] = useState<EscrowFilterState>({
     search: '',
@@ -100,7 +121,45 @@ export function PaymentEscrowPage() {
           </div>
         ) : null}
 
-        {isLoading ? (
+        {isIntegrationMode ? (
+          <div className="space-y-4">
+            <Card variant="default" padding="md">
+              <form
+                className="flex flex-wrap items-end gap-3"
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  setSelectedContractId(lookupContractId.trim() || null)
+                }}
+              >
+                <div className="min-w-[240px] flex-1">
+                  <Input
+                    label="Inspect Contract Escrow by Contract UUID"
+                    value={lookupContractId}
+                    onChange={(e) => setLookupContractId(e.target.value)}
+                    placeholder="Enter backend contract UUID (GET /contracts/{contract_id}/escrow)"
+                  />
+                </div>
+                <Button type="submit" variant="primary" size="sm">
+                  Inspect Contract Escrow
+                </Button>
+              </form>
+            </Card>
+
+            <BackendEscrowPanel
+              contractId={selectedContractId}
+              summary={backendEscrowSummary}
+              isIntegrationMode={isIntegrationMode}
+              isEndpointEnabled={isEscrowEndpointEnabled}
+              isLoadingStatus={escrowStatusLoading}
+              isMutating={isEscrowMutating}
+              statusError={escrowStatusError}
+              actionError={escrowActionError}
+              notice={escrowNotice}
+              onRefreshStatus={() => void reloadEscrowStatus()}
+              onExecuteAction={(op, ack) => void executeEscrowAction(op, ack)}
+            />
+          </div>
+        ) : isLoading ? (
           <div className="flex items-center justify-center py-12">
             <Spinner />
           </div>

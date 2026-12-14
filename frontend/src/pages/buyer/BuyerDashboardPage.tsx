@@ -30,6 +30,7 @@ export function BuyerDashboardPage() {
     quotations,
     isLoading: quotationsLoading,
     error: quotationsError,
+    quotationsPendingIntegration,
   } = useQuotations()
 
   const isLoading = tendersLoading || quotationsLoading
@@ -50,6 +51,13 @@ export function BuyerDashboardPage() {
     >
       <div className="space-y-6">
         <BuyerWelcome />
+
+        {quotationsPendingIntegration && (
+          <div className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-xs text-blue-900">
+            <span className="font-semibold">Stage 2 Integration Active:</span>{' '}
+            Tenders are loaded via the real Tender Management API (`GET /tenders`). Publication, quotations, AI analysis, Midnight verification, delivery, and Cardano escrow await backend integration.
+          </div>
+        )}
 
         {error && (
           <div
@@ -72,7 +80,10 @@ export function BuyerDashboardPage() {
           </Card>
         ) : (
           <>
-            <ProcurementStats metrics={metrics} />
+            <ProcurementStats
+              metrics={metrics}
+              quotationsUnavailable={quotationsPendingIntegration}
+            />
 
             <div className="grid gap-6 lg:grid-cols-3">
               <TenderActivityChart data={monthlyActivity} />

@@ -1,21 +1,31 @@
 import { useCallback, useEffect, useState } from 'react'
+import { escrowAdapter } from '../services/adapters/escrowAdapter'
 import { escrowService } from '../services/escrowService'
 import { getEscrowTransactions } from '../services/transactionService'
 import type { EscrowRecord } from '../types/escrow'
 import type { EscrowTransactionRecord } from '../types/transaction'
+import { useIntegrationMode } from './useIntegrationMode'
 
 export function useEscrows() {
+  const { isIntegrationMode } = useIntegrationMode()
   const [escrows, setEscrows] = useState<EscrowRecord[]>([])
   const [transactions, setTransactions] = useState<EscrowTransactionRecord[]>([])
-  const [isLoading, setIsLoading] = useState<boolean>(true)
+  const [isLoading, setIsLoading] = useState<boolean>(!isIntegrationMode)
   const [error, setError] = useState<string | null>(null)
 
   const reload = useCallback(async () => {
+    if (isIntegrationMode) {
+      setEscrows([])
+      setTransactions([])
+      setError(null)
+      setIsLoading(false)
+      return
+    }
     setIsLoading(true)
     setError(null)
     try {
       const [escrowData, txData] = await Promise.all([
-        escrowService.getEscrows(),
+        escrowAdapter.getEscrows(),
         getEscrowTransactions(),
       ])
       setEscrows(escrowData)
@@ -27,11 +37,14 @@ export function useEscrows() {
     } finally {
       setIsLoading(false)
     }
-  }, [])
+  }, [isIntegrationMode])
 
   useEffect(() => {
+    if (isIntegrationMode) {
+      return
+    }
     let active = true
-    Promise.all([escrowService.getEscrows(), getEscrowTransactions()])
+    Promise.all([escrowAdapter.getEscrows(), getEscrowTransactions()])
       .then(([escrowData, txData]) => {
         if (!active) return
         setEscrows(escrowData)
@@ -50,19 +63,28 @@ export function useEscrows() {
     return () => {
       active = false
     }
-  }, [])
+  }, [isIntegrationMode])
 
-  return { escrows, transactions, isLoading, error, reload }
+  return {
+    escrows: isIntegrationMode ? [] : escrows,
+    transactions: isIntegrationMode ? [] : transactions,
+    isLoading: isIntegrationMode ? false : isLoading,
+    error: isIntegrationMode ? null : error,
+    reload,
+  }
 }
 
 export function useEscrowDetails(escrowId: string | undefined) {
+  const { isIntegrationMode } = useIntegrationMode()
   const [escrow, setEscrow] = useState<EscrowRecord | null>(null)
   const [transactions, setTransactions] = useState<EscrowTransactionRecord[]>([])
-  const [isLoading, setIsLoading] = useState<boolean>(Boolean(escrowId))
+  const [isLoading, setIsLoading] = useState<boolean>(
+    !isIntegrationMode && Boolean(escrowId),
+  )
   const [error, setError] = useState<string | null>(null)
 
   const reload = useCallback(async () => {
-    if (!escrowId) return
+    if (isIntegrationMode || !escrowId) return
     setIsLoading(true)
     setError(null)
     try {
@@ -79,10 +101,10 @@ export function useEscrowDetails(escrowId: string | undefined) {
     } finally {
       setIsLoading(false)
     }
-  }, [escrowId])
+  }, [escrowId, isIntegrationMode])
 
   useEffect(() => {
-    if (!escrowId) return
+    if (isIntegrationMode || !escrowId) return
     let active = true
     Promise.all([
       escrowService.getEscrowById(escrowId),
@@ -106,7 +128,13 @@ export function useEscrowDetails(escrowId: string | undefined) {
     return () => {
       active = false
     }
-  }, [escrowId])
+  }, [escrowId, isIntegrationMode])
 
-  return { escrow, transactions, isLoading, error, reload }
+  return {
+    escrow: isIntegrationMode ? null : escrow,
+    transactions: isIntegrationMode ? [] : transactions,
+    isLoading: isIntegrationMode ? false : isLoading,
+    error: isIntegrationMode ? null : error,
+    reload,
+  }
 }

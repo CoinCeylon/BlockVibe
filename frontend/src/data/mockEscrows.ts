@@ -7,11 +7,11 @@ import type { Tender } from '../types/tender'
  * Intentionally independent from LKR contract values (never FX-converted).
  */
 export const CONFIGURED_TEST_SETTLEMENT_TADA: Record<string, number> = {
-  'FT-2026-001': 100,
-  'FT-2026-004': 50,
+  'FT-2026-001': 5,
+  'FT-2026-004': 5,
 }
 
-export const DEFAULT_DEMO_SETTLEMENT_TADA = 75
+export const DEFAULT_DEMO_SETTLEMENT_TADA = 5
 export const DEFAULT_DEMO_NETWORK_FEE_TADA = 0.22
 
 export function getConfiguredSettlementTadaForTender(tenderReference: string): number {
@@ -39,7 +39,7 @@ export const INITIAL_MOCK_ESCROWS: EscrowRecord[] = [
     supplierId: 'demo-supplier-001',
     supplierName: 'Apex Scientific & Systems (Pvt) Ltd',
     contractAmountLkr: 910000,
-    settlementAmountTada: 50,
+    settlementAmountTada: 5,
     estimatedNetworkFeeTada: 0.22,
     status: 'Released',
     network: 'Demo Mode',
@@ -94,7 +94,7 @@ export const INITIAL_MOCK_TRANSACTIONS: EscrowTransactionRecord[] = [
     status: 'Confirmed',
     network: 'Demo Mode',
     isDemoTransaction: true,
-    amountTada: 50,
+    amountTada: 5,
     networkFeeTada: 0.22,
     walletProvider: 'demo',
     walletAddress: 'demo-wallet-buyer-local',
@@ -120,7 +120,7 @@ export const INITIAL_MOCK_TRANSACTIONS: EscrowTransactionRecord[] = [
     status: 'Confirmed',
     network: 'Demo Mode',
     isDemoTransaction: true,
-    amountTada: 50,
+    amountTada: 5,
     networkFeeTada: 0.22,
     walletProvider: 'demo',
     walletAddress: 'demo-wallet-buyer-local',

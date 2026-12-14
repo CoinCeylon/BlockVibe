@@ -191,10 +191,22 @@ function synchronizeAwardedEscrowsAndDeliveries(
     }
   }
 
-  const nextEscrows =
+  const legacyDemoAmounts = new Set([50, 75, 100])
+  const nextEscrows = (
     missingEscrows.length > 0
       ? [...missingEscrows, ...state.escrows]
       : state.escrows
+  ).map((escrow) =>
+    escrow.isDemoRecord && legacyDemoAmounts.has(escrow.settlementAmountTada)
+      ? { ...escrow, settlementAmountTada: 5 }
+      : escrow,
+  )
+
+  const nextTransactions = state.transactions.map((tx) =>
+    tx.isDemoTransaction && legacyDemoAmounts.has(tx.amountTada)
+      ? { ...tx, amountTada: 5 }
+      : tx,
+  )
 
   const syncedDeliveries = (
     missingDeliveries.length > 0
@@ -229,6 +241,7 @@ function synchronizeAwardedEscrowsAndDeliveries(
   return {
     ...state,
     escrows: nextEscrows,
+    transactions: nextTransactions,
     deliveries: syncedDeliveries,
   }
 }

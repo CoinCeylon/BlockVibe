@@ -1,3 +1,13 @@
+import type {
+  BackendTenderVerificationStatus,
+  BackendVerificationSelectionStatus,
+} from './verificationApi'
+
+export type {
+  BackendTenderVerificationStatus,
+  BackendVerificationSelectionStatus,
+}
+
 export const VERIFICATION_STATUSES = [
   'Not Requested',
   'Credential Required',
@@ -90,4 +100,39 @@ export interface QuotationIntegrityRecord {
   originalSnapshot: QuotationSnapshotValues
   demoModifiedSnapshot?: QuotationSnapshotValues | null
   checkedAt: string
+}
+
+export interface TenderMidnightVerificationSummary {
+  verificationId: string | null
+  evaluationId: string | null
+  tenderId: string
+  status: BackendTenderVerificationStatus
+  verificationSource: string | null
+  isDemoAuthorized: boolean
+  isGeneratedOnly: boolean
+  isVerified: boolean
+  isGenuineMidnightVerified: boolean
+  proofRef: string | null
+  ruleCommitment: string | null
+  frozenBidSet: string | null
+  eligibilityAttestationDigest: string | null
+  winnerQuotationId: string | null
+  selectionStatus: BackendVerificationSelectionStatus | null
+  rawSelectionStatus: string | null
+  bidCount: number | null
+  circuitVersion: string | null
+  network: string | null
+  midnightTxId: string | null
+  generatedAt: string | null
+  verifiedAt: string | null
+  errorCode: string | null
+  hasCommitmentMismatch: boolean
+  commitmentMismatchReason: string | null
+  isEndpointEnabled: boolean
+  canVerify: boolean
+  canAward: false
+  canInitializeEscrow: false
+  verificationBlockReason: string | null
+  isSimulated: boolean
+  statusSummaryLabel: string
 }

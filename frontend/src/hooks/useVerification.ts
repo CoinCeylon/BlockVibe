@@ -6,18 +6,20 @@ import type { RequestVerificationInput } from '../services/verificationService'
 import type { QuotationRecord } from '../types/quotation'
 import type { Tender } from '../types/tender'
 import type { VerificationRequirementRecord } from '../types/verification'
+import { useIntegrationMode } from './useIntegrationMode'
 
 export function useVerification(filter?: {
   supplierId?: string
   tenderId?: string
   quotationId?: string
 }) {
+  const { isIntegrationMode } = useIntegrationMode()
   const [requirements, setRequirements] = useState<
     VerificationRequirementRecord[]
   >([])
   const [tenders, setTenders] = useState<Tender[]>([])
   const [quotations, setQuotations] = useState<QuotationRecord[]>([])
-  const [isLoading, setIsLoading] = useState(true)
+  const [isLoading, setIsLoading] = useState(!isIntegrationMode)
   const [isMutating, setIsMutating] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -26,6 +28,13 @@ export function useVerification(filter?: {
   const quotationId = filter?.quotationId
 
   const refresh = useCallback(async () => {
+    if (isIntegrationMode) {
+      setRequirements([])
+      setTenders([])
+      setQuotations([])
+      setIsLoading(false)
+      return
+    }
     setIsLoading(true)
     setError(null)
     try {
@@ -50,9 +59,10 @@ export function useVerification(filter?: {
     } finally {
       setIsLoading(false)
     }
-  }, [supplierId, tenderId, quotationId])
+  }, [isIntegrationMode, supplierId, tenderId, quotationId])
 
   useEffect(() => {
+    if (isIntegrationMode) return
     let active = true
     Promise.all([
       verificationService.getVerificationRequirements({
@@ -87,10 +97,15 @@ export function useVerification(filter?: {
     return () => {
       active = false
     }
-  }, [supplierId, tenderId, quotationId])
+  }, [isIntegrationMode, supplierId, tenderId, quotationId])
 
   const submitVerificationRequest = useCallback(
     async (input: RequestVerificationInput) => {
+      if (isIntegrationMode) {
+        throw new Error(
+          'Quotation-level Midnight credential proofs are unavailable in Integration Mode.',
+        )
+      }
       setIsMutating(true)
       setError(null)
       try {
@@ -109,16 +124,16 @@ export function useVerification(filter?: {
         setIsMutating(false)
       }
     },
-    [refresh],
+    [isIntegrationMode, refresh],
   )
 
   return {
-    requirements,
-    tenders,
-    quotations,
-    isLoading,
-    isMutating,
-    error,
+    requirements: isIntegrationMode ? [] : requirements,
+    tenders: isIntegrationMode ? [] : tenders,
+    quotations: isIntegrationMode ? [] : quotations,
+    isLoading: isIntegrationMode ? false : isLoading,
+    isMutating: isIntegrationMode ? false : isMutating,
+    error: isIntegrationMode ? null : error,
     refresh,
     submitVerificationRequest,
   }

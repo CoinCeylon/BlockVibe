@@ -19,7 +19,7 @@ import { useSettings } from '../../hooks/useSettings'
 export function SettingsPage() {
   const { user } = useAuth()
   const { isDemoMode } = useIntegrationMode()
-  const { settings, setSettings, isSaving, statusMessage, save, reset } =
+  const { settings, setSettings, isSaving, statusMessage, errorMessage, save, reset } =
     useSettings('supplier')
   const [guideOpen, setGuideOpen] = useState(false)
 
@@ -63,6 +63,7 @@ export function SettingsPage() {
         <SettingsActions
           isSaving={isSaving}
           statusMessage={statusMessage}
+          errorMessage={errorMessage}
           onSave={save}
           onReset={reset}
         />

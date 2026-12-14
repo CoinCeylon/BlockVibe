@@ -1,4 +1,7 @@
+import type { BackendEvaluationStatus } from './evaluationApi'
 import type { EvaluationMethod } from './procurement'
+
+export type { BackendEvaluationStatus }
 
 export type ComplianceCheckOutcome =
   | 'Passed'
@@ -44,6 +47,8 @@ export interface SupplierEvaluationRow {
   quotationIntegrityStatus: ComplianceCheckOutcome
   finalStatus: SupplierEvaluationStatus
   rank?: number
+  submissionSequence?: number | null
+  tieBreakApplied?: boolean
   reasons: string[]
   detailsBreakdown: CriterionEvaluationDetail[]
 }
@@ -73,15 +78,61 @@ export interface EvaluationAuditEvent {
   description: string
 }
 
+export interface DisqualificationReasonItem {
+  code: string
+  reference: string | null
+}
+
+export interface BackendEvaluationResultRow {
+  quotationId: string
+  supplierOrganizationId: string
+  totalPriceMinor: number
+  submissionSequence: number | null
+  isEligible: boolean
+  rank: number | null
+  disqualificationReasons: DisqualificationReasonItem[]
+}
+
+export interface BackendEvaluationStateSummary {
+  evaluationId: string | null
+  tenderId: string
+  status: BackendEvaluationStatus
+  ruleCommitment: string | null
+  frozenBidSet: string | null
+  evaluationMethod: string
+  algorithmVersion: string
+  winnerQuotationId: string | null
+  winnerSupplierOrganizationId: string | null
+  evaluatedAt: string | null
+  results: BackendEvaluationResultRow[]
+  hasEligibleWinner: boolean
+  canEvaluate: boolean
+  canAward: false
+  evaluationBlockReason: string | null
+  midnightVerificationStatus: 'Not Verified (Pending Midnight)'
+  isSimulated: boolean
+}
+
 export interface TenderEvaluationResult {
   tenderId: string
+  evaluationId?: string | null
+  status?: BackendEvaluationStatus
+  frozenBidSet?: string | null
+  winnerSupplierOrganizationId?: string | null
   tenderReference: string
   tenderTitle: string
   evaluationMethod: EvaluationMethod
+  algorithmVersion?: string
   ruleCommitmentLabel: string
+  isSimulated?: boolean
+  midnightVerificationStatus?:
+    | 'Not Verified (Pending Midnight)'
+    | 'Demo Simulated Checks Only'
   isPreDeadlineLocked: boolean
   readiness: EvaluationReadinessChecklist
   isReadyToAward: boolean
+  noEligibleBids?: boolean
+  tieResolutionNote?: string | null
   totalSubmissionsCount: number
   consideredCount: number
   excludedSubmissions: ExcludedSubmissionSummary[]

@@ -13,12 +13,13 @@ import {
   ROUTES,
 } from '../../constants/routes'
 import { useAuth } from '../../hooks/useAuth'
-import { getSupplierQuotations } from '../../services/quotationService'
-import { getTenderById } from '../../services/tenderService'
+import { useIntegrationMode } from '../../hooks/useIntegrationMode'
+import { useTenderDetails } from '../../hooks/useTenderDetails'
+import { quotationAdapter } from '../../services/adapters/quotationAdapter'
 import type { QuotationRecord } from '../../types/quotation'
-import type { Tender } from '../../types/tender'
 import { cn } from '../../utils/cn'
 import { getDeadlineRemainingInfo } from '../../utils/quotationCalculations'
+import { isTenderEligibleForQuotationDraft } from '../../utils/quotationMappers'
 
 type SupplierTenderTab =
   | 'overview'
@@ -37,44 +38,58 @@ const TABS: Array<{ id: SupplierTenderTab; label: string }> = [
 
 export function SupplierTenderDetailsPage() {
   const { id } = useParams<{ id: string }>()
-  const { user } = useAuth()
-  const [tender, setTender] = useState<Tender | null>(null)
+  const { user, activeOrganization } = useAuth()
+  const { isIntegrationMode } = useIntegrationMode()
+  const { tender, isLoading, error } = useTenderDetails(id)
   const [existingQuotation, setExistingQuotation] =
     useState<QuotationRecord | null>(null)
   const [activeTab, setActiveTab] = useState<SupplierTenderTab>('overview')
-  const [isLoading, setIsLoading] = useState(Boolean(id))
+
+  const activeRole = activeOrganization?.role ?? user?.role ?? null
+  const activeOrgId =
+    activeOrganization?.organizationId ?? user?.organizationId ?? null
 
   useEffect(() => {
     if (!id || !user) return
+    if (isIntegrationMode && (activeRole !== 'supplier' || !activeOrgId)) return
+
+    const controller = new AbortController()
     let active = true
-    Promise.all([getTenderById(id), getSupplierQuotations(user.id)])
-      .then(([foundTender, myQuotes]) => {
+    quotationAdapter
+      .listSupplierQuotationsPage(
+        { limit: 100, offset: 0 },
+        { supplierId: user.id, role: activeRole },
+        controller.signal,
+      )
+      .then((page) => {
         if (!active) return
-        setTender(foundTender)
         const match =
-          myQuotes.find(
-            (q) => q.tenderId === id && q.status !== 'Withdrawn',
+          page.items.find(
+            (q) =>
+              q.tenderId === id &&
+              q.status !== 'Withdrawn' &&
+              q.status !== 'Cancelled',
           ) ?? null
         setExistingQuotation(match)
       })
-      .finally(() => {
-        if (active) {
-          setIsLoading(false)
-        }
+      .catch(() => {
+        if (!active) return
+        setExistingQuotation(null)
       })
 
     return () => {
       active = false
+      controller.abort()
     }
-  }, [id, user])
+  }, [activeOrgId, activeRole, id, isIntegrationMode, user])
 
   const deadlineInfo = tender
     ? getDeadlineRemainingInfo(tender.submissionDeadline)
     : null
-  const isUnavailable =
-    !tender ||
-    tender.status !== 'Open' ||
-    Boolean(deadlineInfo?.isExpired)
+  const draftEligibility = isTenderEligibleForQuotationDraft(tender)
+  const isUnavailable = isIntegrationMode
+    ? !draftEligibility.eligible
+    : !tender || tender.status !== 'Open' || Boolean(deadlineInfo?.isExpired)
   const hasDraft = existingQuotation?.status === 'Draft'
   const hasActiveSubmission =
     Boolean(existingQuotation) && existingQuotation?.status !== 'Draft'
@@ -100,9 +115,17 @@ export function SupplierTenderDetailsPage() {
           </Link>
 
           {tender && hasDraft && existingQuotation && (
-            <Link to={getSupplierEditQuotationRoute(existingQuotation.id)}>
+            <Link
+              to={
+                isIntegrationMode
+                  ? getSupplierQuotationDetailsRoute(existingQuotation.id)
+                  : getSupplierEditQuotationRoute(existingQuotation.id)
+              }
+            >
               <Button variant="primary" size="sm">
-                Resume Existing Draft ({existingQuotation.quotationReference})
+                {isIntegrationMode
+                  ? `View Draft (${existingQuotation.quotationReference})`
+                  : `Resume Existing Draft (${existingQuotation.quotationReference})`}
               </Button>
             </Link>
           )}
@@ -136,7 +159,10 @@ export function SupplierTenderDetailsPage() {
         <EmptyState
           icon={FolderKanban}
           title="Tender not available"
-          description="This tender is either unavailable or has not been published for supplier submissions."
+          description={
+            error ||
+            'This tender is either unavailable or has not been published for supplier submissions.'
+          }
           action={
             <Link to={ROUTES.SUPPLIER_BROWSE_TENDERS}>
               <Button variant="primary" size="sm">
@@ -179,10 +205,16 @@ export function SupplierTenderDetailsPage() {
                   </Link>
                 ) : hasDraft && existingQuotation ? (
                   <Link
-                    to={getSupplierEditQuotationRoute(existingQuotation.id)}
+                    to={
+                      isIntegrationMode
+                        ? getSupplierQuotationDetailsRoute(existingQuotation.id)
+                        : getSupplierEditQuotationRoute(existingQuotation.id)
+                    }
                   >
                     <Button variant="primary" size="sm">
-                      Continue Draft ({existingQuotation.quotationReference})
+                      {isIntegrationMode
+                        ? `View Draft (${existingQuotation.quotationReference})`
+                        : `Continue Draft (${existingQuotation.quotationReference})`}
                     </Button>
                   </Link>
                 ) : (
@@ -208,9 +240,12 @@ export function SupplierTenderDetailsPage() {
               <div className="mt-4 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-800">
                 <Lock className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>
-                  {hasActiveSubmission
-                    ? 'You already have an active submitted quotation for this tender. Duplicate active submissions are disabled in this frontend demo workflow (server-side enforcement will be added in backend phases).'
-                    : `Quotation submission is disabled because this tender is ${tender.status}${deadlineInfo?.isExpired ? ' or the submission deadline has passed' : ''}.`}
+                  {isIntegrationMode
+                    ? draftEligibility.reason ??
+                      'Quotation draft creation requires an Open tender with an anchored rule commitment.'
+                    : hasActiveSubmission
+                      ? 'You already have an active submitted quotation for this tender. Duplicate active submissions are disabled in this frontend demo workflow (server-side enforcement will be added in backend phases).'
+                      : `Quotation submission is disabled because this tender is ${tender.status}${deadlineInfo?.isExpired ? ' or the submission deadline has passed' : ''}.`}
                 </span>
               </div>
             )}

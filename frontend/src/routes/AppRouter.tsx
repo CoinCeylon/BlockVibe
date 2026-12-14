@@ -1,9 +1,11 @@
 import { lazy, Suspense, useEffect } from 'react'
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { Spinner } from '../components/ui/Spinner'
-import { ROUTES } from '../constants/routes'
+import { ROLE_HOME_ROUTES, ROUTES } from '../constants/routes'
+import { useAuth } from '../hooks/useAuth'
 import { NotFoundPage } from '../pages/common/NotFoundPage'
 import { LandingPage } from '../pages/public/LandingPage'
+import { ProtectedRoute } from './ProtectedRoute'
 import { RoleProtectedRoute } from './RoleProtectedRoute'
 
 // Lazy-loaded Auth routes
@@ -16,6 +18,11 @@ const RegisterPage = lazy(() =>
 const ForgotPasswordPage = lazy(() =>
   import('../pages/auth/ForgotPasswordPage').then((m) => ({
     default: m.ForgotPasswordPage,
+  })),
+)
+const OnboardingPage = lazy(() =>
+  import('../pages/auth/OnboardingPage').then((m) => ({
+    default: m.OnboardingPage,
   })),
 )
 
@@ -263,7 +270,16 @@ function getTitleForPath(pathname: string): string {
   if (pathname === ROUTES.LOGIN) return 'FairTender — Sign In'
   if (pathname === ROUTES.REGISTER) return 'FairTender — Register'
   if (pathname === ROUTES.FORGOT_PASSWORD) return 'FairTender — Reset Password'
+  if (pathname === ROUTES.ONBOARDING) return 'FairTender — Organization Onboarding'
   return 'FairTender'
+}
+
+function OnboardingGate() {
+  const { user, onboardingRequired } = useAuth()
+  if (user && !onboardingRequired) {
+    return <Navigate to={ROLE_HOME_ROUTES[user.role]} replace />
+  }
+  return <OnboardingPage />
 }
 
 function RouteChangeEffects() {
@@ -303,6 +319,14 @@ export function AppRouter() {
           <Route path={ROUTES.LOGIN} element={<LoginPage />} />
           <Route path={ROUTES.REGISTER} element={<RegisterPage />} />
           <Route path={ROUTES.FORGOT_PASSWORD} element={<ForgotPasswordPage />} />
+          <Route
+            path={ROUTES.ONBOARDING}
+            element={
+              <ProtectedRoute allowOnboardingPending>
+                <OnboardingGate />
+              </ProtectedRoute>
+            }
+          />
 
           {/* Buyer Routes */}
           <Route

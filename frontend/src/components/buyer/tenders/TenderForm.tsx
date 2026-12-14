@@ -1,7 +1,9 @@
-import { AlertCircle, ArrowLeft, ArrowRight, Save, Send } from 'lucide-react'
+import { AlertCircle, ArrowLeft, ArrowRight, RefreshCw, Save, Send } from 'lucide-react'
 import { useState } from 'react'
+import { useIntegrationMode } from '../../../hooks/useIntegrationMode'
 import { useTenderForm } from '../../../hooks/useTenderForm'
-import type { TenderFormValues } from '../../../types/tender'
+import type { Tender, TenderFormValues } from '../../../types/tender'
+import { formatLkr } from '../../../utils/tenderFormatters'
 import { Button, Card, Modal } from '../../ui'
 import { EvaluationCriteriaForm } from './EvaluationCriteriaForm'
 import { SupplierRequirementsForm } from './SupplierRequirementsForm'
@@ -14,18 +16,22 @@ import { TenderReview } from './TenderReview'
 export interface TenderFormProps {
   initialValues: TenderFormValues
   editingTenderId?: string
+  baselineTender?: Tender
   onCancel?: () => void
 }
 
 export function TenderForm({
   initialValues,
   editingTenderId,
+  baselineTender,
   onCancel,
 }: TenderFormProps) {
+  const { isIntegrationMode } = useIntegrationMode()
   const {
     step,
     values,
     setValues,
+    baselineTender: currentBaseline,
     basicErrors,
     setBasicErrors,
     itemsErrors,
@@ -36,11 +42,14 @@ export function TenderForm({
     setEligibilityErrors,
     isSubmitting,
     submitError,
+    conflictState,
     savedTender,
     goNext,
     goBack,
     submitTender,
-  } = useTenderForm(initialValues, editingTenderId)
+    applyLatestRevisionValues,
+    keepEditsAgainstLatestRevision,
+  } = useTenderForm(initialValues, editingTenderId, baselineTender)
 
   const [publishModalOpen, setPublishModalOpen] = useState(false)
 
@@ -62,6 +71,47 @@ export function TenderForm({
     <>
       <Card variant="default" padding="lg">
         <TenderFormStepper currentStep={step} />
+
+        {conflictState && (
+          <div
+            role="alert"
+            className="mb-5 space-y-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-950"
+          >
+            <div className="flex items-start gap-2.5">
+              <RefreshCw className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
+              <div>
+                <p className="font-semibold">
+                  Revision Conflict Detected (HTTP 409)
+                </p>
+                <p className="mt-1 leading-relaxed">{conflictState.message}</p>
+                <p className="mt-1.5 font-mono text-[11px] text-amber-900">
+                  Latest server revision: v{conflictState.latestTender.ruleVersion ?? '—'} ·
+                  Title: {conflictState.latestTender.title} · Budget:{' '}
+                  {formatLkr(conflictState.latestTender.maxBudget)}
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                variant="primary"
+                size="sm"
+                onClick={keepEditsAgainstLatestRevision}
+              >
+                Keep My Edits &amp; Retry Against Rev. v
+                {conflictState.latestTender.ruleVersion ?? 'latest'}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={applyLatestRevisionValues}
+              >
+                Load Latest Server Values
+              </Button>
+            </div>
+          </div>
+        )}
 
         {submitError && (
           <div
@@ -85,6 +135,11 @@ export function TenderForm({
           <TenderItemsForm
             items={values.items}
             validation={itemsErrors}
+            baselineLockedCount={
+              isIntegrationMode && editingTenderId
+                ? (currentBaseline?.items.length ?? 0)
+                : 0
+            }
             onChangeItems={(items) => {
               setValues((prev) => ({ ...prev, items }))
               setItemsErrors({ rowErrors: {} })
@@ -166,21 +221,28 @@ export function TenderForm({
                 <>
                   <Button
                     type="button"
-                    variant="secondary"
+                    variant={isIntegrationMode ? 'primary' : 'secondary'}
+                    disabled={isSubmitting}
                     isLoading={isSubmitting}
                     onClick={() => void submitTender(false)}
                     leftIcon={<Save className="h-4 w-4" aria-hidden="true" />}
                   >
-                    Save as Draft
+                    {editingTenderId ? 'Save Draft Changes' : 'Save as Draft'}
                   </Button>
                   <Button
                     type="button"
-                    variant="primary"
-                    isLoading={isSubmitting}
+                    variant={isIntegrationMode ? 'outline' : 'primary'}
+                    disabled={isIntegrationMode || isSubmitting}
+                    isLoading={!isIntegrationMode && isSubmitting}
+                    title={
+                      isIntegrationMode
+                        ? 'Publication and blockchain anchoring endpoints are not yet implemented.'
+                        : undefined
+                    }
                     onClick={() => setPublishModalOpen(true)}
                     leftIcon={<Send className="h-4 w-4" aria-hidden="true" />}
                   >
-                    Publish Tender
+                    {isIntegrationMode ? 'Publish (Pending API)' : 'Publish Tender'}
                   </Button>
                 </>
               )}

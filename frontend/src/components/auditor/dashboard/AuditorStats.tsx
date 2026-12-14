@@ -8,6 +8,7 @@ import {
   Scale,
 } from 'lucide-react'
 import type { AuditorProcurementRecordSummary } from '../../../types/audit'
+import { useIntegrationMode } from '../../../hooks/useIntegrationMode'
 import { Card } from '../../ui/Card'
 
 interface AuditorStatsProps {
@@ -15,6 +16,7 @@ interface AuditorStatsProps {
 }
 
 export function AuditorStats({ summaries }: AuditorStatsProps) {
+  const { isIntegrationMode } = useIntegrationMode()
   const total = summaries.length
   const completedEvaluations = summaries.filter(
     (s) => s.evaluationStatus === 'Completed',
@@ -40,29 +42,46 @@ export function AuditorStats({ summaries }: AuditorStatsProps) {
   ).length
   const flaggedRecords = summaries.filter((s) => s.hasFlaggedIssue).length
 
-  const metrics = [
+  const metrics: Array<{ label: string; value: number | string; icon: typeof FileSearch }> = [
     { label: 'Authorized Records', value: total, icon: FileSearch },
-    { label: 'Completed Evaluations', value: completedEvaluations, icon: Scale },
-    { label: 'Awarded Contracts', value: awardedContracts, icon: Award },
+    {
+      label: 'Completed Evaluations',
+      value: isIntegrationMode ? '—' : completedEvaluations,
+      icon: Scale,
+    },
+    {
+      label: 'Awarded Contracts',
+      value: isIntegrationMode ? '—' : awardedContracts,
+      icon: Award,
+    },
     {
       label: 'Deliveries Accepted',
-      value: deliveriesAccepted,
+      value: isIntegrationMode ? '—' : deliveriesAccepted,
       icon: PackageCheck,
     },
-    { label: 'Active Escrows', value: activeEscrows, icon: Landmark },
+    {
+      label: 'Active Escrows',
+      value: isIntegrationMode ? '—' : activeEscrows,
+      icon: Landmark,
+    },
     {
       label: 'Completed Settlements',
-      value: completedSettlements,
+      value: isIntegrationMode ? '—' : completedSettlements,
       icon: CheckCircle2,
     },
-    { label: 'Flagged Records', value: flaggedRecords, icon: AlertTriangle },
+    {
+      label: 'Flagged Records',
+      value: isIntegrationMode ? '—' : flaggedRecords,
+      icon: AlertTriangle,
+    },
   ]
 
   return (
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-7">
       {metrics.map((m) => {
         const Icon = m.icon
-        const isAlert = m.label === 'Flagged Records' && m.value > 0
+        const isAlert =
+          m.label === 'Flagged Records' && typeof m.value === 'number' && m.value > 0
         return (
           <Card key={m.label} padding="sm" className="border-[#E2E8F0] bg-white">
             <div className="flex items-start justify-between gap-2">

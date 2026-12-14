@@ -6,20 +6,25 @@ import { ContractDetails } from '../../components/supplier/contracts/ContractDet
 import { Badge, Button, Card, EmptyState, Spinner } from '../../components/ui'
 import { ROUTES } from '../../constants/routes'
 import { useAuth } from '../../hooks/useAuth'
-import { getSupplierContractById } from '../../services/contractService'
+import { useIntegrationMode } from '../../hooks/useIntegrationMode'
+import { contractAdapter } from '../../services/adapters/contractAdapter'
 import type { AwardedContractRecord } from '../../types/contract'
 
 export function ContractDetailsPage() {
   const { id } = useParams<{ id: string }>()
   const { user } = useAuth()
+  const { isIntegrationMode } = useIntegrationMode()
   const [contract, setContract] = useState<AwardedContractRecord | null>(null)
   const [accessDenied, setAccessDenied] = useState(false)
-  const [isLoading, setIsLoading] = useState(Boolean(id && user))
+  const [isLoading, setIsLoading] = useState(
+    !isIntegrationMode && Boolean(id && user),
+  )
 
   useEffect(() => {
-    if (!id || !user) return
+    if (isIntegrationMode || !id || !user) return
     let active = true
-    getSupplierContractById(id, user.id)
+    contractAdapter
+      .getDemoSupplierContractById(id, user.id)
       .then((res) => {
         if (!active) return
         setContract(res.contract)
@@ -31,7 +36,7 @@ export function ContractDetailsPage() {
     return () => {
       active = false
     }
-  }, [id, user])
+  }, [id, isIntegrationMode, user])
 
   return (
     <DashboardLayout

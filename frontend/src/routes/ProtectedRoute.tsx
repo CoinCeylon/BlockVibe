@@ -6,14 +6,18 @@ import { useAuth } from '../hooks/useAuth'
 
 export interface ProtectedRouteProps {
   children: ReactNode
+  allowOnboardingPending?: boolean
 }
 
 /**
- * UI-level route guard for simulated frontend demo authentication.
- * Server-side authorization will be enforced by backend APIs in future phases.
+ * UI-level route guard enforcing authenticated sessions and onboarding gate.
+ * Server-side authorization is enforced by backend APIs.
  */
-export function ProtectedRoute({ children }: ProtectedRouteProps) {
-  const { isAuthenticated, isLoading } = useAuth()
+export function ProtectedRoute({
+  children,
+  allowOnboardingPending = false,
+}: ProtectedRouteProps) {
+  const { isAuthenticated, isLoading, onboardingRequired, user } = useAuth()
   const location = useLocation()
 
   if (isLoading) {
@@ -24,8 +28,12 @@ export function ProtectedRoute({ children }: ProtectedRouteProps) {
     )
   }
 
-  if (!isAuthenticated) {
+  if (!isAuthenticated || !user) {
     return <Navigate to={ROUTES.LOGIN} state={{ from: location.pathname }} replace />
+  }
+
+  if (!allowOnboardingPending && onboardingRequired) {
+    return <Navigate to={ROUTES.ONBOARDING} replace />
   }
 
   return <>{children}</>

@@ -1,12 +1,19 @@
 import { useCallback, useEffect, useState } from 'react'
 import { verificationService } from '../services/verificationService'
 import type { VerificationRequestHistoryItem } from '../types/verification'
+import { useIntegrationMode } from './useIntegrationMode'
 
 export function useVerificationHistory(supplierId?: string) {
+  const { isIntegrationMode } = useIntegrationMode()
   const [history, setHistory] = useState<VerificationRequestHistoryItem[]>([])
-  const [isLoading, setIsLoading] = useState(true)
+  const [isLoading, setIsLoading] = useState(!isIntegrationMode)
 
   const refresh = useCallback(async () => {
+    if (isIntegrationMode) {
+      setHistory([])
+      setIsLoading(false)
+      return
+    }
     setIsLoading(true)
     try {
       const res = await verificationService.getVerificationHistory(supplierId)
@@ -14,9 +21,10 @@ export function useVerificationHistory(supplierId?: string) {
     } finally {
       setIsLoading(false)
     }
-  }, [supplierId])
+  }, [isIntegrationMode, supplierId])
 
   useEffect(() => {
+    if (isIntegrationMode) return
     let active = true
     verificationService
       .getVerificationHistory(supplierId)
@@ -34,11 +42,11 @@ export function useVerificationHistory(supplierId?: string) {
     return () => {
       active = false
     }
-  }, [supplierId])
+  }, [isIntegrationMode, supplierId])
 
   return {
-    history,
-    isLoading,
+    history: isIntegrationMode ? [] : history,
+    isLoading: isIntegrationMode ? false : isLoading,
     refresh,
   }
 }

@@ -2,6 +2,7 @@ import { ArrowLeft, FileCheck2, FileSearch } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
 import { AuditTimeline } from '../../components/audit/AuditTimeline'
 import { DisclosureNotice } from '../../components/audit/DisclosureNotice'
+import { AuditorBackendOversightPanel } from '../../components/auditor/procurement/AuditorBackendOversightPanel'
 import { ProcurementAuditOverview } from '../../components/auditor/procurement/ProcurementAuditOverview'
 import { DashboardLayout } from '../../components/layout'
 import { Button } from '../../components/ui/Button'
@@ -9,10 +10,16 @@ import { EmptyState } from '../../components/ui/EmptyState'
 import { Spinner } from '../../components/ui/Spinner'
 import { getAuditorReportDetailsRoute, ROUTES } from '../../constants/routes'
 import { useProcurementAuditDetails } from '../../hooks/useAuditRecords'
+import { useAuditorTenderOversight } from '../../hooks/useAuditorTenderOversight'
+import { useIntegrationMode } from '../../hooks/useIntegrationMode'
 
 export function ProcurementAuditDetailsPage() {
   const { id } = useParams<{ id: string }>()
+  const { isIntegrationMode } = useIntegrationMode()
   const { detail, isLoading, error } = useProcurementAuditDetails(id)
+  const oversight = useAuditorTenderOversight({
+    tenderId: isIntegrationMode ? (id ?? null) : null,
+  })
 
   return (
     <DashboardLayout
@@ -81,6 +88,19 @@ export function ProcurementAuditDetailsPage() {
         ) : (
           <>
             <DisclosureNotice description={detail.disclosureNotice} />
+            {isIntegrationMode && (
+              <AuditorBackendOversightPanel
+                tenderId={id ?? null}
+                records={oversight.records}
+                eventsPage={oversight.eventsPage}
+                isEndpointEnabled={oversight.isAuditorEndpointEnabled}
+                isLoading={oversight.isLoading}
+                error={oversight.error}
+                onRefresh={() => void oversight.reload()}
+                onNextEventsPage={oversight.goToNextPage}
+                onPrevEventsPage={oversight.goToPrevPage}
+              />
+            )}
             <ProcurementAuditOverview detail={detail} />
             <AuditTimeline
               events={detail.auditTimeline}

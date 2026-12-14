@@ -5,6 +5,7 @@ export const ROUTES = {
   LOGIN: '/login',
   REGISTER: '/register',
   FORGOT_PASSWORD: '/forgot-password',
+  ONBOARDING: '/onboarding',
 
   BUYER_DASHBOARD: '/buyer/dashboard',
   BUYER_TENDERS: '/buyer/tenders',

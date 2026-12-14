@@ -34,8 +34,8 @@ export function SupplierPaymentTable({ escrows }: SupplierPaymentTableProps) {
             <tr className="border-b border-[#E2E8F0] text-[#64748B]">
               <th className="py-2.5 pr-3 font-semibold">Escrow / Contract</th>
               <th className="py-2.5 pr-3 font-semibold">Purchasing Organization</th>
-              <th className="py-2.5 pr-3 font-semibold">Contract Value</th>
-              <th className="py-2.5 pr-3 font-semibold">Test Settlement</th>
+              <th className="py-2.5 pr-3 font-semibold">Procurement Value (LKR)</th>
+              <th className="py-2.5 pr-3 font-semibold">Cardano Preprod Escrow</th>
               <th className="py-2.5 pr-3 font-semibold">Delivery Gate</th>
               <th className="py-2.5 pr-3 font-semibold">Escrow Status</th>
               <th className="py-2.5 pr-3 font-semibold">Updated</th>
@@ -65,8 +65,13 @@ export function SupplierPaymentTable({ escrows }: SupplierPaymentTableProps) {
                 <td className="py-3 pr-3 font-semibold text-[#0F172A]">
                   {formatLkr(escrow.contractAmountLkr)}
                 </td>
-                <td className="py-3 pr-3 font-semibold text-[#059669]">
-                  {formatTada(escrow.settlementAmountTada)}
+                <td className="py-3 pr-3">
+                  <span className="font-semibold text-[#059669]">
+                    {formatTada(escrow.settlementAmountTada)} on Cardano Preprod
+                  </span>
+                  <p className="text-[11px] text-[#64748B]">
+                    {escrow.network} (No LKR conversion)
+                  </p>
                 </td>
                 <td className="py-3 pr-3 text-[#64748B]">
                   {escrow.deliveryStatus}

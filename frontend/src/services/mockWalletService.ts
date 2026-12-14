@@ -112,8 +112,8 @@ export class MockCardanoWalletAdapter implements CardanoWalletAdapter {
     ]
 
     return isIntegrationMode()
-      ? allWallets.filter((w) => w.mode === 'cip30')
-      : allWallets
+      ? []
+      : allWallets.filter((w) => w.mode === 'demo')
   }
 
   async connectWallet(

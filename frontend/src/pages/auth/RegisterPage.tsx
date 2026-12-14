@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
   AuthLayout,
+  BackendRegisterForm,
   OrganizationInfoForm,
   PersonalInfoForm,
   RegistrationReview,
@@ -14,6 +15,7 @@ import { Logo } from '../../components/common'
 import { Badge, Button, Card } from '../../components/ui'
 import { ROLE_HOME_ROUTES, ROUTES } from '../../constants/routes'
 import { useAuth } from '../../hooks/useAuth'
+import { useIntegrationMode } from '../../hooks/useIntegrationMode'
 import type { AuthUser, FieldErrors, RegistrationDraft } from '../../types/auth'
 import type { UserRole } from '../../types/common'
 import {
@@ -52,6 +54,7 @@ const INITIAL_DRAFT: RegistrationDraft = {
 
 export function RegisterPage() {
   const navigate = useNavigate()
+  const { isIntegrationMode } = useIntegrationMode()
   const { register, isLoading } = useAuth()
 
   const [step, setStep] = useState(1)
@@ -66,6 +69,14 @@ export function RegisterPage() {
   const [reviewErrors, setReviewErrors] = useState<FieldErrors<ReviewField>>({})
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [createdUser, setCreatedUser] = useState<AuthUser | null>(null)
+
+  if (isIntegrationMode) {
+    return (
+      <AuthLayout maxWidthClass="max-w-lg">
+        <BackendRegisterForm />
+      </AuthLayout>
+    )
+  }
 
   const handleRoleSelect = (role: UserRole) => {
     setRoleError(undefined)
@@ -133,8 +144,10 @@ export function RegisterPage() {
     }
 
     try {
-      const user = await register(draft)
-      setCreatedUser(user)
+      const result = await register(draft)
+      if (result.user) {
+        setCreatedUser(result.user)
+      }
     } catch (error) {
       setSubmitError(
         error instanceof Error

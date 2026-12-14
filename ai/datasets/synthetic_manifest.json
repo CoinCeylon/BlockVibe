@@ -1,0 +1,191 @@
+[
+  {
+    "id": "qt_004_valid",
+    "category": "valid",
+    "expected_issue_field": null,
+    "expected_ocr": false,
+    "expected_demo_eligibility": true
+  },
+  {
+    "id": "qt_005_valid",
+    "category": "valid",
+    "expected_issue_field": null,
+    "expected_ocr": false,
+    "expected_demo_eligibility": true
+  },
+  {
+    "id": "qt_006_valid",
+    "category": "valid",
+    "expected_issue_field": null,
+    "expected_ocr": false,
+    "expected_demo_eligibility": true
+  },
+  {
+    "id": "qt_007_valid",
+    "category": "valid",
+    "expected_issue_field": null,
+    "expected_ocr": false,
+    "expected_demo_eligibility": true
+  },
+  {
+    "id": "qt_008_valid",
+    "category": "valid",
+    "expected_issue_field": null,
+    "expected_ocr": false,
+    "expected_demo_eligibility": true
+  },
+  {
+    "id": "qt_009_valid",
+    "category": "valid",
+    "expected_issue_field": null,
+    "expected_ocr": false,
+    "expected_demo_eligibility": true
+  },
+  {
+    "id": "qt_010_valid",
+    "category": "valid",
+    "expected_issue_field": null,
+    "expected_ocr": false,
+    "expected_demo_eligibility": true
+  },
+  {
+    "id": "qt_011_valid",
+    "category": "valid",
+    "expected_issue_field": null,
+    "expected_ocr": false,
+    "expected_demo_eligibility": true
+  },
+  {
+    "id": "qt_012_scanned",
+    "category": "scanned",
+    "expected_issue_field": null,
+    "expected_ocr": true,
+    "expected_demo_eligibility": true
+  },
+  {
+    "id": "qt_013_scanned",
+    "category": "scanned",
+    "expected_issue_field": null,
+    "expected_ocr": true,
+    "expected_demo_eligibility": true
+  },
+  {
+    "id": "qt_014_scanned",
+    "category": "scanned",
+    "expected_issue_field": null,
+    "expected_ocr": true,
+    "expected_demo_eligibility": true
+  },
+  {
+    "id": "qt_015_scanned",
+    "category": "scanned",
+    "expected_issue_field": null,
+    "expected_ocr": true,
+    "expected_demo_eligibility": true
+  },
+  {
+    "id": "qt_016_scanned",
+    "category": "scanned",
+    "expected_issue_field": null,
+    "expected_ocr": true,
+    "expected_demo_eligibility": true
+  },
+  {
+    "id": "qt_017_incorrect_total",
+    "category": "incorrect_total",
+    "expected_issue_field": "total_price_minor",
+    "expected_ocr": false,
+    "expected_demo_eligibility": null
+  },
+  {
+    "id": "qt_018_incorrect_total",
+    "category": "incorrect_total",
+    "expected_issue_field": "total_price_minor",
+    "expected_ocr": false,
+    "expected_demo_eligibility": null
+  },
+  {
+    "id": "qt_019_incorrect_total",
+    "category": "incorrect_total",
+    "expected_issue_field": "total_price_minor",
+    "expected_ocr": false,
+    "expected_demo_eligibility": null
+  },
+  {
+    "id": "qt_020_incorrect_total",
+    "category": "incorrect_total",
+    "expected_issue_field": "total_price_minor",
+    "expected_ocr": false,
+    "expected_demo_eligibility": null
+  },
+  {
+    "id": "qt_021_incorrect_total",
+    "category": "incorrect_total",
+    "expected_issue_field": "total_price_minor",
+    "expected_ocr": false,
+    "expected_demo_eligibility": null
+  },
+  {
+    "id": "qt_022_missing_field",
+    "category": "missing_field",
+    "expected_issue_field": "quotation_reference",
+    "expected_ocr": false,
+    "expected_demo_eligibility": null
+  },
+  {
+    "id": "qt_023_missing_field",
+    "category": "missing_field",
+    "expected_issue_field": "quotation_date",
+    "expected_ocr": false,
+    "expected_demo_eligibility": null
+  },
+  {
+    "id": "qt_024_missing_field",
+    "category": "missing_field",
+    "expected_issue_field": "items.0.quantity",
+    "expected_ocr": false,
+    "expected_demo_eligibility": null
+  },
+  {
+    "id": "qt_025_missing_field",
+    "category": "missing_field",
+    "expected_issue_field": "items.0.unit_price_minor",
+    "expected_ocr": false,
+    "expected_demo_eligibility": null
+  },
+  {
+    "id": "qt_026_missing_field",
+    "category": "missing_field",
+    "expected_issue_field": "total_price_minor",
+    "expected_ocr": false,
+    "expected_demo_eligibility": null
+  },
+  {
+    "id": "qt_027_ineligible",
+    "category": "ineligible",
+    "expected_issue_field": null,
+    "expected_ocr": false,
+    "expected_demo_eligibility": false
+  },
+  {
+    "id": "qt_028_ineligible",
+    "category": "ineligible",
+    "expected_issue_field": null,
+    "expected_ocr": false,
+    "expected_demo_eligibility": false
+  },
+  {
+    "id": "qt_029_ineligible",
+    "category": "ineligible",
+    "expected_issue_field": null,
+    "expected_ocr": false,
+    "expected_demo_eligibility": false
+  },
+  {
+    "id": "qt_030_ineligible",
+    "category": "ineligible",
+    "expected_issue_field": null,
+    "expected_ocr": false,
+    "expected_demo_eligibility": false
+  }
+]

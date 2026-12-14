@@ -8,7 +8,7 @@ import type { DeliveryRecord } from '../../../types/delivery'
 import type { EscrowRecord } from '../../../types/escrow'
 import { canReleaseEscrow } from '../../../utils/escrowStateMachine'
 import { formatLkr } from '../../../utils/tenderFormatters'
-import { formatTada } from '../../../utils/transactionFormatters'
+import { formatCardanoPreprodDeposit } from '../../../utils/transactionFormatters'
 import { EscrowStatusBadge } from '../../escrow/EscrowStatusBadge'
 import { Button } from '../../ui/Button'
 import { Card } from '../../ui/Card'
@@ -51,15 +51,15 @@ export function PaymentAuthorizationCard({
               </dd>
             </div>
             <div>
-              <dt className="text-[#64748B]">Contract Value</dt>
+              <dt className="text-[#64748B]">Procurement Value (LKR)</dt>
               <dd className="font-semibold text-[#0F172A]">
                 {formatLkr(escrow.contractAmountLkr)}
               </dd>
             </div>
             <div>
-              <dt className="text-[#64748B]">Escrow Test Settlement</dt>
+              <dt className="text-[#64748B]">Cardano Preprod Escrow (No FX)</dt>
               <dd className="font-semibold text-[#059669]">
-                {formatTada(escrow.settlementAmountTada)}
+                {formatCardanoPreprodDeposit(escrow.settlementAmountTada)}
               </dd>
             </div>
           </dl>

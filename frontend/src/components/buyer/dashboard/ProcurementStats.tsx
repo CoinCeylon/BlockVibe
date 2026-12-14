@@ -12,22 +12,26 @@ import { Card } from '../../ui'
 
 export interface ProcurementStatsProps {
   metrics: BuyerDashboardMetrics
+  quotationsUnavailable?: boolean
 }
 
 interface StatItem {
   label: string
-  value: number
+  value: number | string
   helper: string
   icon: LucideIcon
   toneClass: string
 }
 
-export function ProcurementStats({ metrics }: ProcurementStatsProps) {
+export function ProcurementStats({
+  metrics,
+  quotationsUnavailable = false,
+}: ProcurementStatsProps) {
   const items: StatItem[] = [
     {
       label: 'Total Tenders',
       value: metrics.totalTenders,
-      helper: 'All procurement records',
+      helper: 'Loaded organization tenders',
       icon: FolderKanban,
       toneClass: 'bg-[#0F172A] text-[#10B981]',
     },
@@ -47,15 +51,19 @@ export function ProcurementStats({ metrics }: ProcurementStatsProps) {
     },
     {
       label: 'Quotations Received',
-      value: metrics.totalQuotationsReceived,
-      helper: 'Active supplier submissions',
+      value: quotationsUnavailable ? '—' : metrics.totalQuotationsReceived,
+      helper: quotationsUnavailable
+        ? 'Pending Quotations API'
+        : 'Active supplier submissions',
       icon: FileSpreadsheet,
       toneClass: 'bg-blue-50 text-[#2563EB] border border-blue-200',
     },
     {
       label: 'Pending Evaluations',
-      value: metrics.pendingEvaluations,
-      helper: 'Awaiting evaluation phase',
+      value: quotationsUnavailable ? '—' : metrics.pendingEvaluations,
+      helper: quotationsUnavailable
+        ? 'Pending Evaluation API'
+        : 'Awaiting evaluation phase',
       icon: Scale,
       toneClass: 'bg-amber-50 text-amber-700 border border-amber-200',
     },

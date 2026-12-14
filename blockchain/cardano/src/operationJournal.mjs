@@ -259,10 +259,84 @@ export function createOperationJournal({
   }
 
 
-  return {
-    readOperation,
-    runOperation
-  };
+  // Reconcile a previously submitted settlement using
+  // independently verified blockchain evidence.
+  //
+  // This function must never receive untrusted HTTP input.
+
+  function reconcileVerifiedSettlement(verified) {
+
+    if (
+      !verified ||
+      verified.network !== 'preprod' ||
+      !isHash(verified.escrow_tx_id) ||
+      !isHash(verified.settlement_tx_id) ||
+      !Number.isSafeInteger(verified.escrow_output_index) ||
+      verified.escrow_output_index < 0 ||
+      !Number.isSafeInteger(verified.confirmations) ||
+      verified.confirmations < 2 ||
+      !['RELEASED', 'REFUNDED'].includes(verified.status)
+    ) {
+      return false;
+    }
+
+    const key =
+      `settle:${verified.escrow_tx_id}:${verified.escrow_output_index}`;
+
+    const previous = readOperation(key);
+
+    if (!previous) {
+      return false;
+    }
+
+    const expectedAction =
+      verified.status === 'RELEASED'
+        ? 'release'
+        : 'refund';
+
+    // Only reconcile the known post-settlement
+    // verification failure.
+
+    if (
+      previous.state !== 'RECONCILIATION_REQUIRED' ||
+      previous.error_code !== 'SETTLEMENT_UNVERIFIED' ||
+      previous.cardano_tx_id !== verified.settlement_tx_id ||
+      previous.request?.action !== expectedAction
+    ) {
+      return false;
+    }
+
+    const now = new Date().toISOString();
+
+    saveOperation(key, {
+      ...previous,
+
+      state: 'COMPLETED',
+
+      result: verified,
+
+      error_code: null,
+
+      updated_at: now,
+
+      reconciliation: {
+        previous_state: previous.state,
+
+        previous_error_code: previous.error_code,
+
+        reconciled_at: now
+      }
+    });
+
+    return true;
+  }
+
+
+return {
+  readOperation,
+  runOperation,
+  reconcileVerifiedSettlement
+};
 }
 
 
@@ -277,3 +351,7 @@ export const readOperation =
 
 export const runOperation =
   journal.runOperation;
+
+
+export const reconcileVerifiedSettlement =
+  journal.reconcileVerifiedSettlement;

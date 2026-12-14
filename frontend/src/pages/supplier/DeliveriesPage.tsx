@@ -1,17 +1,30 @@
 import { RefreshCw } from 'lucide-react'
 import { useMemo, useState } from 'react'
+import { BackendDeliveryInspectionPanel } from '../../components/delivery/BackendDeliveryInspectionPanel'
 import { DeliveryFilters } from '../../components/delivery/DeliveryFilters'
 import { DeliveryStats } from '../../components/delivery/DeliveryStats'
 import { DeliveryTable } from '../../components/delivery/DeliveryTable'
 import { DashboardLayout } from '../../components/layout/DashboardLayout'
 import { Button } from '../../components/ui/Button'
+import { Card } from '../../components/ui/Card'
+import { Input } from '../../components/ui/Input'
 import { Spinner } from '../../components/ui/Spinner'
 import { ROUTES } from '../../constants/routes'
+import { useContractDeliveries } from '../../hooks/useContractDeliveries'
 import { useSupplierDeliveries } from '../../hooks/useDeliveries'
+import { useIntegrationMode } from '../../hooks/useIntegrationMode'
 import type { DeliveryFilterState } from '../../types/delivery'
 
 export function DeliveriesPage() {
+  const { isIntegrationMode } = useIntegrationMode()
   const { deliveries, isLoading, error, reload } = useSupplierDeliveries()
+  const [lookupContractId, setLookupContractId] = useState('')
+  const [selectedContractId, setSelectedContractId] = useState<string | null>(
+    null,
+  )
+  const contractDelivery = useContractDeliveries({
+    contractId: selectedContractId,
+  })
   const [filters, setFilters] = useState<DeliveryFilterState>({
     search: '',
     status: 'All',
@@ -71,7 +84,55 @@ export function DeliveriesPage() {
           </div>
         ) : null}
 
-        {isLoading ? (
+        {isIntegrationMode ? (
+          <div className="space-y-4">
+            <Card variant="default" padding="md">
+              <form
+                className="flex flex-wrap items-end gap-3"
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  setSelectedContractId(lookupContractId.trim() || null)
+                }}
+              >
+                <div className="min-w-[240px] flex-1">
+                  <Input
+                    label="Manage Delivery by Awarded Contract UUID"
+                    value={lookupContractId}
+                    onChange={(e) => setLookupContractId(e.target.value)}
+                    placeholder="Enter backend contract UUID (POST/GET /contracts/{contract_id}/deliveries)"
+                  />
+                </div>
+                <Button type="submit" variant="primary" size="sm">
+                  Load Contract Delivery
+                </Button>
+              </form>
+            </Card>
+
+            <BackendDeliveryInspectionPanel
+              mode="supplier"
+              contractId={selectedContractId}
+              deliveries={contractDelivery.deliveries}
+              inspection={contractDelivery.inspection}
+              selectedDeliveryId={contractDelivery.selectedDeliveryId}
+              isEndpointEnabled={contractDelivery.isDeliveryEndpointEnabled}
+              hasActiveOrAcceptedDelivery={
+                contractDelivery.hasActiveOrAcceptedDelivery
+              }
+              isLoadingStatus={contractDelivery.isLoadingStatus}
+              isMutating={contractDelivery.isMutating}
+              statusError={contractDelivery.statusError}
+              actionError={contractDelivery.actionError}
+              notice={contractDelivery.deliveryNotice}
+              onRefresh={() => void contractDelivery.reload()}
+              onSelectDelivery={(delId) =>
+                void contractDelivery.loadInspectionForDelivery(delId)
+              }
+              onSubmitDelivery={(payload) =>
+                contractDelivery.submitDelivery(payload)
+              }
+            />
+          </div>
+        ) : isLoading ? (
           <div className="flex items-center justify-center py-12">
             <Spinner />
           </div>

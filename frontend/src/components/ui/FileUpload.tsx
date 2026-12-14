@@ -18,7 +18,15 @@ export interface UploadedFilePreviewItem {
 export interface FileUploadProps {
   items: UploadedFilePreviewItem[]
   acceptedTypes?: string[]
+  allowedExtensions?: string[]
+  acceptAttribute?: string
   maxSizeBytes?: number
+  multiple?: boolean
+  disabled?: boolean
+  dropzoneTitle?: string
+  dropzoneSubtitle?: string
+  browseLabel?: string
+  hideRemoveAction?: boolean
   onFilesAccepted: (files: File[]) => void
   onRemoveItem: (id: string) => void
   onPreviewItem?: (id: string) => void
@@ -33,6 +41,8 @@ const DEFAULT_ACCEPTED_TYPES = [
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
 ]
 
+const DEFAULT_ALLOWED_EXTENSIONS = ['.pdf', '.png', '.jpg', '.jpeg', '.doc', '.docx']
+
 function formatFileSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
@@ -42,7 +52,15 @@ function formatFileSize(bytes: number): string {
 export function FileUpload({
   items,
   acceptedTypes = DEFAULT_ACCEPTED_TYPES,
+  allowedExtensions = DEFAULT_ALLOWED_EXTENSIONS,
+  acceptAttribute = '.pdf,.png,.jpg,.jpeg,.doc,.docx',
   maxSizeBytes = 10 * 1024 * 1024,
+  multiple = true,
+  disabled = false,
+  dropzoneTitle = 'Drag and drop supporting files here',
+  dropzoneSubtitle,
+  browseLabel = 'Browse Files',
+  hideRemoveAction = false,
   onFilesAccepted,
   onRemoveItem,
   onPreviewItem,
@@ -54,21 +72,33 @@ export function FileUpload({
   const [validationError, setValidationError] = useState<string | null>(null)
 
   const processFiles = (fileList: FileList | null) => {
-    if (!fileList || fileList.length === 0) return
+    if (disabled || !fileList || fileList.length === 0) return
     setValidationError(null)
 
     const accepted: File[] = []
     const rejectedMessages: string[] = []
 
-    Array.from(fileList).forEach((file) => {
-      const extensionAllowed = /\.(pdf|png|jpe?g|doc|docx)$/i.test(file.name)
+    const candidates = multiple ? Array.from(fileList) : [fileList[0]]
+
+    candidates.forEach((file) => {
+      const lowerName = file.name.toLowerCase()
+      const extensionAllowed = allowedExtensions.some((ext) =>
+        lowerName.endsWith(ext.toLowerCase()),
+      )
+      const mimeMatches = acceptedTypes.includes(file.type)
       const typeAllowed =
-        acceptedTypes.includes(file.type) || extensionAllowed
+        allowedExtensions.length === 1 && allowedExtensions[0] === '.pdf'
+          ? mimeMatches && extensionAllowed
+          : mimeMatches || extensionAllowed
 
       if (!typeAllowed) {
         rejectedMessages.push(
-          `${file.name}: unsupported file type (allowed: PDF, PNG, JPG, DOC, DOCX).`,
+          `${file.name}: unsupported file type.`,
         )
+        return
+      }
+      if (file.size <= 0) {
+        rejectedMessages.push(`${file.name}: empty file cannot be uploaded.`)
         return
       }
       if (file.size > maxSizeBytes) {
@@ -127,18 +157,20 @@ export function FileUpload({
         </div>
 
         <p className="text-sm font-semibold text-[#0F172A]">
-          Drag and drop supporting files here
+          {dropzoneTitle}
         </p>
         <p className="mt-1 text-xs text-[#64748B]">
-          PDF, PNG, JPG, DOC or DOCX up to {formatFileSize(maxSizeBytes)} per file
+          {dropzoneSubtitle ??
+            `PDF, PNG, JPG, DOC or DOCX up to ${formatFileSize(maxSizeBytes)} per file`}
         </p>
 
         <input
           ref={fileInputRef}
           id={inputId}
           type="file"
-          multiple
-          accept=".pdf,.png,.jpg,.jpeg,.doc,.docx"
+          multiple={multiple}
+          disabled={disabled}
+          accept={acceptAttribute}
           onChange={(e) => processFiles(e.target.files)}
           className="sr-only"
         />
@@ -148,9 +180,10 @@ export function FileUpload({
           variant="outline"
           size="sm"
           className="mt-4"
+          disabled={disabled}
           onClick={() => fileInputRef.current?.click()}
         >
-          Browse Files
+          {browseLabel}
         </Button>
 
         {helperText && (
@@ -208,17 +241,19 @@ export function FileUpload({
                   </Button>
                 )}
 
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => onRemoveItem(item.id)}
-                  className="text-red-600 hover:bg-red-50 hover:text-red-700"
-                  aria-label={`Remove ${item.fileName}`}
-                  leftIcon={<Trash2 className="h-3.5 w-3.5" aria-hidden="true" />}
-                >
-                  Remove
-                </Button>
+                {!hideRemoveAction && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => onRemoveItem(item.id)}
+                    className="text-red-600 hover:bg-red-50 hover:text-red-700"
+                    aria-label={`Remove ${item.fileName}`}
+                    leftIcon={<Trash2 className="h-3.5 w-3.5" aria-hidden="true" />}
+                  >
+                    Remove
+                  </Button>
+                )}
               </div>
             </li>
           ))}

@@ -1,4 +1,7 @@
+import type { BackendContractStatus } from './contractApi'
 import type { EscrowStatus } from './escrow'
+
+export type { BackendContractStatus }
 
 export interface AwardedContractRecord {
   id: string
@@ -21,4 +24,38 @@ export interface AwardedContractRecord {
   paymentTerms: string
   contractStatus: 'Awarded' | 'In Fulfillment' | 'Completed'
   paymentStatus: EscrowStatus
+}
+
+export interface BackendContractSummary {
+  contractId: string
+  reference: string
+  tenderId: string
+  evaluationId: string
+  quotationId: string
+  buyerOrganizationId: string
+  supplierOrganizationId: string
+  contractValueMinor: number
+  contractValueLkr: number
+  currency: string
+  terms: string | null
+  authorizationMode: string | null
+  isDemoAuthorized: boolean
+  isGenuineMidnightAuthorized: boolean
+  awardedAt: string
+  deliveryDueAt: string | null
+  status: BackendContractStatus
+  demoEscrowAmountAda: number
+  demoEscrowNetworkLabel: 'Cardano Preprod'
+  isSimulated: boolean
+}
+
+export interface ContractAwardReadiness {
+  isEndpointEnabled: boolean
+  canAward: boolean
+  alreadyAwarded: boolean
+  expectedEvaluationId: string | null
+  expectedWinnerQuotationId: string | null
+  authorizationSourceLabel: string
+  isDemoAuthorizationOnly: boolean
+  blockReason: string | null
 }

@@ -62,7 +62,7 @@ export function TenderTable({
                   {formatDateShort(tender.submissionDeadline)}
                 </td>
                 <td className="px-4 py-4 text-xs font-semibold text-[#0F172A]">
-                  {tender.quotationCount}
+                  {tender.quotationCount ?? 'Pending API'}
                 </td>
                 <td className="px-4 py-4 whitespace-nowrap">
                   <TenderStatusBadge status={tender.status} />

@@ -13,6 +13,11 @@ import {
 import { anchor } from './anchor.mjs';
 
 import {
+  createAnchorActivity,
+  handleAnchorOperationLookup
+} from './anchorOperationRoute.mjs';
+
+import {
   isHash,
   sha256,
   canonical
@@ -39,8 +44,14 @@ import {
 
 import {
   runOperation,
-  readOperation
+  readOperation,
+  reconcileVerifiedSettlement
 } from './operationJournal.mjs';
+
+
+import {
+  waitForSettlementVerification
+} from './settlementVerification.mjs';
 
 
 // ============================================================
@@ -130,6 +141,9 @@ const scriptAddress =
   getEscrowScriptAddress();
 
 let busy = false;
+
+const anchorActivity =
+  createAnchorActivity();
 
 
 // ============================================================
@@ -312,24 +326,29 @@ async function createAnchor(body) {
 
     { kind, digest },
 
-    async recordTxHash => {
-
-      const txHash = await anchor(
-        coordinator,
-        p,
-        kind,
-        digest
-      );
-
-      recordTxHash(txHash);
-
-      return verifyAnchor(
-        txHash,
+    async recordTxHash =>
+      anchorActivity.run(
         kind,
         digest,
-        addresses.coordinator
-      );
-    }
+        async () => {
+
+          const txHash = await anchor(
+            coordinator,
+            p,
+            kind,
+            digest
+          );
+
+          recordTxHash(txHash);
+
+          return verifyAnchor(
+            txHash,
+            kind,
+            digest,
+            addresses.coordinator
+          );
+        }
+      )
   );
 }
 
@@ -552,7 +571,16 @@ async function settleEscrow(body, action) {
   // Do not submit a duplicate settlement.
 
   if (current.status === target) {
-    return current;
+
+    if (reconcileVerifiedSettlement(current)) {
+      console.log(
+        'Settlement journal reconciled:',
+        current.settlement_tx_id
+      );
+
+    }
+
+  return current;
   }
 
   if (current.status !== 'LOCKED') {
@@ -626,22 +654,20 @@ async function settleEscrow(body, action) {
 
 
       // Confirm actual on-chain settlement.
+      // Retry verification only; never resubmit payment.
 
-      const verified = await getEscrowStatus(
-        expectedEscrow(record)
-      );
+      return waitForSettlementVerification({
+        readStatus: () =>
+          getEscrowStatus(expectedEscrow(record)),
 
-      if (
-        verified.status !== target ||
-        verified.settlement_tx_id !== txHash
-      ) {
-        throw apiError(
-          'Settlement verification incomplete',
-          'SETTLEMENT_UNVERIFIED'
-        );
-      }
+        txHash,
 
-      return verified;
+        target,
+
+        maxAttempts: 15,
+
+        pollIntervalMs: 3000
+      });
     }
   );
 }
@@ -697,10 +723,20 @@ async function handle(path, body) {
         body.tender_id
       );
 
-      return getEscrowStatus(
+      const verified = await getEscrowStatus(
         expectedEscrow(record)
       );
-    }
+
+      if (reconcileVerifiedSettlement(verified)) {
+        console.log(
+          'Settlement journal reconciled:',
+        verified.settlement_tx_id
+        );
+      }
+
+
+      return verified;
+}
 
 
     case '/v1/escrow/operation': {
@@ -774,6 +810,34 @@ const server = createServer(
 
         busy
       });
+    }
+
+
+    // Authenticated read-only anchor lookup.
+    // This route never acquires or clears busy.
+
+    if (
+      req.method === 'POST' &&
+      path === '/v1/anchors/operation'
+    ) {
+
+      await handleAnchorOperationLookup(
+        req,
+        res,
+        {
+          authorized,
+          readBody,
+          respond,
+
+          isInProgress: (kind, digest) =>
+            anchorActivity.isInProgress(
+              kind,
+              digest
+            )
+        }
+      );
+
+      return;
     }
 
 

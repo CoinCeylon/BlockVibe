@@ -1,6 +1,7 @@
 import { CheckCircle2 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { getBuyerTenderDetailsRoute, ROUTES } from '../../../constants/routes'
+import { useIntegrationMode } from '../../../hooks/useIntegrationMode'
 import type { Tender, TenderFormValues } from '../../../types/tender'
 import { formatDateShort, formatDateTime, formatLkr } from '../../../utils/tenderFormatters'
 import { Badge, Button, Card } from '../../ui'
@@ -11,6 +12,8 @@ export interface TenderReviewProps {
 }
 
 export function TenderReview({ values, savedTender }: TenderReviewProps) {
+  const { isIntegrationMode } = useIntegrationMode()
+
   if (savedTender) {
     const isPublished = savedTender.status === 'Open'
     return (
@@ -21,7 +24,11 @@ export function TenderReview({ values, savedTender }: TenderReviewProps) {
 
         <div>
           <Badge variant="emerald" size="md" dot>
-            {isPublished ? 'Tender Published (Demo)' : 'Draft Saved (Demo)'}
+            {isIntegrationMode
+              ? `Draft Saved (Rev. v${savedTender.ruleVersion ?? 1})`
+              : isPublished
+                ? 'Tender Published (Demo)'
+                : 'Draft Saved (Demo)'}
           </Badge>
           <h2 className="mt-3 text-xl font-bold text-[#0F172A]">
             {savedTender.title}
@@ -36,13 +43,21 @@ export function TenderReview({ values, savedTender }: TenderReviewProps) {
               {savedTender.status}
             </span>
           </p>
+          {isIntegrationMode && (
+            <p className="mt-1 font-mono text-[11px] text-[#64748B]">
+              UUID: {savedTender.id}
+            </p>
+          )}
         </div>
 
         <p className="mx-auto max-w-md text-xs leading-relaxed text-[#64748B]">
-          Stored in the shared frontend mock procurement store.{' '}
-          {isPublished
-            ? 'Published evaluation rules are now locked in this demo workflow.'
-            : 'You can continue editing this draft from My Tenders at any time.'}
+          {isIntegrationMode
+            ? 'Persisted cleanly via the backend Tender Management API. Publication and blockchain anchoring remain pending integration.'
+            : `Stored in the shared frontend mock procurement store. ${
+                isPublished
+                  ? 'Published evaluation rules are now locked in this demo workflow.'
+                  : 'You can continue editing this draft from My Tenders at any time.'
+              }`}
         </p>
 
         <div className="flex flex-wrap items-center justify-center gap-3 pt-2">

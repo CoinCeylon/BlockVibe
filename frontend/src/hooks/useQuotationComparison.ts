@@ -1,20 +1,24 @@
 import { useCallback, useEffect, useState } from 'react'
+import { isIntegrationMode } from '../config/featureFlags'
 import { aiService } from '../services/aiService'
 import { closeTenderForDemoEvaluation } from '../services/tenderService'
 import type { TenderComparisonResult } from '../types/comparison'
 
 export function useQuotationComparison(tenderId: string | undefined) {
+  const integrationMode = isIntegrationMode()
   const [comparison, setComparison] = useState<TenderComparisonResult | null>(
     null,
   )
   const [selectedQuotationIds, setSelectedQuotationIds] = useState<string[]>([])
-  const [isLoading, setIsLoading] = useState(Boolean(tenderId))
+  const [isLoading, setIsLoading] = useState(
+    !integrationMode && Boolean(tenderId),
+  )
   const [isMutating, setIsMutating] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const loadComparison = useCallback(
     async (filterIds?: string[]) => {
-      if (!tenderId) return
+      if (integrationMode || !tenderId) return
       setIsLoading(true)
       setError(null)
       try {
@@ -30,11 +34,11 @@ export function useQuotationComparison(tenderId: string | undefined) {
         setIsLoading(false)
       }
     },
-    [tenderId],
+    [integrationMode, tenderId],
   )
 
   useEffect(() => {
-    if (!tenderId) return
+    if (integrationMode || !tenderId) return
     let active = true
     aiService
       .compareRequirements(tenderId)
@@ -60,7 +64,7 @@ export function useQuotationComparison(tenderId: string | undefined) {
     return () => {
       active = false
     }
-  }, [tenderId])
+  }, [integrationMode, tenderId])
 
   const toggleQuotationSelection = useCallback(
     (quotationId: string) => {
@@ -74,7 +78,7 @@ export function useQuotationComparison(tenderId: string | undefined) {
   )
 
   const simulateDeadlineClose = useCallback(async () => {
-    if (!tenderId) return
+    if (integrationMode || !tenderId) return
     setIsMutating(true)
     try {
       await closeTenderForDemoEvaluation(tenderId)
@@ -82,14 +86,14 @@ export function useQuotationComparison(tenderId: string | undefined) {
     } finally {
       setIsMutating(false)
     }
-  }, [tenderId, loadComparison])
+  }, [integrationMode, tenderId, loadComparison])
 
   return {
-    comparison,
+    comparison: integrationMode ? null : comparison,
     selectedQuotationIds,
     setSelectedQuotationIds,
     toggleQuotationSelection,
-    isLoading,
+    isLoading: integrationMode ? false : isLoading,
     isMutating,
     error,
     simulateDeadlineClose,

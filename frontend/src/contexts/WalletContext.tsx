@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { isIntegrationMode } from '../config/featureFlags'
 import { useAuth } from '../hooks/useAuth'
+import { authSession } from '../services/api/authSession'
 import {
   createDisconnectedWalletState,
   walletService,
@@ -15,6 +17,9 @@ import { WalletContext, type WalletContextValue } from './walletContextStore'
 const WALLET_STORAGE_KEY = 'fairtender_connected_wallet_v1'
 
 function loadPersistedWallet(): ConnectedWalletState {
+  if (isIntegrationMode()) {
+    return createDisconnectedWalletState()
+  }
   try {
     const raw = window.localStorage.getItem(WALLET_STORAGE_KEY)
     if (!raw) return createDisconnectedWalletState()
@@ -42,16 +47,40 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   const [isConnecting, setIsConnecting] = useState<boolean>(false)
 
   useEffect(() => {
-    if (user?.id) {
-      const slug =
-        user.role === 'buyer'
-          ? 'demo-wallet-buyer-local'
-          : user.role === 'supplier'
-            ? `demo-wallet-${user.id}`
-            : 'demo-wallet-auditor-local'
-      walletService.setDemoIdentity(slug)
+    if (!user?.id) {
+      try {
+        window.localStorage.removeItem(WALLET_STORAGE_KEY)
+      } catch {
+        // Ignore storage errors
+      }
+      return
     }
-  }, [user])
+    const slug = isIntegrationMode()
+      ? `wallet-${user.id}-${user.organizationId ?? 'no-org'}`
+      : user.role === 'buyer'
+        ? 'demo-wallet-buyer-local'
+        : user.role === 'supplier'
+          ? `demo-wallet-${user.id}`
+          : 'demo-wallet-auditor-local'
+    walletService.setDemoIdentity(slug)
+  }, [user?.id, user?.role, user?.organizationId])
+
+  useEffect(() => {
+    const resetWallet = () => {
+      setWallet(createDisconnectedWalletState())
+      try {
+        window.localStorage.removeItem(WALLET_STORAGE_KEY)
+      } catch {
+        // Ignore storage errors
+      }
+    }
+    const unsubClear = authSession.subscribeSessionCleared(resetWallet)
+    const unsubOrg = authSession.subscribeOrganizationChanged(resetWallet)
+    return () => {
+      unsubClear()
+      unsubOrg()
+    }
+  }, [])
 
   useEffect(() => {
     let active = true
@@ -137,9 +166,14 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     )
   }, [])
 
+  const effectiveWallet = useMemo(
+    () => (user?.id ? wallet : createDisconnectedWalletState()),
+    [user?.id, wallet],
+  )
+
   const value = useMemo<WalletContextValue>(
     () => ({
-      wallet,
+      wallet: effectiveWallet,
       detectedWallets,
       isDetecting,
       isConnecting,
@@ -150,7 +184,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       clearWalletError,
     }),
     [
-      wallet,
+      effectiveWallet,
       detectedWallets,
       isDetecting,
       isConnecting,

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { isIntegrationMode } from '../config/featureFlags'
 import { aiService } from '../services/aiService'
 import { getQuotationById } from '../services/quotationService'
 import { closeTenderForDemoEvaluation, getTenderById } from '../services/tenderService'
@@ -12,15 +13,18 @@ import type { QuotationRecord } from '../types/quotation'
 import type { Tender } from '../types/tender'
 
 export function useAnalysisReview(quotationId: string | undefined) {
+  const integrationMode = isIntegrationMode()
   const [analysis, setAnalysis] = useState<DocumentAnalysisRecord | null>(null)
   const [quotation, setQuotation] = useState<QuotationRecord | null>(null)
   const [tender, setTender] = useState<Tender | null>(null)
-  const [isLoading, setIsLoading] = useState(Boolean(quotationId))
+  const [isLoading, setIsLoading] = useState(
+    !integrationMode && Boolean(quotationId),
+  )
   const [isMutating, setIsMutating] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const reload = useCallback(async () => {
-    if (!quotationId) return
+    if (integrationMode || !quotationId) return
     setIsLoading(true)
     setError(null)
     try {
@@ -41,10 +45,10 @@ export function useAnalysisReview(quotationId: string | undefined) {
     } finally {
       setIsLoading(false)
     }
-  }, [quotationId])
+  }, [integrationMode, quotationId])
 
   useEffect(() => {
-    if (!quotationId) return
+    if (integrationMode || !quotationId) return
     let active = true
     Promise.all([
       aiService.getAnalysisByQuotationId(quotationId),
@@ -78,11 +82,11 @@ export function useAnalysisReview(quotationId: string | undefined) {
     return () => {
       active = false
     }
-  }, [quotationId])
+  }, [integrationMode, quotationId])
 
   const runAnalysis = useCallback(
     async (simulateFailure = false) => {
-      if (!quotationId) return
+      if (integrationMode || !quotationId) return
       setIsMutating(true)
       setError(null)
       try {
@@ -101,7 +105,7 @@ export function useAnalysisReview(quotationId: string | undefined) {
         setIsMutating(false)
       }
     },
-    [quotationId],
+    [integrationMode, quotationId],
   )
 
   const updateField = useCallback(
@@ -111,7 +115,7 @@ export function useAnalysisReview(quotationId: string | undefined) {
       reviewStatus: FieldReviewStatus,
       reviewNote?: string,
     ) => {
-      if (!quotationId) return
+      if (integrationMode || !quotationId) return
       setIsMutating(true)
       setError(null)
       try {
@@ -131,7 +135,7 @@ export function useAnalysisReview(quotationId: string | undefined) {
         setIsMutating(false)
       }
     },
-    [quotationId],
+    [integrationMode, quotationId],
   )
 
   const updateFindingStatus = useCallback(
@@ -140,7 +144,7 @@ export function useAnalysisReview(quotationId: string | undefined) {
       resolutionStatus: FindingResolutionStatus,
       resolutionNote?: string,
     ) => {
-      if (!quotationId) return
+      if (integrationMode || !quotationId) return
       setIsMutating(true)
       setError(null)
       try {
@@ -159,12 +163,12 @@ export function useAnalysisReview(quotationId: string | undefined) {
         setIsMutating(false)
       }
     },
-    [quotationId],
+    [integrationMode, quotationId],
   )
 
   const completeHumanReview = useCallback(
     async (reviewerName: string, reviewerNotes: string) => {
-      if (!quotationId) return
+      if (integrationMode || !quotationId) return
       setIsMutating(true)
       setError(null)
       try {
@@ -182,11 +186,11 @@ export function useAnalysisReview(quotationId: string | undefined) {
         setIsMutating(false)
       }
     },
-    [quotationId],
+    [integrationMode, quotationId],
   )
 
   const simulateDeadlineClose = useCallback(async () => {
-    if (!tender) return
+    if (integrationMode || !tender) return
     setIsMutating(true)
     setError(null)
     try {
@@ -195,13 +199,13 @@ export function useAnalysisReview(quotationId: string | undefined) {
     } finally {
       setIsMutating(false)
     }
-  }, [tender, reload])
+  }, [integrationMode, tender, reload])
 
   return {
-    analysis,
-    quotation,
-    tender,
-    isLoading,
+    analysis: integrationMode ? null : analysis,
+    quotation: integrationMode ? null : quotation,
+    tender: integrationMode ? null : tender,
+    isLoading: integrationMode ? false : isLoading,
     isMutating,
     error,
     runAnalysis,

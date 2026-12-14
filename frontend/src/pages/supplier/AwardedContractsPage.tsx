@@ -6,18 +6,23 @@ import { AwardedContractCard } from '../../components/supplier/contracts/Awarded
 import { Button, Card, EmptyState, Spinner } from '../../components/ui'
 import { ROUTES } from '../../constants/routes'
 import { useAuth } from '../../hooks/useAuth'
-import { getSupplierContracts } from '../../services/contractService'
+import { useIntegrationMode } from '../../hooks/useIntegrationMode'
+import { contractAdapter } from '../../services/adapters/contractAdapter'
 import type { AwardedContractRecord } from '../../types/contract'
 
 export function AwardedContractsPage() {
   const { user } = useAuth()
+  const { isIntegrationMode } = useIntegrationMode()
   const [contracts, setContracts] = useState<AwardedContractRecord[]>([])
-  const [isLoading, setIsLoading] = useState(Boolean(user))
+  const [isLoading, setIsLoading] = useState(
+    !isIntegrationMode && Boolean(user),
+  )
 
   useEffect(() => {
-    if (!user) return
+    if (isIntegrationMode || !user) return
     let active = true
-    getSupplierContracts(user.id)
+    contractAdapter
+      .getDemoSupplierContracts(user.id)
       .then((list) => {
         if (active) setContracts(list)
       })
@@ -27,7 +32,7 @@ export function AwardedContractsPage() {
     return () => {
       active = false
     }
-  }, [user])
+  }, [isIntegrationMode, user])
 
   return (
     <DashboardLayout

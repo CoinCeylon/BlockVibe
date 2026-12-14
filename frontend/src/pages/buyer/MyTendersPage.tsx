@@ -6,8 +6,9 @@ import { TenderFilters } from '../../components/buyer/tenders/TenderFilters'
 import type { TenderSortField } from '../../components/buyer/tenders/TenderFilters'
 import { TenderTable } from '../../components/buyer/tenders/TenderTable'
 import { DashboardLayout } from '../../components/layout'
-import { Button, Card, EmptyState, Modal, Spinner } from '../../components/ui'
+import { Button, Card, EmptyState, Input, Modal, Spinner } from '../../components/ui'
 import { ROUTES } from '../../constants/routes'
+import { useIntegrationMode } from '../../hooks/useIntegrationMode'
 import { useTenders } from '../../hooks/useTenders'
 import type { ProcurementCategory, TenderStatus } from '../../types/procurement'
 import type { Tender } from '../../types/tender'
@@ -15,11 +16,17 @@ import type { Tender } from '../../types/tender'
 const PAGE_SIZE = 6
 
 export function MyTendersPage() {
+  const { isIntegrationMode } = useIntegrationMode()
   const {
     tenders,
+    limit,
+    offset,
+    hasMore,
     isLoading,
     actionBusyId,
     error,
+    nextBackendPage,
+    previousBackendPage,
     publishDraft,
     duplicateTender,
     removeDraft,
@@ -36,6 +43,12 @@ export function MyTendersPage() {
 
   const [draftToDelete, setDraftToDelete] = useState<Tender | null>(null)
   const [tenderToCancel, setTenderToCancel] = useState<Tender | null>(null)
+  const [cancelReason, setCancelReason] = useState(
+    'Procurement requirements changed.',
+  )
+  const [cancelReasonError, setCancelReasonError] = useState<string | null>(
+    null,
+  )
 
   const filteredTenders = useMemo(() => {
     const query = searchQuery.trim().toLowerCase()
@@ -93,9 +106,15 @@ export function MyTendersPage() {
 
   const handleConfirmCancel = async () => {
     if (!tenderToCancel) return
+    if (isIntegrationMode && cancelReason.trim().length < 3) {
+      setCancelReasonError('Cancellation reason must be at least 3 characters.')
+      return
+    }
     const target = tenderToCancel
+    const reason = cancelReason.trim()
     setTenderToCancel(null)
-    await cancelExistingTender(target.id)
+    setCancelReasonError(null)
+    await cancelExistingTender(target, reason)
   }
 
   return (
@@ -143,6 +162,15 @@ export function MyTendersPage() {
           }}
           onClearFilters={handleClearFilters}
         />
+
+        {isIntegrationMode && (
+          <div className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-xs text-blue-900">
+            <span className="font-semibold">Stage 2 Tender API Active:</span>{' '}
+            Showing tenders loaded via{' '}
+            <code className="font-mono">GET /tenders?limit={limit}&amp;offset={offset}</code>.
+            Filters operate on the currently loaded page; draft publication, duplication, and hard deletion await backend endpoints.
+          </div>
+        )}
 
         {error && (
           <div
@@ -204,13 +232,44 @@ export function MyTendersPage() {
               ))}
             </div>
 
-            {totalPages > 1 && (
-              <div className="flex items-center justify-between rounded-xl border border-[#E2E8F0] bg-white px-4 py-3 text-xs text-[#64748B]">
+            {(totalPages > 1 || offset > 0 || hasMore) && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E2E8F0] bg-white px-4 py-3 text-xs text-[#64748B]">
                 <span>
                   Page <strong className="text-[#0F172A]">{safePage}</strong> of{' '}
                   <strong className="text-[#0F172A]">{totalPages}</strong>
+                  {isIntegrationMode && (
+                    <span className="ml-2 text-[11px] text-[#64748B]">
+                      (Loaded {tenders.length} records at offset {offset})
+                    </span>
+                  )}
                 </span>
                 <div className="flex items-center gap-2">
+                  {isIntegrationMode && (offset > 0 || hasMore) && (
+                    <>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={offset === 0}
+                        onClick={() => {
+                          setCurrentPage(1)
+                          previousBackendPage()
+                        }}
+                      >
+                        Prev API Batch
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={!hasMore}
+                        onClick={() => {
+                          setCurrentPage(1)
+                          nextBackendPage()
+                        }}
+                      >
+                        Next API Batch
+                      </Button>
+                    </>
+                  )}
                   <Button
                     variant="outline"
                     size="sm"
@@ -278,16 +337,26 @@ export function MyTendersPage() {
       {/* Cancel Tender Confirmation */}
       <Modal
         isOpen={Boolean(tenderToCancel)}
-        onClose={() => setTenderToCancel(null)}
-        title="Cancel Published Tender"
-        description="Cancelling stops further quotation intake in the demo workflow."
+        onClose={() => {
+          setTenderToCancel(null)
+          setCancelReasonError(null)
+        }}
+        title={isIntegrationMode ? 'Cancel Draft Tender' : 'Cancel Published Tender'}
+        description={
+          isIntegrationMode
+            ? 'Cancelling marks this uncommitted draft as cancelled and retains audit history.'
+            : 'Cancelling stops further quotation intake in the demo workflow.'
+        }
         size="sm"
         footer={
           <>
             <Button
               variant="outline"
               size="sm"
-              onClick={() => setTenderToCancel(null)}
+              onClick={() => {
+                setTenderToCancel(null)
+                setCancelReasonError(null)
+              }}
             >
               Keep Tender
             </Button>
@@ -301,13 +370,28 @@ export function MyTendersPage() {
           </>
         }
       >
-        <p className="text-sm text-[#64748B]">
-          Confirm cancellation of{' '}
-          <span className="font-semibold text-[#0F172A]">
-            {tenderToCancel?.reference} — {tenderToCancel?.title}
-          </span>
-          . Existing records remain visible with Cancelled status.
-        </p>
+        <div className="space-y-3">
+          <p className="text-sm text-[#64748B]">
+            Confirm cancellation of{' '}
+            <span className="font-semibold text-[#0F172A]">
+              {tenderToCancel?.reference} — {tenderToCancel?.title}
+            </span>
+            . Existing records remain visible with Cancelled status.
+          </p>
+          {isIntegrationMode && (
+            <Input
+              label="Cancellation Reason"
+              value={cancelReason}
+              onChange={(e) => {
+                setCancelReason(e.target.value)
+                setCancelReasonError(null)
+              }}
+              error={cancelReasonError ?? undefined}
+              placeholder="e.g. Procurement requirements changed."
+              required
+            />
+          )}
+        </div>
       </Modal>
     </DashboardLayout>
   )

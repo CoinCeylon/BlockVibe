@@ -84,7 +84,7 @@ export function NotificationPanel({ onClose }: NotificationPanelProps) {
           list.push({
             id: `noti-sesc-${esc.id}`,
             title: `Escrow ${esc.status} (${esc.escrowReference})`,
-            description: `${esc.tenderTitle} — ${esc.settlementAmountTada} tADA`,
+            description: `${esc.tenderTitle} — ${esc.settlementAmountTada} ADA on Cardano Preprod`,
             timestamp: esc.updatedAt,
             href: getSupplierPaymentDetailsRoute(esc.id),
             severity: 'success',

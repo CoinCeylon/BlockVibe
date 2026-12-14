@@ -1,3 +1,4 @@
+import { useIntegrationMode } from '../../../hooks/useIntegrationMode'
 import type { FieldErrors } from '../../../types/auth'
 import { PROCUREMENT_CATEGORIES } from '../../../types/procurement'
 import type { ProcurementCategory } from '../../../types/procurement'
@@ -24,6 +25,8 @@ export function TenderBasicInfo({
   errors,
   onFieldChange,
 }: TenderBasicInfoProps) {
+  const { isIntegrationMode } = useIntegrationMode()
+
   return (
     <div className="space-y-4">
       <div>
@@ -62,9 +65,15 @@ export function TenderBasicInfo({
           label="Organization Name"
           placeholder="e.g. Demo University"
           value={values.organizationName}
+          disabled={isIntegrationMode}
+          helperText={
+            isIntegrationMode
+              ? 'Assigned automatically by backend from your verified X-Organization-ID.'
+              : undefined
+          }
           onChange={(e) => onFieldChange('organizationName', e.target.value)}
           error={errors.organizationName}
-          required
+          required={!isIntegrationMode}
         />
       </div>
 
@@ -72,9 +81,14 @@ export function TenderBasicInfo({
         label="Department / Unit"
         placeholder="e.g. Faculty of Computing & Engineering"
         value={values.department}
+        helperText={
+          isIntegrationMode
+            ? 'Optional display field (not supported in Stage 2 Tender API payload).'
+            : undefined
+        }
         onChange={(e) => onFieldChange('department', e.target.value)}
         error={errors.department}
-        required
+        required={!isIntegrationMode}
       />
 
       <Textarea
@@ -92,9 +106,14 @@ export function TenderBasicInfo({
           label="Contact Person"
           placeholder="Procurement officer name"
           value={values.contactPerson}
+          helperText={
+            isIntegrationMode
+              ? 'Demo display only (not sent to Stage 2 Tender API).'
+              : undefined
+          }
           onChange={(e) => onFieldChange('contactPerson', e.target.value)}
           error={errors.contactPerson}
-          required
+          required={!isIntegrationMode}
         />
 
         <Input
@@ -102,9 +121,14 @@ export function TenderBasicInfo({
           type="email"
           placeholder="procurement@organization.org"
           value={values.contactEmail}
+          helperText={
+            isIntegrationMode
+              ? 'Demo display only (not sent to Stage 2 Tender API).'
+              : undefined
+          }
           onChange={(e) => onFieldChange('contactEmail', e.target.value)}
           error={errors.contactEmail}
-          required
+          required={!isIntegrationMode}
         />
       </div>
     </div>

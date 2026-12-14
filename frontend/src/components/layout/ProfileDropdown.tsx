@@ -34,10 +34,15 @@ export function ProfileDropdown() {
     return null
   }
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
     setIsOpen(false)
-    logout()
-    navigate(ROUTES.LOGIN, { replace: true })
+    const result = await logout()
+    navigate(ROUTES.LOGIN, {
+      replace: true,
+      state: result.serverLogoutError
+        ? { logoutWarning: result.serverLogoutError }
+        : undefined,
+    })
   }
 
   return (
@@ -109,7 +114,7 @@ export function ProfileDropdown() {
             <button
               role="menuitem"
               type="button"
-              onClick={handleLogout}
+              onClick={() => void handleLogout()}
               className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-medium text-red-600 transition-colors hover:bg-red-50"
             >
               <LogOut className="h-4 w-4" aria-hidden="true" />

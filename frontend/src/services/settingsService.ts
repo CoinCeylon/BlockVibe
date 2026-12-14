@@ -9,26 +9,41 @@ export function createDefaultSettingsForUser(
   role: UserRole,
   user: AuthUser | null,
 ): UserSettingsBundle {
+  const integrationMode = isIntegrationMode()
+
   return {
     userId: user?.id ?? `demo-${role}-001`,
     role,
     account: {
-      fullName: user?.fullName ?? `${role[0].toUpperCase()}${role.slice(1)} User`,
-      email: user?.email ?? `${role}@fairtender.demo`,
-      phone: user?.phone ?? '+94 11 269 0000',
-      jobTitle:
-        role === 'buyer'
+      fullName:
+        user?.fullName ??
+        (integrationMode
+          ? ''
+          : `${role[0].toUpperCase()}${role.slice(1)} User`),
+      email: user?.email ?? (integrationMode ? '' : `${role}@fairtender.demo`),
+      phone: user?.phone ?? (integrationMode ? '' : '+94 11 269 0000'),
+      jobTitle: integrationMode
+        ? role === 'buyer'
+          ? 'Buyer Member'
+          : role === 'supplier'
+            ? 'Supplier Member'
+            : 'Auditor Member'
+        : role === 'buyer'
           ? 'Procurement Officer'
           : role === 'supplier'
             ? 'Authorized Bid Representative'
             : 'Independent Oversight Auditor',
     },
     organization: {
-      organizationName: user?.organizationName ?? 'Demo University',
-      organizationType: user?.organizationType ?? 'Higher Education Institution',
+      organizationName:
+        user?.organizationName ?? (integrationMode ? '' : 'Demo University'),
+      organizationType:
+        user?.organizationType ??
+        (integrationMode ? '' : 'Higher Education Institution'),
       registrationNumber: user?.registrationNumber ?? '',
-      address: user?.organizationAddress ?? 'Colombo, Sri Lanka',
-      country: user?.country ?? 'Sri Lanka',
+      address:
+        user?.organizationAddress ?? (integrationMode ? '' : 'Colombo, Sri Lanka'),
+      country: user?.country ?? (integrationMode ? '' : 'Sri Lanka'),
     },
     procurement: {
       defaultCurrency: 'LKR',

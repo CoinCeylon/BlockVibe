@@ -1,0 +1,473 @@
+{
+  "notice": "Synthetic shape examples only. Do not submit. Signature uses a throwaway test key and addresses are fake. Alternative response states are not a single live lifecycle.",
+  "endpoints": {
+    "health": {
+      "method": "GET",
+      "path": "/health",
+      "request": null,
+      "responses_200": {
+        "running": {
+          "service": "FairTender Cardano API",
+          "status": "running",
+          "network": "preprod",
+          "authorization_mode": "DEMO",
+          "busy": false
+        }
+      },
+      "error_examples": {}
+    },
+    "addresses": {
+      "method": "GET",
+      "path": "/v1/addresses",
+      "request": null,
+      "responses_200": {
+        "addresses": {
+          "buyer": "addr_test1synthetic_buyer",
+          "supplier": "addr_test1synthetic_supplier",
+          "coordinator": "addr_test1synthetic_coordinator",
+          "escrow": "addr_test1synthetic_escrow"
+        }
+      },
+      "error_examples": {
+        "401": {
+          "error": "UNAUTHORIZED"
+        }
+      }
+    },
+    "createAnchor": {
+      "method": "POST",
+      "path": "/v1/anchors",
+      "request": {
+        "kind": "rule",
+        "digest": "817b9d3fc61265f8df40fd88fb012cbef671c5b76a4a44a072f405972c2fceed"
+      },
+      "responses_200": {
+        "confirmed": {
+          "status": "CONFIRMED",
+          "network": "preprod",
+          "cardano_tx_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "kind": "rule",
+          "commitment": "817b9d3fc61265f8df40fd88fb012cbef671c5b76a4a44a072f405972c2fceed",
+          "confirmations": 2,
+          "block_height": 123456,
+          "explorer": "https://preprod.cardanoscan.io/transaction/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      },
+      "error_examples": {
+        "400": {
+          "error": "INVALID_COMMITMENT",
+          "message": "Invalid commitment"
+        },
+        "401": {
+          "error": "UNAUTHORIZED"
+        },
+        "409": {
+          "error": "SERVICE_BUSY",
+          "message": "Another Cardano operation is in progress"
+        },
+        "413": {
+          "error": "BODY_TOO_LARGE",
+          "message": "Request body too large"
+        },
+        "502": {
+          "error": "BLOCKFROST_HTTP_ERROR",
+          "message": "Request failed; inspect service logs and journal before retrying"
+        }
+      }
+    },
+    "verifyAnchor": {
+      "method": "POST",
+      "path": "/v1/anchors/verify",
+      "request": {
+        "tx_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "kind": "rule",
+        "digest": "817b9d3fc61265f8df40fd88fb012cbef671c5b76a4a44a072f405972c2fceed"
+      },
+      "responses_200": {
+        "confirmed": {
+          "status": "CONFIRMED",
+          "network": "preprod",
+          "cardano_tx_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "kind": "rule",
+          "commitment": "817b9d3fc61265f8df40fd88fb012cbef671c5b76a4a44a072f405972c2fceed",
+          "confirmations": 2,
+          "block_height": 123456,
+          "explorer": "https://preprod.cardanoscan.io/transaction/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      },
+      "error_examples": {
+        "400": {
+          "error": "INVALID_JSON",
+          "message": "Invalid JSON request"
+        },
+        "401": {
+          "error": "UNAUTHORIZED"
+        },
+        "409": {
+          "error": "SERVICE_BUSY",
+          "message": "Another Cardano operation is in progress"
+        },
+        "413": {
+          "error": "BODY_TOO_LARGE",
+          "message": "Request body too large"
+        },
+        "502": {
+          "error": "BLOCKFROST_HTTP_ERROR",
+          "message": "Request failed; inspect service logs and journal before retrying"
+        }
+      }
+    },
+    "lockEscrow": {
+      "method": "POST",
+      "path": "/v1/escrow/lock",
+      "request": {
+        "authorization": {
+          "payload": {
+            "mode": "DEMO",
+            "tender_id": "10000000-0000-4000-8000-000000000001",
+            "winner_id": "20000000-0000-4000-8000-000000000002",
+            "rule_commitment": "817b9d3fc61265f8df40fd88fb012cbef671c5b76a4a44a072f405972c2fceed",
+            "frozen_bid_set": "470bd65f2a50be11cb90c8a8eda6d7d8745931c79f4a3e7781b08386d87af968",
+            "proof_ref": "SYNTHETIC-NOT-A-MIDNIGHT-PROOF",
+            "buyer_address": "addr_test1synthetic_buyer",
+            "supplier_address": "addr_test1synthetic_supplier",
+            "coordinator_address": "addr_test1synthetic_coordinator",
+            "amount_lovelace": 5000000,
+            "deadline_ms": 1893456000000,
+            "expires_ms": 1893455700000
+          },
+          "signature": "RIcvb+Kzkx7bmgr8kjjeiHUbZl/AG/W4dYAG5VJjo1G/gd4tmlx6uRXmY1MfbbCUmU7PahutRmxekakz+AwMDw=="
+        },
+        "rule_tx": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "frozen_tx": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      },
+      "responses_200": {
+        "locked": {
+          "network": "preprod",
+          "escrow_tx_id": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "escrow_output_index": 0,
+          "amount_lovelace": 5000000,
+          "escrow_explorer": "https://preprod.cardanoscan.io/transaction/cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "status": "LOCKED",
+          "authorization_mode": "DEMO",
+          "datum_hash": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+          "script_address": "addr_test1synthetic_escrow",
+          "terms": {
+            "mode": "DEMO",
+            "tender_id": "10000000-0000-4000-8000-000000000001",
+            "winner_id": "20000000-0000-4000-8000-000000000002",
+            "rule_commitment": "817b9d3fc61265f8df40fd88fb012cbef671c5b76a4a44a072f405972c2fceed",
+            "frozen_bid_set": "470bd65f2a50be11cb90c8a8eda6d7d8745931c79f4a3e7781b08386d87af968",
+            "proof_ref": "SYNTHETIC-NOT-A-MIDNIGHT-PROOF",
+            "buyer_address": "addr_test1synthetic_buyer",
+            "supplier_address": "addr_test1synthetic_supplier",
+            "coordinator_address": "addr_test1synthetic_coordinator",
+            "amount_lovelace": 5000000,
+            "deadline_ms": 1893456000000,
+            "expires_ms": 1893455700000
+          },
+          "confirmations": 2
+        }
+      },
+      "error_examples": {
+        "400": {
+          "error": "INVALID_JSON",
+          "message": "Invalid JSON request"
+        },
+        "401": {
+          "error": "UNAUTHORIZED"
+        },
+        "409": {
+          "error": "RECONCILIATION_REQUIRED",
+          "message": "Existing lock requires reconciliation"
+        },
+        "413": {
+          "error": "BODY_TOO_LARGE",
+          "message": "Request body too large"
+        },
+        "502": {
+          "error": "BLOCKFROST_HTTP_ERROR",
+          "message": "Request failed; inspect service logs and journal before retrying"
+        }
+      }
+    },
+    "releaseEscrow": {
+      "method": "POST",
+      "path": "/v1/escrow/release",
+      "request": {
+        "tender_id": "10000000-0000-4000-8000-000000000001"
+      },
+      "responses_200": {
+        "released": {
+          "network": "preprod",
+          "escrow_tx_id": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "escrow_output_index": 0,
+          "amount_lovelace": 5000000,
+          "escrow_explorer": "https://preprod.cardanoscan.io/transaction/cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "settlement_tx_id": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+          "settlement_explorer": "https://preprod.cardanoscan.io/transaction/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+          "status": "RELEASED",
+          "confirmations": 2,
+          "recipient": "addr_test1synthetic_supplier",
+          "fees_lovelace": "244433"
+        }
+      },
+      "error_examples": {
+        "400": {
+          "error": "INVALID_JSON",
+          "message": "Invalid JSON request"
+        },
+        "401": {
+          "error": "UNAUTHORIZED"
+        },
+        "404": {
+          "error": "ESCROW_NOT_FOUND",
+          "message": "Escrow record not found"
+        },
+        "409": {
+          "error": "RECONCILIATION_REQUIRED",
+          "message": "Existing lock requires reconciliation"
+        },
+        "413": {
+          "error": "BODY_TOO_LARGE",
+          "message": "Request body too large"
+        },
+        "502": {
+          "error": "BLOCKFROST_HTTP_ERROR",
+          "message": "Request failed; inspect service logs and journal before retrying"
+        }
+      }
+    },
+    "refundEscrow": {
+      "method": "POST",
+      "path": "/v1/escrow/refund",
+      "request": {
+        "tender_id": "10000000-0000-4000-8000-000000000001"
+      },
+      "responses_200": {
+        "refunded": {
+          "network": "preprod",
+          "escrow_tx_id": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "escrow_output_index": 0,
+          "amount_lovelace": 5000000,
+          "escrow_explorer": "https://preprod.cardanoscan.io/transaction/cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "settlement_tx_id": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+          "settlement_explorer": "https://preprod.cardanoscan.io/transaction/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+          "status": "REFUNDED",
+          "confirmations": 2,
+          "recipient": "addr_test1synthetic_buyer",
+          "fees_lovelace": "245000"
+        }
+      },
+      "error_examples": {
+        "400": {
+          "error": "INVALID_JSON",
+          "message": "Invalid JSON request"
+        },
+        "401": {
+          "error": "UNAUTHORIZED"
+        },
+        "404": {
+          "error": "ESCROW_NOT_FOUND",
+          "message": "Escrow record not found"
+        },
+        "409": {
+          "error": "RECONCILIATION_REQUIRED",
+          "message": "Existing lock requires reconciliation"
+        },
+        "413": {
+          "error": "BODY_TOO_LARGE",
+          "message": "Request body too large"
+        },
+        "502": {
+          "error": "BLOCKFROST_HTTP_ERROR",
+          "message": "Request failed; inspect service logs and journal before retrying"
+        }
+      }
+    },
+    "escrowStatus": {
+      "method": "POST",
+      "path": "/v1/escrow/status",
+      "request": {
+        "tender_id": "10000000-0000-4000-8000-000000000001"
+      },
+      "responses_200": {
+        "not_found": {
+          "network": "preprod",
+          "escrow_tx_id": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "escrow_output_index": 0,
+          "amount_lovelace": 5000000,
+          "escrow_explorer": "https://preprod.cardanoscan.io/transaction/cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "status": "NOT_FOUND"
+        },
+        "pending_lock": {
+          "network": "preprod",
+          "escrow_tx_id": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "escrow_output_index": 0,
+          "amount_lovelace": 5000000,
+          "escrow_explorer": "https://preprod.cardanoscan.io/transaction/cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "status": "PENDING",
+          "stage": "lock",
+          "confirmations": 1
+        },
+        "locked": {
+          "network": "preprod",
+          "escrow_tx_id": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "escrow_output_index": 0,
+          "amount_lovelace": 5000000,
+          "escrow_explorer": "https://preprod.cardanoscan.io/transaction/cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "status": "LOCKED",
+          "confirmations": 3
+        },
+        "pending_settlement": {
+          "network": "preprod",
+          "escrow_tx_id": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "escrow_output_index": 0,
+          "amount_lovelace": 5000000,
+          "escrow_explorer": "https://preprod.cardanoscan.io/transaction/cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "settlement_tx_id": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+          "settlement_explorer": "https://preprod.cardanoscan.io/transaction/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+          "status": "PENDING",
+          "stage": "settlement",
+          "confirmations": 1
+        },
+        "released": {
+          "network": "preprod",
+          "escrow_tx_id": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "escrow_output_index": 0,
+          "amount_lovelace": 5000000,
+          "escrow_explorer": "https://preprod.cardanoscan.io/transaction/cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "settlement_tx_id": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+          "settlement_explorer": "https://preprod.cardanoscan.io/transaction/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+          "status": "RELEASED",
+          "confirmations": 2,
+          "recipient": "addr_test1synthetic_supplier",
+          "fees_lovelace": "244433"
+        },
+        "refunded": {
+          "network": "preprod",
+          "escrow_tx_id": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "escrow_output_index": 0,
+          "amount_lovelace": 5000000,
+          "escrow_explorer": "https://preprod.cardanoscan.io/transaction/cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "settlement_tx_id": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+          "settlement_explorer": "https://preprod.cardanoscan.io/transaction/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+          "status": "REFUNDED",
+          "confirmations": 2,
+          "recipient": "addr_test1synthetic_buyer",
+          "fees_lovelace": "245000"
+        },
+        "spent_unverified": {
+          "network": "preprod",
+          "escrow_tx_id": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "escrow_output_index": 0,
+          "amount_lovelace": 5000000,
+          "escrow_explorer": "https://preprod.cardanoscan.io/transaction/cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "settlement_tx_id": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+          "settlement_explorer": "https://preprod.cardanoscan.io/transaction/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+          "status": "SPENT_UNVERIFIED",
+          "reason": "Unknown settlement redeemer"
+        },
+        "spent_missing_reference": {
+          "network": "preprod",
+          "escrow_tx_id": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "escrow_output_index": 0,
+          "amount_lovelace": 5000000,
+          "escrow_explorer": "https://preprod.cardanoscan.io/transaction/cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "status": "SPENT_UNVERIFIED",
+          "reason": "Missing or invalid spending transaction reference"
+        }
+      },
+      "error_examples": {
+        "400": {
+          "error": "INVALID_JSON",
+          "message": "Invalid JSON request"
+        },
+        "401": {
+          "error": "UNAUTHORIZED"
+        },
+        "404": {
+          "error": "ESCROW_NOT_FOUND",
+          "message": "Escrow record not found"
+        },
+        "409": {
+          "error": "SERVICE_BUSY",
+          "message": "Another Cardano operation is in progress"
+        },
+        "413": {
+          "error": "BODY_TOO_LARGE",
+          "message": "Request body too large"
+        }
+      }
+    },
+    "lockOperation": {
+      "method": "POST",
+      "path": "/v1/escrow/operation",
+      "request": {
+        "tender_id": "10000000-0000-4000-8000-000000000001"
+      },
+      "responses_200": {
+        "pending": {
+          "state": "PENDING",
+          "cardano_tx_id": null,
+          "reported_tx_id": null,
+          "error_code": null,
+          "updated_at": "2026-12-02T12:00:00.000Z"
+        },
+        "completed": {
+          "state": "COMPLETED",
+          "cardano_tx_id": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "reported_tx_id": null,
+          "error_code": null,
+          "updated_at": "2026-12-02T12:00:00.000Z"
+        },
+        "reconciliation_required": {
+          "state": "RECONCILIATION_REQUIRED",
+          "cardano_tx_id": null,
+          "reported_tx_id": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "error_code": "CONFIRMATION_TIMEOUT",
+          "updated_at": "2026-12-02T12:00:00.000Z"
+        }
+      },
+      "error_examples": {
+        "400": {
+          "error": "INVALID_JSON",
+          "message": "Invalid JSON request"
+        },
+        "401": {
+          "error": "UNAUTHORIZED"
+        },
+        "404": {
+          "error": "OPERATION_NOT_FOUND",
+          "message": "Operation not found"
+        },
+        "409": {
+          "error": "SERVICE_BUSY",
+          "message": "Another Cardano operation is in progress"
+        },
+        "413": {
+          "error": "BODY_TOO_LARGE",
+          "message": "Request body too large"
+        }
+      }
+    }
+  },
+  "additional_error_examples": {
+    "deadline": {
+      "error": "RELEASE_DEADLINE",
+      "message": "Release deadline is too close or has passed"
+    },
+    "refund_early": {
+      "error": "REFUND_TOO_EARLY",
+      "message": "Refund deadline not reached"
+    },
+    "conflict": {
+      "error": "OPERATION_CONFLICT",
+      "message": "Existing escrow has different terms"
+    },
+    "generic": {
+      "error": "REQUEST_FAILED",
+      "message": "Request failed; inspect service logs and journal before retrying"
+    }
+  }
+}

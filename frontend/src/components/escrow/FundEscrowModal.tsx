@@ -5,7 +5,10 @@ import { useWallet } from '../../hooks/useWallet'
 import type { FundingSimulationOutcome } from '../../services/escrowService'
 import type { EscrowRecord } from '../../types/escrow'
 import { formatLkr } from '../../utils/tenderFormatters'
-import { formatTada } from '../../utils/transactionFormatters'
+import {
+  formatCardanoPreprodDeposit,
+  formatTada,
+} from '../../utils/transactionFormatters'
 import { ExplorerLink } from '../transactions/ExplorerLink'
 import { TransactionProgress } from '../transactions/TransactionProgress'
 import { Button } from '../ui/Button'
@@ -130,15 +133,15 @@ export function FundEscrowModal({
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-[#64748B]">Contract Value (LKR)</dt>
+                    <dt className="text-[#64748B]">Procurement Value (LKR)</dt>
                     <dd className="font-semibold text-[#0F172A]">
                       {formatLkr(escrow.contractAmountLkr)}
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-[#64748B]">Demo / Testnet Settlement</dt>
+                    <dt className="text-[#64748B]">Cardano Preprod Demo Escrow</dt>
                     <dd className="font-semibold text-[#059669]">
-                      {formatTada(escrow.settlementAmountTada)}
+                      {formatCardanoPreprodDeposit(escrow.settlementAmountTada)}
                     </dd>
                   </div>
                 </dl>

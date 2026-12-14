@@ -1,16 +1,20 @@
 import { useCallback, useEffect, useState } from 'react'
+import { isIntegrationMode } from '../config/featureFlags'
 import { escrowService } from '../services/escrowService'
 import type { EscrowTransactionRecord } from '../types/transaction'
 
 export function useTransactionStatus(txId: string | undefined) {
+  const integrationMode = isIntegrationMode()
   const [transaction, setTransaction] = useState<EscrowTransactionRecord | null>(
     null,
   )
-  const [isLoading, setIsLoading] = useState<boolean>(Boolean(txId))
+  const [isLoading, setIsLoading] = useState<boolean>(
+    !integrationMode && Boolean(txId),
+  )
   const [error, setError] = useState<string | null>(null)
 
   const refresh = useCallback(async () => {
-    if (!txId) return
+    if (integrationMode || !txId) return
     setIsLoading(true)
     setError(null)
     try {
@@ -23,10 +27,10 @@ export function useTransactionStatus(txId: string | undefined) {
     } finally {
       setIsLoading(false)
     }
-  }, [txId])
+  }, [integrationMode, txId])
 
   useEffect(() => {
-    if (!txId) return
+    if (integrationMode || !txId) return
     let active = true
     escrowService
       .getTransactionStatus(txId)
@@ -48,7 +52,12 @@ export function useTransactionStatus(txId: string | undefined) {
     return () => {
       active = false
     }
-  }, [txId])
+  }, [integrationMode, txId])
 
-  return { transaction, isLoading, error, refresh }
+  return {
+    transaction: integrationMode ? null : transaction,
+    isLoading: integrationMode ? false : isLoading,
+    error: integrationMode ? null : error,
+    refresh,
+  }
 }

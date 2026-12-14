@@ -1,0 +1,42 @@
+{
+  "schema_version": "1.0",
+  "quotation_id": "00000000-0000-4000-8000-000000000002",
+  "tender_id": "00000000-0000-4000-8000-000000000099",
+  "supplier_name": "Demo Supplier 017",
+  "quotation_reference": "QT-017",
+  "quotation_date": "2026-12-01",
+  "currency": "LKR",
+  "items": [
+    {
+      "description": "Desktop computer",
+      "quantity": 50,
+      "unit_price_minor": 15350000,
+      "line_total_minor": 767500000,
+      "specifications": {
+        "processor": "Intel Core i5-12400",
+        "ram_gb": 16,
+        "storage_gb": 512,
+        "storage_type": "SSD"
+      },
+      "brand": "Lenovo",
+      "model": "Synthetic-017",
+      "warranty_months": 36
+    }
+  ],
+  "subtotal_minor": 767500000,
+  "tax_minor": 0,
+  "discount_minor": 0,
+  "total_price_minor": 767600000,
+  "delivery_days": 9,
+  "valid_until": "2026-12-31",
+  "payment_terms": "Payment upon confirmed delivery",
+  "extraction_confidence": null,
+  "validation_errors": [
+    {
+      "field": "total_price_minor",
+      "code": "TOTAL_MISMATCH",
+      "message": "Printed 767600000 minor units; expected 767500000; difference +100000 minor units under the supported MVP model."
+    }
+  ],
+  "extraction_status": "needs_review"
+}

@@ -1,0 +1,26 @@
+{
+  "schema_version": "1.0",
+  "quotation_id": "00000000-0000-4000-8000-000000000004",
+  "tender_id": "00000000-0000-4000-8000-000000000099",
+  "supplier_name": null,
+  "quotation_reference": null,
+  "quotation_date": null,
+  "currency": null,
+  "items": null,
+  "subtotal_minor": null,
+  "tax_minor": null,
+  "discount_minor": null,
+  "total_price_minor": null,
+  "delivery_days": null,
+  "valid_until": null,
+  "payment_terms": null,
+  "extraction_confidence": null,
+  "validation_errors": [
+    {
+      "field": "document",
+      "code": "PDF_EXTRACTION_FAILED",
+      "message": "Document could not be processed."
+    }
+  ],
+  "extraction_status": "failed"
+}

@@ -1,7 +1,7 @@
 import type { EscrowRecord } from '../../types/escrow'
 import { formatDateTime, formatLkr } from '../../utils/tenderFormatters'
 import {
-  formatTada,
+  formatCardanoPreprodDeposit,
   shortenWalletAddress,
 } from '../../utils/transactionFormatters'
 import { Card } from '../ui/Card'
@@ -32,12 +32,15 @@ export function EscrowDetailsCard({ escrow }: EscrowDetailsCardProps) {
         </div>
 
         <div className="text-right">
-          <p className="text-xs text-[#64748B]">Awarded Contract Value</p>
+          <p className="text-xs text-[#64748B]">Procurement Value (LKR)</p>
           <p className="text-lg font-bold text-[#0F172A]">
             {formatLkr(escrow.contractAmountLkr)}
           </p>
           <p className="text-xs font-semibold text-[#059669]">
-            Test Settlement: {formatTada(escrow.settlementAmountTada)}
+            Demo Escrow: {formatCardanoPreprodDeposit(escrow.settlementAmountTada)}
+          </p>
+          <p className="text-[11px] text-[#64748B]">
+            No currency conversion between LKR and ADA
           </p>
         </div>
       </div>

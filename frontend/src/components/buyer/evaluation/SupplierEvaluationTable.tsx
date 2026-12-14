@@ -17,6 +17,7 @@ import { EvaluationResultDetails } from './EvaluationResultDetails'
 
 export interface SupplierEvaluationTableProps {
   rows: SupplierEvaluationRow[]
+  isSimulated?: boolean
 }
 
 function CellOutcome({ outcome }: { outcome: ComplianceCheckOutcome }) {
@@ -46,6 +47,7 @@ function CellOutcome({ outcome }: { outcome: ComplianceCheckOutcome }) {
 
 export function SupplierEvaluationTable({
   rows,
+  isSimulated = true,
 }: SupplierEvaluationTableProps) {
   const [expandedId, setExpandedId] = useState<string | null>(null)
 
@@ -53,10 +55,11 @@ export function SupplierEvaluationTable({
     <Card variant="default" padding="none" className="overflow-hidden">
       <div className="border-b border-[#E2E8F0] px-5 py-4">
         <CardHeader className="mb-0">
-          <CardTitle>Deterministic Supplier Evaluation Matrix</CardTitle>
+          <CardTitle>Deterministic Bid Evaluation Matrix</CardTitle>
           <CardDescription>
-            Calculated dynamically from tender rules, reviewed quotations,
-            eligibility verifications and integrity checks (Frontend Demo Engine)
+            {isSimulated
+              ? 'Simulated evaluation (provisional policy draft-1) across closed accepted bids. Evaluation outcomes remain separate from Midnight ZK verification.'
+              : 'Backend evaluation rankings across closed accepted bids. Evaluation outcomes remain separate from Midnight ZK verification.'}
           </CardDescription>
         </CardHeader>
       </div>
@@ -98,6 +101,9 @@ export function SupplierEvaluationTable({
                       </p>
                       <p className="mt-0.5 font-mono text-[11px] text-[#64748B]">
                         {row.quotationReference} · {row.submissionReference}
+                        {typeof row.submissionSequence === 'number'
+                          ? ` · Seq #${row.submissionSequence}`
+                          : ''}
                       </p>
                     </td>
                     <td className="px-3 py-4 font-bold whitespace-nowrap text-[#0F172A]">
@@ -133,7 +139,7 @@ export function SupplierEvaluationTable({
                             />
                           }
                         >
-                          Qualified
+                          Eligible
                         </Badge>
                       ) : row.finalStatus === 'Disqualified' ? (
                         <Badge
@@ -157,7 +163,10 @@ export function SupplierEvaluationTable({
                       {row.rank ? `#${row.rank}` : '—'}
                     </td>
                     <td className="max-w-xs px-4 py-4">
-                      <DisqualificationReasons reasons={row.reasons} />
+                      <DisqualificationReasons
+                        reasons={row.reasons}
+                        isDisqualified={row.finalStatus === 'Disqualified'}
+                      />
                     </td>
                     <td className="px-5 py-4 text-right whitespace-nowrap">
                       <Button

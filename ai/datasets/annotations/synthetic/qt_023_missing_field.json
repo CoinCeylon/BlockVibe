@@ -1,0 +1,31 @@
+{
+  "schema_version": "1.0",
+  "supplier_name": "Demo Supplier 023",
+  "quotation_reference": "QT-023",
+  "quotation_date": null,
+  "currency": "LKR",
+  "items": [
+    {
+      "description": "Desktop computer",
+      "quantity": 50,
+      "unit_price_minor": 15650000,
+      "line_total_minor": 782500000,
+      "specifications": {
+        "processor": "Intel Core i5-12400",
+        "ram_gb": 16,
+        "storage_gb": 512,
+        "storage_type": "SSD"
+      },
+      "brand": "Lenovo",
+      "model": "Synthetic-023",
+      "warranty_months": 36
+    }
+  ],
+  "subtotal_minor": 782500000,
+  "tax_minor": 0,
+  "discount_minor": 0,
+  "total_price_minor": 782500000,
+  "delivery_days": 15,
+  "valid_until": "2026-12-31",
+  "payment_terms": "Payment upon confirmed delivery"
+}
