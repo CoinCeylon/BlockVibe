@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { generateKeyPairSync } from 'node:crypto';
+import { commitment, newSalt, frozenBidSet } from '../src/commitments.mjs';
+import { signAuthorization, verifyAuthorization } from '../src/authorization.mjs';
+const salt=newSalt(), a={bid_id:'1',bid_commitment:'a'.repeat(64)}, b={bid_id:'2',bid_commitment:'b'.repeat(64)};
+test('stable object order',()=>assert.equal(commitment('rule',{a:1,b:2},salt),commitment('rule',{b:2,a:1},salt)));
+test('salt and price changes alter digest',()=>{assert.notEqual(commitment('bid',{price:1},salt),commitment('bid',{price:2},salt));assert.notEqual(commitment('bid',{price:1},salt),commitment('bid',{price:1},newSalt()));});
+test('freeze independent of input order, sensitive to omission',()=>{assert.equal(frozenBidSet('T',[a,b],salt),frozenBidSet('T',[b,a],salt));assert.notEqual(frozenBidSet('T',[a,b],salt),frozenBidSet('T',[a],salt));assert.throws(()=>frozenBidSet('T',[a,a],salt));});
+test('coordinator signature binds winner, amount, snapshot and mode',()=>{const {publicKey,privateKey}=generateKeyPairSync('ed25519');const now=Date.now(),p={mode:'DEMO',tender_id:'T',winner_id:'W',rule_commitment:'a'.repeat(64),frozen_bid_set:'b'.repeat(64),proof_ref:'demo',buyer_address:'addr_test1buyer',supplier_address:'addr_test1supplier',coordinator_address:'addr_test1coord',amount_lovelace:5000000,expires_ms:now+10000,deadline_ms:now+20000};const e=signAuthorization(p,privateKey);assert.equal(verifyAuthorization(e,publicKey,{demo:true,now}).winner_id,'W');assert.throws(()=>verifyAuthorization(e,publicKey,{now}));for(const change of [{winner_id:'X'},{amount_lovelace:6000000},{frozen_bid_set:'c'.repeat(64)}])assert.throws(()=>verifyAuthorization({...e,payload:{...p,...change}},publicKey,{demo:true,now}));assert.throws(()=>verifyAuthorization(e,publicKey,{demo:true,now:now+11000}));});

@@ -1,0 +1,7 @@
+.env
+.env.*
+!.env.example
+.secrets/
+.local/
+node_modules/
+escrow/build/
