@@ -824,10 +824,11 @@ The submission represents a hackathon prototype with verified individual compone
 
 ## 21. Demonstration Video
 
-The competition demonstration video presents the FairTender AI procurement workflow, actual AI document-processing results, live authentication, and historical Cardano Preprod transaction evidence.
+Watch the official FairTender AI project demonstration:
 
-The final video link will be added here once uploaded.
+[Watch Demo Video on YouTube](https://youtu.be/FOHxkoH1PWA?si=qWsAtRTKm98kIlge)
 
+Developed by Team BlockVibe for UniHack 2026.
 ---
 
 ## 22. License
