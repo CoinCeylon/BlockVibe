@@ -1,0 +1,152 @@
+{
+  "version": "FairTender/v1",
+  "status": "Encoding-only synthetic fixtures; rule and bid payloads are illustrative, not approved business schemas or live proof witnesses.",
+  "source_commit": "49764b1561ee4e0d331f0b107bb209306d1de91a",
+  "vectors": [
+    {
+      "id": "rule_encoding_only",
+      "kind": "rule",
+      "payload": {
+        "tender_id": "00000000-0000-4000-8000-000000000001",
+        "rule_version": 1,
+        "currency": "LKR",
+        "budget_minor": 10000000,
+        "evaluation_method": "lowest_price_eligible"
+      },
+      "salt": "0101010101010101010101010101010101010101010101010101010101010101",
+      "canonical_utf8_text": "[\"FairTender/v1\",\"rule\",\"0101010101010101010101010101010101010101010101010101010101010101\",{\"budget_minor\":10000000,\"currency\":\"LKR\",\"evaluation_method\":\"lowest_price_eligible\",\"rule_version\":1,\"tender_id\":\"00000000-0000-4000-8000-000000000001\"}]",
+      "expected_sha256": "5d66e385df53dbe74a83c23438c46c83a655d775bd11410cdfd16e5d84880095"
+    },
+    {
+      "id": "bid_a_encoding_only",
+      "kind": "bid",
+      "payload": {
+        "tender_id": "00000000-0000-4000-8000-000000000001",
+        "bid_id": "00000000-0000-4000-8000-000000000002",
+        "supplier_id": "00000000-0000-4000-8000-000000000004",
+        "rule_commitment": "5d66e385df53dbe74a83c23438c46c83a655d775bd11410cdfd16e5d84880095",
+        "submission_sequence": 1,
+        "total_price_minor": 8000000
+      },
+      "salt": "0202020202020202020202020202020202020202020202020202020202020202",
+      "canonical_utf8_text": "[\"FairTender/v1\",\"bid\",\"0202020202020202020202020202020202020202020202020202020202020202\",{\"bid_id\":\"00000000-0000-4000-8000-000000000002\",\"rule_commitment\":\"5d66e385df53dbe74a83c23438c46c83a655d775bd11410cdfd16e5d84880095\",\"submission_sequence\":1,\"supplier_id\":\"00000000-0000-4000-8000-000000000004\",\"tender_id\":\"00000000-0000-4000-8000-000000000001\",\"total_price_minor\":8000000}]",
+      "expected_sha256": "31a346b02d3942f73c13b8b51fa9a9db403ee28eee6aad89a2867e2884beb5e8"
+    },
+    {
+      "id": "bid_b_encoding_only",
+      "kind": "bid",
+      "payload": {
+        "tender_id": "00000000-0000-4000-8000-000000000001",
+        "bid_id": "00000000-0000-4000-8000-000000000003",
+        "supplier_id": "00000000-0000-4000-8000-000000000005",
+        "rule_commitment": "5d66e385df53dbe74a83c23438c46c83a655d775bd11410cdfd16e5d84880095",
+        "submission_sequence": 2,
+        "total_price_minor": 7500000
+      },
+      "salt": "0303030303030303030303030303030303030303030303030303030303030303",
+      "canonical_utf8_text": "[\"FairTender/v1\",\"bid\",\"0303030303030303030303030303030303030303030303030303030303030303\",{\"bid_id\":\"00000000-0000-4000-8000-000000000003\",\"rule_commitment\":\"5d66e385df53dbe74a83c23438c46c83a655d775bd11410cdfd16e5d84880095\",\"submission_sequence\":2,\"supplier_id\":\"00000000-0000-4000-8000-000000000005\",\"tender_id\":\"00000000-0000-4000-8000-000000000001\",\"total_price_minor\":7500000}]",
+      "expected_sha256": "36c57eb2e252969bf21695e5391b4d381c732a0f3ef087664286fb3ccad1a86e"
+    },
+    {
+      "id": "frozen_sorted",
+      "kind": "frozen",
+      "payload": {
+        "tender_id": "00000000-0000-4000-8000-000000000001",
+        "bids": [
+          {
+            "bid_id": "00000000-0000-4000-8000-000000000002",
+            "bid_commitment": "31a346b02d3942f73c13b8b51fa9a9db403ee28eee6aad89a2867e2884beb5e8"
+          },
+          {
+            "bid_id": "00000000-0000-4000-8000-000000000003",
+            "bid_commitment": "36c57eb2e252969bf21695e5391b4d381c732a0f3ef087664286fb3ccad1a86e"
+          }
+        ]
+      },
+      "salt": "0404040404040404040404040404040404040404040404040404040404040404",
+      "canonical_utf8_text": "[\"FairTender/v1\",\"frozen\",\"0404040404040404040404040404040404040404040404040404040404040404\",{\"bids\":[{\"bid_commitment\":\"31a346b02d3942f73c13b8b51fa9a9db403ee28eee6aad89a2867e2884beb5e8\",\"bid_id\":\"00000000-0000-4000-8000-000000000002\"},{\"bid_commitment\":\"36c57eb2e252969bf21695e5391b4d381c732a0f3ef087664286fb3ccad1a86e\",\"bid_id\":\"00000000-0000-4000-8000-000000000003\"}],\"tender_id\":\"00000000-0000-4000-8000-000000000001\"}]",
+      "expected_sha256": "7d6ec9a151fc2b2597fc8530323690296d52935e135f045ddcf2a30f2d2f0adb"
+    },
+    {
+      "id": "bid_a_modified_price",
+      "kind": "bid",
+      "payload": {
+        "tender_id": "00000000-0000-4000-8000-000000000001",
+        "bid_id": "00000000-0000-4000-8000-000000000002",
+        "supplier_id": "00000000-0000-4000-8000-000000000004",
+        "rule_commitment": "5d66e385df53dbe74a83c23438c46c83a655d775bd11410cdfd16e5d84880095",
+        "submission_sequence": 1,
+        "total_price_minor": 8000001
+      },
+      "salt": "0202020202020202020202020202020202020202020202020202020202020202",
+      "canonical_utf8_text": "[\"FairTender/v1\",\"bid\",\"0202020202020202020202020202020202020202020202020202020202020202\",{\"bid_id\":\"00000000-0000-4000-8000-000000000002\",\"rule_commitment\":\"5d66e385df53dbe74a83c23438c46c83a655d775bd11410cdfd16e5d84880095\",\"submission_sequence\":1,\"supplier_id\":\"00000000-0000-4000-8000-000000000004\",\"tender_id\":\"00000000-0000-4000-8000-000000000001\",\"total_price_minor\":8000001}]",
+      "expected_sha256": "234df0be9dc412c41307566d4a3094c99081ff7c606d13fa7705936cee5a153f"
+    },
+    {
+      "id": "unicode_integer_nested_encoding",
+      "kind": "rule",
+      "payload": {
+        "text": "தமிழ் සිංහල 😀\n\"\\",
+        "nested": {
+          "": true,
+          "😀": null,
+          "a": [
+            0,
+            -1,
+            9007199254740991
+          ]
+        },
+        "empty": []
+      },
+      "salt": "0505050505050505050505050505050505050505050505050505050505050505",
+      "canonical_utf8_text": "[\"FairTender/v1\",\"rule\",\"0505050505050505050505050505050505050505050505050505050505050505\",{\"empty\":[],\"nested\":{\"a\":[0,-1,9007199254740991],\"😀\":null,\"\":true},\"text\":\"தமிழ் සිංහල 😀\\n\\\"\\\\\"}]",
+      "expected_sha256": "051506166676ad5ed079e3077bbb45c4546b51ad7bbeb44aa77a7931c61a798e"
+    }
+  ],
+  "frozen_reorder_test": {
+    "tender_id": "00000000-0000-4000-8000-000000000001",
+    "input_bids": [
+      {
+        "bid_id": "00000000-0000-4000-8000-000000000003",
+        "bid_commitment": "36c57eb2e252969bf21695e5391b4d381c732a0f3ef087664286fb3ccad1a86e"
+      },
+      {
+        "bid_id": "00000000-0000-4000-8000-000000000002",
+        "bid_commitment": "31a346b02d3942f73c13b8b51fa9a9db403ee28eee6aad89a2867e2884beb5e8"
+      }
+    ],
+    "salt": "0404040404040404040404040404040404040404040404040404040404040404",
+    "expected_sha256": "7d6ec9a151fc2b2597fc8530323690296d52935e135f045ddcf2a30f2d2f0adb"
+  },
+  "negative_tests": [
+    {
+      "description": "duplicate bid IDs",
+      "input_bids": [
+        {
+          "bid_id": "00000000-0000-4000-8000-000000000002",
+          "bid_commitment": "31a346b02d3942f73c13b8b51fa9a9db403ee28eee6aad89a2867e2884beb5e8"
+        },
+        {
+          "bid_id": "00000000-0000-4000-8000-000000000002",
+          "bid_commitment": "31a346b02d3942f73c13b8b51fa9a9db403ee28eee6aad89a2867e2884beb5e8"
+        }
+      ],
+      "expected": "reject"
+    },
+    {
+      "description": "empty bid set",
+      "input_bids": [],
+      "expected": "reject"
+    },
+    {
+      "description": "unsafe integer",
+      "value_as_decimal_string": "9007199254740992",
+      "expected": "reject when parsed as numeric value"
+    },
+    {
+      "description": "uppercase salt",
+      "salt": "ABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABAB",
+      "expected": "reject"
+    }
+  ]
+}
