@@ -6,3 +6,7 @@ dist/
 !.env.example
 *.log
 .DS_Store
+
+# Generated Compact compiler output
+contracts/managed/
+.cache/

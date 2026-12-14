@@ -14,7 +14,17 @@
     "compile:compact": "compact compile contracts/fair_tender.compact contracts/managed/fair_tender"
   },
   "devDependencies": {
+    "@types/node": "^26.6.12",
     "typescript": "^5.8.3",
     "vitest": "^3.2.4"
+  },
+  "dependencies": {
+    "@midnight-ntwrk/compact-runtime": "^0.21.0",
+    "@midnightntwrk/ledger-v9": "^1.0.2",
+    "@midnightntwrk/midnight-js-contracts": "^5.0.3",
+    "@midnightntwrk/midnight-js-http-client-proof-provider": "^5.0.3",
+    "@midnightntwrk/midnight-js-node-zk-config-provider": "^5.0.3",
+    "@midnightntwrk/midnight-js-types": "^5.0.3",
+    "@midnightntwrk/zkir-v3": "^3.2.1"
   }
 }
