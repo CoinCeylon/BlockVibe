@@ -13,6 +13,11 @@ import {
 import { anchor } from './anchor.mjs';
 
 import {
+  createAnchorActivity,
+  handleAnchorOperationLookup
+} from './anchorOperationRoute.mjs';
+
+import {
   isHash,
   sha256,
   canonical
@@ -136,6 +141,9 @@ const scriptAddress =
   getEscrowScriptAddress();
 
 let busy = false;
+
+const anchorActivity =
+  createAnchorActivity();
 
 
 // ============================================================
@@ -318,24 +326,29 @@ async function createAnchor(body) {
 
     { kind, digest },
 
-    async recordTxHash => {
-
-      const txHash = await anchor(
-        coordinator,
-        p,
-        kind,
-        digest
-      );
-
-      recordTxHash(txHash);
-
-      return verifyAnchor(
-        txHash,
+    async recordTxHash =>
+      anchorActivity.run(
         kind,
         digest,
-        addresses.coordinator
-      );
-    }
+        async () => {
+
+          const txHash = await anchor(
+            coordinator,
+            p,
+            kind,
+            digest
+          );
+
+          recordTxHash(txHash);
+
+          return verifyAnchor(
+            txHash,
+            kind,
+            digest,
+            addresses.coordinator
+          );
+        }
+      )
   );
 }
 
@@ -797,6 +810,34 @@ const server = createServer(
 
         busy
       });
+    }
+
+
+    // Authenticated read-only anchor lookup.
+    // This route never acquires or clears busy.
+
+    if (
+      req.method === 'POST' &&
+      path === '/v1/anchors/operation'
+    ) {
+
+      await handleAnchorOperationLookup(
+        req,
+        res,
+        {
+          authorized,
+          readBody,
+          respond,
+
+          isInProgress: (kind, digest) =>
+            anchorActivity.isInProgress(
+              kind,
+              digest
+            )
+        }
+      );
+
+      return;
     }
 
 
